@@ -28,6 +28,7 @@ import { Section } from '@/components/workspace-kit/section';
 import { StateView } from '@/components/workspace-kit/state-view';
 import { DataList } from '@/components/workspace-kit/data-list';
 import { Badge } from '@/components/workspace-kit/badge';
+import { MoreText } from "@/components/workspace-kit/more-text";
 
 const path = "/inventory/sources/aliases";
 const factorHref = "/identity/account?operation=stock.source.approve&returnPath=" + encodeURIComponent(path);
@@ -128,7 +129,7 @@ function AliasDesk({ loaded, onRefresh }: { loaded: Loaded; onRefresh: () => Pro
         <Link href={factorHref} aria-disabled={busy} onClick={event => { if (busy) event.preventDefault(); }}>Verifikasi untuk peninjauan</Link></p>}
     </Section>
     <aside className={styles.notice}><strong>Satu alokasi fisik, tanpa saldo ganda.</strong>
-      <p>Pemetaan mengatur hubungan antar kanal. Jumlah barang tetap. Pengoperasian sumber memerlukan pemeriksaan kesiapan dan serah terima tersendiri.</p></aside>
+      <MoreText>Pemetaan mengatur hubungan antar kanal. Jumlah barang tetap. Pengoperasian sumber memerlukan pemeriksaan kesiapan dan serah terima tersendiri.</MoreText></aside>
     {state.sending && <p role="status">Menyimpan permintaan… Tunggu hasil sebelum melanjutkan.</p>}
     {state.error !== null && <StateView kind="error" title={message(state.error)} />}
     {state.recoveryError !== null && <StateView kind="error" title={message(state.recoveryError)} />}

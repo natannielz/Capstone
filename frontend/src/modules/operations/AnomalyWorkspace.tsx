@@ -21,6 +21,7 @@ import { Field } from '@/components/workspace-kit/field';
 import { Badge } from '@/components/workspace-kit/badge';
 import { DataList } from '@/components/workspace-kit/data-list';
 import type { StatusTone } from '@/lib/status/dictionary';
+import { MoreText } from "@/components/workspace-kit/more-text";
 
 type Account = {actorId: string; session: IdentitySession; observedAt: number; review: boolean; configure: boolean; kinds: AnomalyKind[]};
 const states = {consistent: 'Konsisten', flagged: 'Perlu tinjauan', within_policy: 'Dalam batas tinjauan', policy_needed: 'Kebijakan belum tersedia', unavailable: 'Sumber belum tersedia'};
@@ -191,7 +192,7 @@ function Desk({account, onDenied, header}: {account: Account; onDenied: () => vo
           <Button type="button" disabled={busy || recoveryLocked || nextCursor === null} onClick={() => {setBusy(true); setSelected(''); setValue(null); setItems([]); setCursors(current => [...current, nextCursor]);}}>Sumber berikutnya</Button></div>}
       </div>
       {items.length === 0 && !busy && error === null && <StateView kind="empty" title="Belum ada sumber yang dapat ditinjau dalam cakupan dan izin akun ini." />}
-      <p className={common.help}>Penyesuaian stok: sumber dan pembanding yang disetujui belum tersedia. Hasil hitung fisik tidak dianggap sebagai penyesuaian.</p>
+      <MoreText className={common.help}>Penyesuaian stok: sumber dan pembanding yang disetujui belum tersedia. Hasil hitung fisik tidak dianggap sebagai penyesuaian.</MoreText>
     </Section>
     {error !== null && <StateView kind="error" title={message(error)} />}
     {value && <Section title={`Hasil pemeriksaan #${value.id}`} id="anomaly-result-heading" description={<>Aturan {value.ruleVersion} · Kebijakan {value.policyVersion ?? 'belum tersedia'} · {formatDateTime(value.recordedAt)}</>}>

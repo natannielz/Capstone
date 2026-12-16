@@ -23,6 +23,7 @@ import { Section } from '@/components/workspace-kit/section';
 import { StateView } from '@/components/workspace-kit/state-view';
 import { addToCartMessage } from './AddToCartPanel';
 import styles from './cart.module.css';
+import { MoreText } from "@/components/workspace-kit/more-text";
 
 type Account = { actorId: string };
 export type CartRow = { saved: OrderSelection; current: BuyerVariant | null; state: CartLineState };
@@ -177,7 +178,7 @@ function CartDesk({ actorId, onLost }: { actorId: string; onLost: (failure: unkn
         <aside className={styles.summary} aria-label="Ringkasan belanja">
           <h2>Ringkasan belanja</h2>
           <p className={styles.summaryRow}><span>{rows.length} barang</span><strong>{formatDisplayMoney(currency, total)}</strong></p>
-          <p className={styles.help + " " + styles.summaryNote}>Ongkos kirim, pajak dan syarat pembayaran dihitung di langkah berikutnya. Pesanan yang memerlukan persetujuan belanja akan dikirim ke penyetuju cabang.</p>
+          <MoreText className={styles.help + " " + styles.summaryNote}>Ongkos kirim, pajak dan syarat pembayaran dihitung di langkah berikutnya. Pesanan yang memerlukan persetujuan belanja akan dikirim ke penyetuju cabang.</MoreText>
           {blocked && <p className={styles.notice}>Periksa barang yang ditandai sebelum melanjutkan.</p>}
           {draft && !blocked && !saving && !tracked.locked && !editing
             ? <Link className={buttonClassName({ variant: 'primary', className: styles.checkout })} href={'/ordering/checkout?draft=' + encodeURIComponent(draft.id)}>Lanjut ke pengajuan</Link>

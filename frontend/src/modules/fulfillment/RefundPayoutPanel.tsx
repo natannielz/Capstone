@@ -12,6 +12,7 @@ import { canRecordRefundPayout, createRefundPayoutGateway, prepareRefundPayoutDr
 import styles from '../administration/access.module.css';
 import { formatDateTime } from '@/lib/format';
 import { recordNumber } from '@/lib/document-numbers';
+import { MoreText } from "@/components/workspace-kit/more-text";
 
 type Props = { actorId: string; owner: AfterSalesCase; actions: readonly string[]; fresh: boolean; locked: boolean; current: () => boolean; freshCurrent: () => boolean;
   journal: OperationJournal; onSettled: () => void; onDenied: (failure: unknown) => void; onBusyChange: (busy: boolean) => void };
@@ -53,7 +54,7 @@ export function RefundPayoutPanel(props: Props) {
   }
   if (!canRecordRefundPayout(actions)) return null;
   return <section aria-label="Pencatatan bukti refund" style={{ minWidth: 0, overflowWrap: 'anywhere' }}><h3>Pencatatan bukti refund</h3>
-    <p>Gunakan persetujuan refund yang sudah menyisihkan dana. Pencatatan ini menyimpan rincian dan bukti transfer untuk pemeriksaan bank independen; saldo dana tersedia tetap sama.</p>
+    <MoreText>Gunakan persetujuan refund yang sudah menyisihkan dana. Pencatatan ini menyimpan rincian dan bukti transfer untuk pemeriksaan bank independen; saldo dana tersedia tetap sama.</MoreText>
     {!fresh && <p role="status">Verifikasi dua langkah terbaru diperlukan. <Link href="/identity/account?operation=disbursement.record&returnPath=%2Ffulfillment%2Fcases">Verifikasi dua langkah untuk mencatat refund</Link></p>}
     {error !== null && <p role="alert">{message(error)}</p>}{busy && <p role="status">Memeriksa persetujuan refund…</p>}
     <button className={styles.secondary} disabled={locked || busy || !fresh} onClick={() => void work(async () => { const value = await returns.read(actorId, owner); if (alive.current && current()) { setPhysical(value); setReturnId(value.recent[0]?.id ?? ''); setOlderId(''); setOpened(null); } })}>Muat retur untuk pencatatan refund</button>

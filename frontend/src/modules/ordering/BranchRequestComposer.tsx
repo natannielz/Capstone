@@ -10,6 +10,7 @@ import { StateView } from '@/components/workspace-kit/state-view';
 import common from '../administration/access.module.css';
 import styles from './branch-request.module.css';
 import { formatNumber } from '@/lib/format';
+import { MoreText } from "@/components/workspace-kit/more-text";
 
 type Choice = { item: BuyerVariant; packages: number };
 export function BranchRequestComposer({ actorId, locked, current, onSubmit, onFailure }: { actorId: string; locked: boolean; current: () => boolean;
@@ -89,6 +90,6 @@ export function BranchRequestComposer({ actorId, locked, current, onSubmit, onFa
       <p className={common.help}>Satu permintaan ditujukan ke satu toko. Tujuannya diperiksa dari pilihan kemasan saat Anda meninjau.</p>
       <Button variant="primary" disabled={disabled || choices.length === 0 || preview !== null} onClick={() => void prepare()}>Tinjau permintaan</Button>
     </section></div>
-    {preview && <section ref={review} tabIndex={-1} className={styles.review} aria-label="Konfirmasi permintaan"><h2>3. Konfirmasi sebelum mengajukan</h2><BranchRequestFacts value={preview} /><p>Petugas toko akan meninjau kebutuhan ini. Harga, ketersediaan, dan pengaturan pemenuhan dikonfirmasi saat tindak lanjut.</p><div className="ui-actions"><Button variant="primary" disabled={disabled} onClick={() => void confirm()}>Konfirmasi ajukan permintaan</Button><Button disabled={disabled} onClick={() => setPreview(null)}>Kembali mengedit</Button></div></section>}
+    {preview && <section ref={review} tabIndex={-1} className={styles.review} aria-label="Konfirmasi permintaan"><h2>3. Konfirmasi sebelum mengajukan</h2><BranchRequestFacts value={preview} /><MoreText>Petugas toko akan meninjau kebutuhan ini. Harga, ketersediaan, dan pengaturan pemenuhan dikonfirmasi saat tindak lanjut.</MoreText><div className="ui-actions"><Button variant="primary" disabled={disabled} onClick={() => void confirm()}>Konfirmasi ajukan permintaan</Button><Button disabled={disabled} onClick={() => setPreview(null)}>Kembali mengedit</Button></div></section>}
   </>;
 }

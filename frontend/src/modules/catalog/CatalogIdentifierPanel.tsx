@@ -8,6 +8,7 @@ import {IdentifierJournal, createCatalogIdentifierGateway, identifierCommand, id
 import common from '../administration/access.module.css';
 import styles from './catalog-editor.module.css';
 import { formatDateTime } from '@/lib/format';
+import { MoreText } from "@/components/workspace-kit/more-text";
 
 export function useCatalogIdentifierRecovery(actorId: string) {
   const [journal] = useState(() => new IdentifierJournal(() => window.localStorage));
@@ -50,7 +51,7 @@ export function CatalogIdentifierRecoveryPanel({actorId, recovery, disabled, isC
   }
   if (!recovery.entries.length && !recovery.blocked && !notice) return null;
   return <section className={common.accountSection} aria-label="Pemulihan kode barang"><h2>Periksa hasil pencatatan kode</h2>
-    <p>Referensi asli tetap tersedia setelah browser dibuka kembali. Penyimpanan ini hanya berisi referensi, tanpa kode barang, alasan, atau isi formulir.</p>
+    <MoreText>Referensi asli tetap tersedia setelah browser dibuka kembali. Penyimpanan ini hanya berisi referensi, tanpa kode barang, alasan, atau isi formulir.</MoreText>
     {notice && <p role="status">{notice}</p>}
     {recovery.blocked && <div role="alert"><p>Referensi browser belum dapat dibaca. Perubahan ditahan sampai penyimpanan dapat diperiksa.</p>
       <button type="button" className={common.secondary} disabled={disabled || busy} onClick={recovery.refresh}>Periksa referensi kode</button></div>}
@@ -118,7 +119,7 @@ export function CatalogIdentifierPanel({actorId, sku, recovery, locked, isCurren
   return <section className={common.accountSection} aria-label="Kode barang dan GTIN"><div className={styles.sectionHeading}><div><h2>Kode barang dan GTIN</h2>
     <p>{view?.catalog.code ?? sku.code} · {sku.definition.packageLabel} · {sku.definition.baseUnitsPerPackage} {sku.definition.baseUnitCode} per kemasan</p></div>
     <button type="button" className={common.secondary} disabled={busy} onClick={onClose}>Kembali ke varian</button></div>
-    <p className={common.help}>Catat kode dari sumber yang telah diperiksa. Pemeriksaan digit GTIN hanya memeriksa format; pencatatan ini tidak membuktikan hak penggunaan atau keaslian barang.</p>
+    <MoreText className={common.help}>Catat kode dari sumber yang telah diperiksa. Pemeriksaan digit GTIN hanya memeriksa format; pencatatan ini tidak membuktikan hak penggunaan atau keaslian barang.</MoreText>
     {notice && <p role="status" className={styles.notice}>{notice}</p>}
     <button type="button" className={common.secondary} disabled={busy || locked || recovery.locked || loading} onClick={() => void load()}>Muat kode terbaru</button>
     {loading && <p role="status">Memeriksa kode dan kemasan terbaru…</p>}

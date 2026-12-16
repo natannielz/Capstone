@@ -20,6 +20,7 @@ import { StateView } from '@/components/workspace-kit/state-view';
 import { Field } from '@/components/workspace-kit/field';
 import { Facts } from '@/components/workspace-kit/facts';
 import { DataTable } from '@/components/workspace-kit/data-table';
+import { MoreText } from "@/components/workspace-kit/more-text";
 
 type Account = {actorId: string; session: IdentitySession; observedAt: number};
 const path = '/reporting/accounts', pageSize = 20;
@@ -180,13 +181,13 @@ function ReportDesk({account, onDenied, header}: {account: Account; onDenied: (e
       <section className="ui-section" aria-labelledby="report-result-heading"><div className="ui-stack">
         <div className="ui-form"><h2 id="report-result-heading" tabIndex={-1} ref={reportHeading}>Neraca saldo kumulatif</h2><Scope book={report.book} />
           <p>Dari awal buku sampai tanggal bisnis {report.endDate}, termasuk tanggal tersebut. Zona waktu: Asia/Jakarta.</p>
-          <p className={common.scopeSummary}>Laporan dari jurnal tersimpan. Laporan ini bukan penutupan buku yang disetujui, dan tidak menerbitkan transaksi atau mengubah saldo.</p>
+          <MoreText className={common.scopeSummary}>Laporan dari jurnal tersimpan. Laporan ini bukan penutupan buku yang disetujui, dan tidak menerbitkan transaksi atau mengubah saldo.</MoreText>
           <Facts items={[{term: 'Dibaca pada', value: when(report.capturedAt)}, {term: 'Batas unduhan', value: when(report.expiresAt)},
             {term: 'Total debit', value: formatAccountingReportMoney(report.debit, currency)}, {term: 'Total kredit', value: formatAccountingReportMoney(report.credit, currency)},
             {term: 'Referensi laporan', value: report.readId}]} />
           {expired && <p role="status" className={common.help}>Masa berlaku unduhan laporan telah berakhir. Tampilkan laporan baru untuk memperoleh CSV terbaru.</p>}
           <Button variant="secondary" type="button" disabled={busy !== null || !online || expired} onClick={() => void download()}>Unduh CSV lengkap</Button>
-          <p className={common.help}>CSV memuat seluruh akun dan jurnal dari laporan tersimpan yang sama. Tampilan jurnal dibagi per halaman; unduhan tidak mengikuti halaman yang sedang terbuka. Batas: 500 jurnal, 10.000 baris, 2.000 akun dan 8 MiB CSV.</p>
+          <MoreText className={common.help}>CSV memuat seluruh akun dan jurnal dari laporan tersimpan yang sama. Tampilan jurnal dibagi per halaman; unduhan tidak mengikuti halaman yang sedang terbuka. Batas: 500 jurnal, 10.000 baris, 2.000 akun dan 8 MiB CSV.</MoreText>
         </div>
       </div></section>
       <section className="ui-section" data-variant="plain" aria-label="Saldo akun"><div className="ui-stack">

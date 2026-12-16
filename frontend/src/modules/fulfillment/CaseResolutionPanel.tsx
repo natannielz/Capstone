@@ -11,6 +11,7 @@ import { createResolutionGateway, prepareResolution, resolutionActions, type Res
 import styles from '../administration/access.module.css';
 import { formatDateTime } from '@/lib/format';
 import { recordNumber } from '@/lib/document-numbers';
+import { MoreText } from "@/components/workspace-kit/more-text";
 
 export function CaseResolutionPanel({ actorId, owner, inspection, allowedActions, canReadInvoice = false, fresh, locked, current, journal, onSettled, onDenied, onBusyChange }: {
   actorId: string; owner: AfterSalesCase; inspection: InspectionView; allowedActions: readonly ResolutionAction[]; canReadInvoice?: boolean; fresh: boolean; locked: boolean; current: () => boolean; journal: OperationJournal;
@@ -29,7 +30,7 @@ export function CaseResolutionPanel({ actorId, owner, inspection, allowedActions
     finally { pending.current = false; onBusyChange(false); onSettled(); if (alive.current) setBusy(false); }
   }
   return <section aria-label={'Penyelesaian retur ' + recordNumber('return', inspection.receipt.id)}><h4>Ajukan penyelesaian barang</h4>
-    <p>Hasil pemeriksaan menjadi dasar pengajuan. Penggantian, kredit tagihan atau pengembalian dana masih memerlukan persetujuan dan penanganan berikutnya.</p>
+    <MoreText>Hasil pemeriksaan menjadi dasar pengajuan. Penggantian, kredit tagihan atau pengembalian dana masih memerlukan persetujuan dan penanganan berikutnya.</MoreText>
     {allowedActions.length > 0 && !fresh && <p role="status">Verifikasi dua langkah terbaru diperlukan. <Link href="/identity/account?operation=case.manage&returnPath=%2Ffulfillment%2Fcases">Verifikasi dua langkah untuk pengajuan penyelesaian</Link></p>}
     {error !== null && <p role="alert">{error instanceof AccessFailure && error.code === 'invalid_return_resolution' ? 'Pilih penyelesaian yang tersedia dan isi catatan pengajuan.' : accessMessage(error)}</p>}{busy && <p role="status">Memeriksa pengajuan penyelesaian…</p>}
     <button className={styles.secondary} disabled={disabled} onClick={() => void work(async () => { const value = await gateway.read(actorId, owner, inspection); if (active()) { setView(value); setPreview(false); setConfirm(null); } })}>Lihat pengajuan penyelesaian {inspection.receipt.id}</button>

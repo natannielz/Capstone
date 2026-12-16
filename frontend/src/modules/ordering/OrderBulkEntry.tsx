@@ -9,6 +9,7 @@ import { orderDisplayAmount } from './order-quote-client';
 import { BulkInputError, parseBulkSkuInput, prepareBulkSkuSelection, type BulkSkuRow } from './order-bulk';
 import common from '../administration/access.module.css';
 import styles from './order-draft.module.css';
+import { MoreText } from "@/components/workspace-kit/more-text";
 
 type Review = { rows: readonly BulkSkuRow[]; variants: readonly BuyerVariant[]; prepared: ReturnType<typeof prepareBulkSkuSelection> };
 export function OrderBulkEntry({ actorId, currentSelections, isCurrent, onApply, onCancel, onFailure }: {
@@ -49,8 +50,8 @@ export function OrderBulkEntry({ actorId, currentSelections, isCurrent, onApply,
   }
   return <section className={styles.review} aria-label="Masukkan banyak SKU" aria-busy={busy}>
     <h3>Masukkan banyak SKU</h3>
-    <p className={common.help}>Tempel dua kolom: kode SKU internal dan jumlah kemasan, dipisahkan tab atau titik koma. Maksimum 100 SKU berbeda. Jumlah berarti kemasan SKU tersebut, bukan satuan di dalamnya.</p>
-    <p className={common.help}>Gunakan kode utama atau alias internal yang masih aktif. Kode supplier dan barcode tidak diterima pada isian ini. Dua kode untuk barang yang sama harus diringkas menjadi satu baris sebelum diperiksa. Harga dan kemasan diperiksa sebelum daftar diterapkan.</p>
+    <MoreText className={common.help}>Tempel dua kolom: kode SKU internal dan jumlah kemasan, dipisahkan tab atau titik koma. Maksimum 100 SKU berbeda. Jumlah berarti kemasan SKU tersebut, bukan satuan di dalamnya.</MoreText>
+    <MoreText className={common.help}>Gunakan kode utama atau alias internal yang masih aktif. Kode supplier dan barcode tidak diterima pada isian ini. Dua kode untuk barang yang sama harus diringkas menjadi satu baris sebelum diperiksa. Harga dan kemasan diperiksa sebelum daftar diterapkan.</MoreText>
     <label>Daftar SKU dan jumlah kemasan<textarea rows={6} maxLength={16000} value={text} disabled={busy || review !== null}
       onChange={event => { setText(event.target.value); setError(null); }} /></label>
     {error && <p role="alert" className={common.alert}>{error}</p>}
@@ -67,7 +68,7 @@ export function OrderBulkEntry({ actorId, currentSelections, isCurrent, onApply,
           {review.prepared.replacements.includes(item.skuId) && <p>Jumlah SKU ini dalam draf akan diganti menjadi {row.packages} setelah Anda menerapkan daftar.</p>}
         </li>;
       })}</ul>
-      <p>Daftar hanya mengubah isian draf. Tinjau dan konfirmasi penyimpanan setelah daftar diterapkan. Harga, stok dan akses tetap diperiksa saat pengajuan.</p>
+      <MoreText>Daftar hanya mengubah isian draf. Tinjau dan konfirmasi penyimpanan setelah daftar diterapkan. Harga, stok dan akses tetap diperiksa saat pengajuan.</MoreText>
       <div className={common.actions}><button type="button" className={common.primary} disabled={busy} onClick={apply}>Terapkan daftar ke draf</button>
         <button type="button" className={common.secondary} disabled={busy} onClick={() => setReview(null)}>Perbaiki daftar SKU</button></div>
     </div>}

@@ -25,6 +25,7 @@ import { Section } from '@/components/workspace-kit/section';
 import { StateView } from '@/components/workspace-kit/state-view';
 import { DataList } from '@/components/workspace-kit/data-list';
 import { Facts } from '@/components/workspace-kit/facts';
+import { MoreText } from "@/components/workspace-kit/more-text";
 
 const path = "/inventory/sources/suspensions";
 const factorHref = "/identity/account?operation=stock.source.suspend&returnPath=" + encodeURIComponent(path);
@@ -113,7 +114,7 @@ function SuspensionDesk({ loaded, onRefresh }: { loaded: Loaded; onRefresh: () =
         <Link href={factorHref} aria-disabled={busy} onClick={event => { if (busy) event.preventDefault(); }}>Verifikasi untuk penghentian</Link></p>}
     </Section>
     <aside className={styles.notice}><strong>Penghentian berlaku untuk seluruh kanal pada alokasi ini.</strong>
-      <p>Pesanan dan kewajiban yang sudah ada tetap perlu diselesaikan. Pengoperasian kembali memerlukan pemeriksaan dan persetujuan tersendiri.</p></aside>
+      <MoreText>Pesanan dan kewajiban yang sudah ada tetap perlu diselesaikan. Pengoperasian kembali memerlukan pemeriksaan dan persetujuan tersendiri.</MoreText></aside>
     {state.sending && <p role="status">Menyimpan penghentian… Tunggu hasil sebelum melanjutkan.</p>}
     {state.error !== null && <StateView kind="error" title={message(state.error)} />}
     {state.recoveryError !== null && <StateView kind="error" title={message(state.recoveryError)} />}

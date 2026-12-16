@@ -10,6 +10,7 @@ import {SupplementJournal, recoverSupplement, sendSupplementOnce, supplementKey,
   type SupplementPending} from './payment-pdf-supplement-recovery';
 import {PaymentSupplementReviewPanel, type PaymentSupplementObservation} from './PaymentSupplementReviewPanel';
 import { Button } from '@/components/workspace-kit/button';
+import { MoreText } from "@/components/workspace-kit/more-text";
 
 type ReadProps = {owner: PaymentSupplementOwner; locked: boolean; current: () => boolean; onDenied: (failure: unknown) => void;
   onSelectObservation?: (selection: PaymentSupplementObservation) => void};
@@ -141,7 +142,7 @@ function SupplementDesk(props: DeskProps) {
       <p className={common.help}>{Array.from(createReason.normalize('NFC')).length} dari paling banyak 1.000 karakter.</p>
       <Button variant="secondary" type="button" disabled={!mayWrite || !createReason.trim() || Array.from(createReason.normalize('NFC')).length > 1000} onClick={() => void create()}>Buat draf lampiran tambahan</Button></section>}
     {selected?.state === 'draft' && props.context === 'requester' && <section className={common.preview} aria-label="Unggah lampiran PDF tambahan"><h3>Unggah PDF untuk lampiran {selected.supplementId}</h3>
-      <p>PDF asli paling besar 10 MiB dan 10 halaman. PDF terenkripsi, formulir, lampiran tertanam atau JavaScript tidak didukung. Kegagalan keamanan tidak dapat dilewati.</p>
+      <MoreText>PDF asli paling besar 10 MiB dan 10 halaman. PDF terenkripsi, formulir, lampiran tertanam atau JavaScript tidak didukung. Kegagalan keamanan tidak dapat dilewati.</MoreText>
       <label>PDF tambahan asli<input ref={input} type="file" accept="application/pdf,.pdf" disabled={!mayWrite || unsettledUpload} onChange={event => setFile(event.target.files?.[0] ?? null)}/></label>
       <div className={common.actions}><Button variant="secondary" type="button" disabled={locked || shown?.readiness !== 'allowed'} onClick={() => void work((valid, signal) => loadStatus(selected, valid, signal))}>Muat status PDF tambahan</Button>
         <Button variant="secondary" type="button" disabled={!mayWrite || !statusLoaded || !file || unsettledUpload} onClick={() => void upload()}>Unggah PDF tambahan</Button></div>

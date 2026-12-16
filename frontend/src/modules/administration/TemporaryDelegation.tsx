@@ -22,6 +22,7 @@ import { DataList } from '@/components/workspace-kit/data-list';
 import { Field } from '@/components/workspace-kit/field';
 import { Badge } from '@/components/workspace-kit/badge';
 import { Button } from '@/components/workspace-kit/button';
+import { MoreText } from "@/components/workspace-kit/more-text";
 
 const path = '/administration/delegations';
 const names: Record<DelegationAction, string> = {propose: 'Ajukan delegasi', approve: 'Setujui delegasi', revoke: 'Hentikan delegasi', handover: 'Catat serah-terima'};
@@ -188,7 +189,7 @@ function Desk({account, refreshSession, header, alert}: {account: Account; refre
         {canPropose && <Section title="Ajukan delegasi sementara" label="Pengajuan delegasi">
           <div className="ui-form"><fieldset disabled={locked || review !== null}>
             <Field id="delegation-source" label="Akses sumber"><select value={sourceId} onChange={event => {setSourceId(event.target.value); setPermissions([]);}}><option value="">Pilih akses sumber</option>{sources.map(row => <option key={row.id} value={row.id}>{row.id} · {describeScope(row.scope)}</option>)}</select></Field>
-            {!sources.length && <p>Tidak ada izin sumber milik akun ini yang dapat didelegasikan. Izin yang belum ditetapkan sebagai dapat didelegasikan tidak ditambahkan otomatis.</p>}
+            {!sources.length && <MoreText>Tidak ada izin sumber milik akun ini yang dapat didelegasikan. Izin yang belum ditetapkan sebagai dapat didelegasikan tidak ditambahkan otomatis.</MoreText>}
             <Field id="delegation-beneficiary" label="Nomor akun penerima" width="search"><input value={beneficiaryId} onChange={event => {setBeneficiaryId(event.target.value); setSubject(null); setMembershipId('');}} inputMode="numeric" /></Field>
             <Button variant="secondary" type="button" onClick={() => void lookup()}>Periksa penerima</Button>
             <Field id="delegation-membership" label="Keanggotaan penerima"><select value={membershipId} onChange={event => setMembershipId(event.target.value)}><option value="">Pilih keanggotaan aktif</option>{subject?.memberships.filter(row => row.status === 'active').map(row => <option key={row.id} value={row.id}>{row.id} · {describeScope(row.scope)}</option>)}</select></Field>

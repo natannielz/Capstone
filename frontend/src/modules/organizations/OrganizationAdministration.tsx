@@ -25,6 +25,7 @@ import { Facts } from '@/components/workspace-kit/facts';
 import { Badge } from '@/components/workspace-kit/badge';
 import { Tabs } from '@/components/workspace-kit/tabs';
 import { DataList } from '@/components/workspace-kit/data-list';
+import { MoreText } from "@/components/workspace-kit/more-text";
 
 type Schemas = components["schemas"];
 type Selection = { kind: "unit"; value: Organization } | { kind: "proposal"; value: OrganizationProposal } | null;
@@ -203,7 +204,7 @@ function OrganizationDesk({ current, revision, refreshing, refresh, header }: {
       </Section>
       <section className="ui-section" aria-label="Rincian organisasi"><div className="ui-stack">
         {draft ? <form className="ui-form" onSubmit={prepare}>
-          <h2>{changeLabels[draft.changeKind]}</h2><p className={styles.help}>Pengajuan belum mengubah data aktif. Pemeriksa lain memutuskan perubahan setelah meninjau rincian yang tersimpan.</p>
+          <h2>{changeLabels[draft.changeKind]}</h2><MoreText className={styles.help}>Pengajuan belum mengubah data aktif. Pemeriksa lain memutuskan perubahan setelah meninjau rincian yang tersimpan.</MoreText>
           <fieldset disabled={locked}>
             {draft.changeKind === "create" ? <><Field id="organization-kind" label="Jenis unit"><select value={draft.kind} onChange={event => changeDraft({ ...draft, kind: event.target.value as OrganizationKind, parentId: null })}>
               {Object.entries(organizationKinds).map(([kind, label]) => <option key={kind} value={kind}>{label}</option>)}</select></Field>

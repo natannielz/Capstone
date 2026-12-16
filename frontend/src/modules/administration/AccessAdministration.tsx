@@ -23,6 +23,7 @@ import { DataList } from '@/components/workspace-kit/data-list';
 import { Field } from '@/components/workspace-kit/field';
 import { Facts } from '@/components/workspace-kit/facts';
 import { Badge } from '@/components/workspace-kit/badge';
+import { MoreText } from "@/components/workspace-kit/more-text";
 
 type Schemas = components["schemas"];
 type Proposal = Schemas["AccessProposalDto"];
@@ -420,14 +421,14 @@ export function AccessAdministration() {
                   {templateId === "finance" && <fieldset className={styles.choiceGroup}><legend>Paket tugas keuangan</legend><p className={styles.help}>Peran Keuangan tanpa paket tidak memberikan izin transaksi. Pilih hanya tugas yang diperlukan.</p>
                     {catalog.financePacks.map(pack => <label className={styles.checkbox} key={pack.id}><input type="checkbox" checked={packs.includes(pack.id)} onChange={() => toggle(pack.id, packs, setPacks)} /><span>{pack.label}</span></label>)}
                   </fieldset>}
-                  <details className={styles.permissions}><summary>Izin tambahan yang diminta</summary><p className={styles.help}>Termasuk PIC dan verifikasi pembayaran jika diperlukan. Saran peran tidak dicentang otomatis. Cakupan dan penunjukan tetap harus disetujui secara terpisah.</p>
+                  <details className={styles.permissions}><summary>Izin tambahan yang diminta</summary><MoreText className={styles.help}>Termasuk PIC dan verifikasi pembayaran jika diperlukan. Saran peran tidak dicentang otomatis. Cakupan dan penunjukan tetap harus disetujui secara terpisah.</MoreText>
                     {catalog.permissions.map(permission => <label className={styles.checkbox} key={permission.id}><input type="checkbox" checked={extras.includes(permission.id)} onChange={() => toggle(permission.id, extras, setExtras)} /><span>{permissionLabel(permission.id, permission.label)}{suggestedIds.has(permission.id) && <small>Disarankan untuk peran ini</small>}{permission.requiresFreshMfa && <small>Memerlukan verifikasi dua langkah terbaru</small>}</span></label>)}
                   </details>
-                  <details className={styles.permissions}><summary>Wewenang pemberian izin</summary><p className={styles.help}>Isi hanya untuk petugas pemberi persetujuan yang ditunjuk. Memiliki izin transaksi tidak otomatis memberikan wewenang ini.</p>
+                  <details className={styles.permissions}><summary>Wewenang pemberian izin</summary><MoreText className={styles.help}>Isi hanya untuk petugas pemberi persetujuan yang ditunjuk. Memiliki izin transaksi tidak otomatis memberikan wewenang ini.</MoreText>
                     {catalog.permissions.map(permission => <label className={styles.checkbox} key={permission.id}><input type="checkbox" checked={delegable.includes(permission.id)} onChange={() => toggle(permission.id, delegable, setDelegable)} /><span>{permissionLabel(permission.id, permission.label)}</span></label>)}
                   </details>
                 </> : mode === "historical" ? <>
-                  <p className={styles.scopeSummary}>Pilih izin membaca riwayat atau laporan secara eksplisit. Akses ini hanya untuk membaca, termasuk unit yang ditangguhkan; tidak mengizinkan transaksi baru atau pemberian izin kepada orang lain.</p>
+                  <MoreText className={styles.scopeSummary}>Pilih izin membaca riwayat atau laporan secara eksplisit. Akses ini hanya untuk membaca, termasuk unit yang ditangguhkan; tidak mengizinkan transaksi baru atau pemberian izin kepada orang lain.</MoreText>
                   <Field id="access-historical-membership" label="Keanggotaan organisasi pembeli aktif"><select required value={membershipId} onChange={event => {
                     setMembershipId(event.target.value); setHistoricalBranch(""); setHistoricalDivision(""); setHistoricalDirectory(null);
                     setPacks([]); setExtras([]); setDelegable([]);
@@ -521,7 +522,7 @@ function ScopeFields({ value, onChange }: { value: Scope; onChange: (scope: Scop
     : [["organizationId", "Referensi organisasi pemenuhan"], ["shopId", "Referensi toko"], ["channelId", "Referensi kanal"], ...(value.kind === "fulfillmentShop" ? [] : [["warehouseId", "Referensi gudang"]])];
   return <><Field id="access-scope-kind" label="Cakupan keanggotaan"><select value={value.kind} onChange={event => onChange({ ...emptyScope, kind: event.target.value as ScopeKind })}>
     {Object.entries(scopeKindLabels).map(([kind, label]) => <option key={kind} value={kind}>{label}</option>)}
-  </select></Field><p className={styles.help}>Gunakan referensi unit yang disetujui pemilik organisasi. Keanggotaan baru tidak aktif sebelum mendapat persetujuan independen.</p>
+  </select></Field><MoreText className={styles.help}>Gunakan referensi unit yang disetujui pemilik organisasi. Keanggotaan baru tidak aktif sebelum mendapat persetujuan independen.</MoreText>
     <div className={styles.twoFields}>{fields.map(([field, label]) => <Field key={field} id={"access-scope-" + field} label={label}><input inputMode="numeric" autoComplete="off" maxLength={19}
       value={typeof value[field as keyof Scope] === "string" ? String(value[field as keyof Scope]) : ""}
       onChange={event => onChange({ ...value, [field]: event.target.value || null })}

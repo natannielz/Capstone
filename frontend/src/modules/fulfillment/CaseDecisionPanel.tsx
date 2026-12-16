@@ -7,6 +7,7 @@ import { submitTrackedRequest, type OperationJournal } from '../administration/o
 import { createCaseGateway, prepareCaseDecision, type AfterSalesCase, type CaseDecision, type CaseDecisionResult } from './case-client';
 import styles from '../administration/access.module.css';
 import { recordNumber } from '@/lib/document-numbers';
+import { MoreText } from "@/components/workspace-kit/more-text";
 
 export function CaseDecisionPanel({ actorId, owner, fresh, locked, current, journal, onSaved, onSettled, onDenied, onBusyChange }: {
   actorId: string; owner: AfterSalesCase; fresh: boolean; locked: boolean; current: () => boolean; journal: OperationJournal;
@@ -26,7 +27,7 @@ export function CaseDecisionPanel({ actorId, owner, fresh, locked, current, jour
     finally { pending.current = false; onBusyChange(false); onSettled(); if (alive.current) setBusy(false); }
   }
   return <section className={styles.state} aria-label="Pemeriksaan keluhan"><h3>Pemeriksaan dan keputusan</h3>
-    <p>Persetujuan dilakukan petugas dengan identitas orang yang berbeda dari pengaju. Izin retur menetapkan barang untuk pemeriksaan kondisi; penyelesaian berikutnya mengikuti hasil pemeriksaan.</p>
+    <MoreText>Persetujuan dilakukan petugas dengan identitas orang yang berbeda dari pengaju. Izin retur menetapkan barang untuk pemeriksaan kondisi; penyelesaian berikutnya mengikuti hasil pemeriksaan.</MoreText>
     {!fresh && <p role="status">Verifikasi dua langkah terbaru diperlukan. <Link href="/identity/account?operation=case.manage&returnPath=%2Ffulfillment%2Fcases">Verifikasi dua langkah untuk keputusan</Link></p>}
     {error !== null && <p role="alert">{accessMessage(error)}</p>}{busy && <p role="status">Memeriksa keputusan…</p>}
     <button className={styles.secondary} disabled={!canAct} onClick={() => void work(async () => { const value = await gateway.decision(actorId, owner); if (active()) { setReview(value); setConfirm(null); setConsent(false); } })}>Periksa kewenangan keputusan</button>
@@ -35,7 +36,7 @@ export function CaseDecisionPanel({ actorId, owner, fresh, locked, current, jour
         setConfirm(prepareCaseDecision(actorId, owner, review, action, lines, explanation.trim(), reason.trim())); setConsent(false); setError(null); }
       catch (failure) { setError(failure); }
     }}><label>Tindakan pemeriksaan<select disabled={disabled} value={action} onChange={event => setAction(event.target.value)}><option value="authorize_return">Izinkan pengembalian untuk pemeriksaan</option><option value="reject">Tolak pengajuan</option></select></label>
-      {action === 'authorize_return' && <><p>Isi satuan dasar yang diizinkan untuk dikembalikan. Kosongkan barang lain. Jumlah dibatasi oleh keluhan dan penerimaan asli.</p>
+      {action === 'authorize_return' && <><MoreText>Isi satuan dasar yang diizinkan untuk dikembalikan. Kosongkan barang lain. Jumlah dibatasi oleh keluhan dan penerimaan asli.</MoreText>
         {owner.lines.map(line => { const item = owner.source.lines.find(item => item.receiptId === line.receiptId && item.skuId === line.skuId)!; return <label key={line.receiptId + ':' + line.skuId}>Jumlah retur — {item.productName} — bukti {line.receiptId} (dilaporkan {line.reportedBaseUnits} {item.baseUnitCode})
           <input inputMode="numeric" pattern="[1-9][0-9]*" maxLength={19} disabled={disabled} value={quantities[line.receiptId + ':' + line.skuId] ?? ''} onChange={event => setQuantities(values => ({ ...values, [line.receiptId + ':' + line.skuId]: event.target.value }))} /></label>; })}</>}
       <label>Penjelasan keputusan untuk pelanggan<textarea required maxLength={1000} disabled={disabled} value={explanation} onChange={event => setExplanation(event.target.value)} /></label>

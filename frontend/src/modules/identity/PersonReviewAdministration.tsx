@@ -23,6 +23,7 @@ import { Section } from '@/components/workspace-kit/section';
 import { StateView } from '@/components/workspace-kit/state-view';
 import { Field } from '@/components/workspace-kit/field';
 import { Tabs } from '@/components/workspace-kit/tabs';
+import { MoreText } from "@/components/workspace-kit/more-text";
 
 type Loaded = { current: components["schemas"]["CurrentAccessDto"]; session: IdentitySession; observedAt: number };
 const unavailable = (failure: unknown) => failure instanceof AccessFailure && ["person_governance_unavailable", "person_selection_unavailable"].includes(failure.code);
@@ -179,7 +180,7 @@ function PersonReviewBody({ current, session, observedAt, onFailure, onRefresh }
           resolve: (entry, reason) => gateway.resolve(entry, reason, retry && operationReference.current?.operation === entry.operation && operationReference.current.key === entry.key ? retry : undefined),
         },
       } }} />
-    {recovery.entries.some(entry => entry.operation.startsWith("person.review.")) && <p className={styles.help}>Penutupan menggunakan referensi asli, tanpa mengirim ulang isian pengajuan. Izin tindakan semula, verifikasi dua langkah terbaru, dan penugasan khusus tetap diperiksa server. Hasil yang sudah tersimpan tidak dibatalkan.</p>}
+    {recovery.entries.some(entry => entry.operation.startsWith("person.review.")) && <MoreText className={styles.help}>Penutupan menggunakan referensi asli, tanpa mengirim ulang isian pengajuan. Izin tindakan semula, verifikasi dua langkah terbaru, dan penugasan khusus tetap diperiksa server. Hasil yang sudah tersimpan tidak dibatalkan.</MoreText>}
     {privateHidden ? <StateView kind="denied" title={profileUnavailable(error) ? "Data akun belum dapat ditinjau" : unavailable(error) ? "Peninjauan belum diaktifkan" : personReviewNeedsRefresh(error) ? "Data peninjauan perlu diperiksa kembali" : error instanceof AccessFailure && error.status === 403 && error.code !== "step_up_required" ? "Akses peninjauan belum disetujui" : "Data peninjauan perlu diperiksa kembali"}
       message={<>Data sebelumnya disembunyikan setelah perubahan izin, ketersediaan data, atau pratinjau. {retry || recovery.entries.length > 0 ? "Selesaikan pemulihan permintaan yang belum pasti, lalu muat ulang sesi dan akses." : "Muat ulang sesi dan akses untuk memeriksa data terbaru."}</>} /> : <div className="ui-desk">
       {mode === "queue" ? <PersonReviewQueue gateway={gateway} actorId={current.userId} revision={revision} locked={locked} onReset={resetSelection} onFailure={failedRead} onSelect={summary => void choose(summary)} />

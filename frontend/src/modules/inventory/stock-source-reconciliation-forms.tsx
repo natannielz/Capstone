@@ -2,6 +2,7 @@ import type { SourceReconciliationBaseline, SourceReconciliationObservation } fr
 import styles from '../administration/access.module.css';
 import { formatDate } from '@/lib/format';
 import { formatDateTime, numberFormatter } from "@/lib/format";
+import { MoreText } from "@/components/workspace-kit/more-text";
 
 export const reconciliationWhen = (value: string) => formatDateTime(value, { seconds: true });
 const count = (value: string | number) => numberFormatter.format(BigInt(value));
@@ -72,7 +73,7 @@ export function ReconciliationObservationFields({ source, checker, observedAt, s
       <label htmlFor={`recon-${prefix}-reference`}>Referensi pengamatan {prefix}<input id={`recon-${prefix}-reference`} required maxLength={160} value={sourceReference} onChange={event => onReference(event.target.value)} /></label>
     </div>
     <p className={styles.help}>Waktu harus setelah perubahan sumber terakhir ({reconciliationWhen(source.latestSourceAt)}), tidak di masa depan, dan masih dalam batas usia kebijakan.</p>
-    {source.balances.length === 0 && <p>Dasar lengkap ini tidak memiliki saldo. Pastikan sumber fisik benar-benar diperiksa sebelum mengajukan pengamatan kosong.</p>}
+    {source.balances.length === 0 && <MoreText>Dasar lengkap ini tidak memiliki saldo. Pastikan sumber fisik benar-benar diperiksa sebelum mengajukan pengamatan kosong.</MoreText>}
     {source.balances.map(row => <section className={styles.review} key={row.balanceId} aria-label={`Lot ${row.lotReference}`}>
       <h3>{row.skuCode} · {row.packageLabel}</h3><p>Lot {row.lotReference} · {kinds[row.packageKind]}</p>
       <label htmlFor={`recon-${prefix}-${row.balanceId}`}>Jumlah fisik {prefix} · {row.skuCode} · {row.lotReference}<input id={`recon-${prefix}-${row.balanceId}`} type="text" inputMode="numeric" pattern="0|[1-9][0-9]{0,18}" maxLength={19} autoComplete="off" required value={quantities[row.balanceId] ?? ''} onChange={event => onQuantity(row.balanceId, event.target.value)} /></label>

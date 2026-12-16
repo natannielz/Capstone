@@ -19,6 +19,7 @@ import { conversionTransferredValue, type ConversionCommand, type ConversionPrev
 import common from '../administration/access.module.css';
 import styles from './stock-count.module.css';
 import { formatDateTime, numberFormatter, formatDate } from '@/lib/format';
+import { MoreText } from "@/components/workspace-kit/more-text";
 
 const path = '/inventory/pack-conversion-executions';
 type Loaded = { actorId: string; actions: string[]; session: IdentitySession; observedAt: number; generation: number };
@@ -107,7 +108,7 @@ function ExecutionDesk({ loaded, onRefresh }: { loaded: Loaded; onRefresh: () =>
         <CursorButtons cursor={state.ruleCursor} next={state.rules.next} disabled={locked || state.loadingRules} onPage={cursor => void editor.loadRules(cursor)} />
         <button type='button' className={common.secondary} disabled={locked || state.loadingRules} onClick={() => void editor.loadRules()}>Muat ulang aturan</button></>}
     </section>
-    <aside className={styles.conversion}><strong>Pelaksanaan ini memindahkan jumlah dan nilai barang antar-kemasan.</strong><p>Persetujuan aturan saja belum memindahkan stok. Konversi ini tidak mencatat penjualan, tagihan, pembayaran, atau harga pokok penjualan.</p></aside>
+    <aside className={styles.conversion}><strong>Pelaksanaan ini memindahkan jumlah dan nilai barang antar-kemasan.</strong><MoreText>Persetujuan aturan saja belum memindahkan stok. Konversi ini tidak mencatat penjualan, tagihan, pembayaran, atau harga pokok penjualan.</MoreText></aside>
     {state.error !== null && <p role='alert' className={common.alert}>{message(state.error)}</p>}
     {state.recoveryError !== null && <p role='alert' className={common.alert}>{message(state.recoveryError)}</p>}
     {state.sending && <p role='status'>Mencatat konversi… Tunggu hasil sebelum melanjutkan.</p>}
@@ -124,7 +125,7 @@ function ExecutionDesk({ loaded, onRefresh }: { loaded: Loaded; onRefresh: () =>
         disabled={locked || state.loadingSources} onChange={event => editor.chooseSource(event.target.value)}><option value=''>Pilih lot dengan sengaja</option>
         {state.sources.items.map(source => <option key={source.sourceBalanceId} value={source.sourceBalanceId} disabled={source.maximumSteps === '0'}>
           {source.receiptReference} · {source.lotReference} · {source.source.packageLabel} · tersedia {amount(source.availableSourcePackages)} · kedaluwarsa {source.expiresOn ? formatDate(source.expiresOn) : 'tidak ditetapkan'}</option>)}</select></label>
-      {state.loadingSources ? <p role='status'>Memeriksa lot, ketersediaan, dan nilai sumber…</p> : !state.sources.items.length && <p className={common.empty}>Belum ada lot yang tersedia untuk aturan ini pada halaman sumber. Pastikan penerimaan telah dinilai dan dilepas; barang yang ditahan, kedaluwarsa, atau direservasi tidak dipakai.</p>}
+      {state.loadingSources ? <p role='status'>Memeriksa lot, ketersediaan, dan nilai sumber…</p> : !state.sources.items.length && <MoreText className={common.empty}>Belum ada lot yang tersedia untuk aturan ini pada halaman sumber. Pastikan penerimaan telah dinilai dan dilepas; barang yang ditahan, kedaluwarsa, atau direservasi tidak dipakai.</MoreText>}
       {state.sources.unavailableCount !== '0' && <p className={common.help}>{amount(state.sources.unavailableCount)} saldo pada halaman ini tidak mempunyai jumlah tersedia untuk satu langkah.</p>}
       <CursorButtons cursor={state.sourceCursor} next={state.sources.next} disabled={locked || state.loadingSources} onPage={cursor => void editor.loadSources(cursor)} />
       {state.source && <SourceFacts source={state.source} />}
@@ -155,7 +156,7 @@ function SourceFacts({ source }: { source: ConversionSource }) {
   return <section className={styles.contents}><h3>{source.source.familyName} · {source.source.packageLabel}</h3><p>Penerimaan: {source.receiptReference}. Lot: {source.lotReference}.</p>
     <p>Tersedia {amount(source.availableSourcePackages)} kemasan; maksimal {amount(BigInt(source.maximumSteps) > BigInt("1000000") ? '1000000' : source.maximumSteps)} langkah.</p>
     <p>Kedaluwarsa: {source.expiresOn ? formatDate(source.expiresOn) : 'tidak ditetapkan'}. Nilai lot tersisa: {valueLabel(source.remainingValue)} untuk {amount(source.remainingPackages)} kemasan.</p>
-    <p className={common.help}>Jumlah tersedia mengecualikan reservasi, barang ditahan, dan kedaluwarsa. Nilai lot dapat mencakup kemasan yang direservasi. Pratinjau memeriksa saldo terbaru.</p></section>;
+    <MoreText className={common.help}>Jumlah tersedia mengecualikan reservasi, barang ditahan, dan kedaluwarsa. Nilai lot dapat mencakup kemasan yang direservasi. Pratinjau memeriksa saldo terbaru.</MoreText></section>;
 }
 function PreviewFacts({ preview }: { preview: ConversionPreview }) {
   return <section className={styles.contents}><h3>Pratinjau pelaksanaan dari server</h3><p><strong>{amount(preview.sourcePackages)} × {preview.source.packageLabel} ({preview.source.skuCode}) → {amount(preview.destinationPackages)} × {preview.destination.packageLabel} ({preview.destination.skuCode})</strong></p>

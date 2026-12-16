@@ -11,6 +11,7 @@ import { recordNumber } from '@/lib/document-numbers';
 import { Button } from '@/components/workspace-kit/button';
 import { Field } from '@/components/workspace-kit/field';
 import { StateView } from '@/components/workspace-kit/state-view';
+import { MoreText } from "@/components/workspace-kit/more-text";
 
 type Line = {skuId: string; definitionId: string; skuCode: string; familyName: string; packageLabel: string};
 type Props = {actorId: string; order: {id: string; lines: readonly Line[]} | null; canPrepare: boolean; canApprove: boolean;
@@ -104,7 +105,7 @@ export function PurchaseArrivalPanel({actorId, order, canPrepare, canApprove, fr
       else setNotice('Hasil belum terkonfirmasi. Referensi tetap tersimpan; periksa kembali tanpa mengirim ulang.');});
   }
   return <section className="ui-form" aria-label="Jadwal kedatangan pemasok"><h2>Jadwal kedatangan pemasok</h2>
-    <p>Catat waktu dari konfirmasi pemasok untuk kemasan pada pesanan yang sudah disetujui. Pemeriksa independen meninjau setiap perubahan. Jadwal tidak menambah stok atau mencatat pembayaran.</p>
+    <MoreText>Catat waktu dari konfirmasi pemasok untuk kemasan pada pesanan yang sudah disetujui. Pemeriksa independen meninjau setiap perubahan. Jadwal tidak menambah stok atau mencatat pembayaran.</MoreText>
     {error !== null && <StateView kind="error" title={message(error)} />}{notice && <p role="status">{notice}</p>}{busy && <p role="status">Memeriksa jadwal kedatangan…</p>}
     {pending && <section className={styles.preview}><p>Referensi hasil tersimpan untuk pesanan {recordNumber('purchaseOrder', pending.orderId)}. Pulihkan sebelum membuat perubahan lain.</p><Button variant="secondary" type="button" disabled={locked} onClick={() => void recover()}>Pulihkan hasil jadwal</Button></section>}
     {storageBlocked && <p role="alert">Referensi lokal tidak dapat dibaca. Hubungi operator; perubahan baru ditahan agar hasil yang belum diketahui tidak terulang.</p>}

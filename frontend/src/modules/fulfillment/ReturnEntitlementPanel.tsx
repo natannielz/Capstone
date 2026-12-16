@@ -12,6 +12,7 @@ import { createReturnEntitlementGateway, prepareReturnEntitlement, returnEntitle
 import styles from '../administration/access.module.css';
 import { formatDateTime } from '@/lib/format';
 import { recordNumber } from '@/lib/document-numbers';
+import { MoreText } from "@/components/workspace-kit/more-text";
 
 const rupiah = (amount: string) => orderAmount('IDR', amount);
 function message(failure: unknown) {
@@ -46,7 +47,7 @@ export function ReturnEntitlementPanel({ actorId, owner, resolution, fresh, lock
     finally { pending.current = false; onBusyChange(false); onSettled(); if (alive.current) setBusy(false); }
   }
   return <section aria-label={'Nilai finansial retur ' + recordNumber('return', resolution.returnId)}><h4>Pengajuan nilai {resolutionActions[resolution.request!.action].toLowerCase()}</h4>
-    <p>Nilai berasal dari invoice dan barang yang telah diperiksa. Pengajuan ini memerlukan pemeriksaan serta persetujuan Finance independen berikutnya. Pengajuan belum mengubah tagihan, saldo pembayaran, dana refund atau stok.</p>
+    <MoreText>Nilai berasal dari invoice dan barang yang telah diperiksa. Pengajuan ini memerlukan pemeriksaan serta persetujuan Finance independen berikutnya. Pengajuan belum mengubah tagihan, saldo pembayaran, dana refund atau stok.</MoreText>
     {!fresh && <p role="status">Verifikasi dua langkah terbaru diperlukan. <Link href="/identity/account?operation=case.manage&returnPath=%2Ffulfillment%2Fcases">Verifikasi dua langkah untuk pengajuan nilai retur</Link></p>}
     {error !== null && <p role="alert">{message(error)}</p>}{busy && <p role="status">Memeriksa nilai retur…</p>}
     <button className={styles.secondary} disabled={disabled} onClick={() => void work(async () => { const value = await gateway.read(actorId, owner, resolution); if (active()) { setView(value); setConfirm(null); setShown(null); setConsent(false); setValues({}); } })}>Periksa nilai finansial retur {recordNumber('return', resolution.returnId)}</button>
@@ -56,7 +57,7 @@ export function ReturnEntitlementPanel({ actorId, owner, resolution, fresh, lock
       const input = returnEntitlementInput(view, { lines: view.lines.map(line => ({ receiptId: line.receiptId, skuId: line.skuId, ...valueFor(line) })) });
       const preview = await gateway.preview(actorId, owner, resolution, view, input);
       const command = prepareReturnEntitlement(actorId, owner, resolution, preview, input, reason.trim()); if (active()) { setView(preview.view); setShown(preview); setConfirm(command); setConsent(false); }
-    }); }}><p>Jumlah barang mengikuti pemeriksaan seluruh penerimaan ini. Nilai barang dihitung dari harga dan pembulatan invoice asli. Tentukan pajak dan biaya secara eksplisit sesuai prosedur; gunakan 0.00 jika tidak diajukan.</p>
+    }); }}><MoreText>Jumlah barang mengikuti pemeriksaan seluruh penerimaan ini. Nilai barang dihitung dari harga dan pembulatan invoice asli. Tentukan pajak dan biaya secara eksplisit sesuai prosedur; gunakan 0.00 jika tidak diajukan.</MoreText>
       {view.lines.map(line => { const item = product(line.receiptId, line.skuId), value = valueFor(line); return <fieldset key={line.receiptId + ':' + line.skuId} disabled={disabled} style={{ minWidth: 0 }}><legend>{item.productName} · {item.skuCode}</legend>
         <p>{line.inspectedBaseUnits} {item.baseUnitCode} diperiksa · {inspectionIdentities[line.identity]} · {inspectionConditions[line.condition]}. Kemasan invoice: {item.packageLabel}, {item.baseUnitsPerPackage} {item.baseUnitCode} per kemasan.</p>
         <p>Invoice: {line.issuedBaseUnits} {item.baseUnitCode} · Nilai barang {rupiah(line.issuedNet)} · Pajak {rupiah(line.issuedTax)} · Biaya {rupiah(line.issuedCharges)}.</p>

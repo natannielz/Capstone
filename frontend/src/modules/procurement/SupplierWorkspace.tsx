@@ -25,6 +25,7 @@ import { StateView } from '@/components/workspace-kit/state-view';
 import { Facts } from '@/components/workspace-kit/facts';
 import { Badge } from '@/components/workspace-kit/badge';
 import { DataList } from '@/components/workspace-kit/data-list';
+import { MoreText } from "@/components/workspace-kit/more-text";
 
 type Account = { actorId: string; actions: readonly string[]; session: IdentitySession; observedAt: number };
 type DetailDraft = Omit<SupplierDetails, 'contactMethod'> & { contactMethod: SupplierDetails['contactMethod'] | '' };
@@ -163,7 +164,7 @@ function SupplierDesk({ account, elapsed, fresh, onDenied }: { account: Account;
             <h3>Pemetaan kode sumber</h3><MappingFacts input={mappings.map(value => value.input)} sources={mappings.map(value => value.source)} />{mappings.map((_, index) => <Button variant="secondary" type="button" key={index} onClick={() => setMappings(values => values.filter((_, position) => position !== index))}>Hapus pemetaan {index + 1}</Button>)}
             <section className={styles.preview} aria-label="Tambah pemetaan sumber"><Field id="supplier-workspace-4" label="Gudang untuk pemetaan"><select value={warehouseId} onChange={event => { setWarehouseId(event.target.value); setChosen(null); setPackages([]); setPackagePage(null); }}><option value="">Pilih gudang</option>{locations.map(value => <option key={value.location.warehouseId} value={value.location.warehouseId}>{value.warehouse.name} · {value.channel.name}</option>)}</select></Field>
               <Field id="supplier-workspace-5" label="Cari barang atau kemasan"><input maxLength={128} value={search} onChange={event => setSearch(event.target.value)} /></Field><Button variant="secondary" type="button" disabled={!mappingLocation} onClick={() => void find()}>Cari kemasan</Button>
-              <p className={styles.help}>Saran pencarian tidak membuat pemetaan kode. Pilih dan periksa kemasan, lalu ajukan pemetaan untuk peninjauan.</p>
+              <MoreText className={styles.help}>Saran pencarian tidak membuat pemetaan kode. Pilih dan periksa kemasan, lalu ajukan pemetaan untuk peninjauan.</MoreText>
               {packagePage?.matching.limited && <p role="status">Hasil pencarian dibatasi untuk katalog besar. Cari kode SKU tepat atau potongan nama untuk mempersempit hasil.</p>}
               <DataList label="Kemasan yang tersedia" toggle items={packages} getKey={value => value.skuId} selectedKey={chosen?.skuId ?? null} onSelect={value => setChosen(value)}
                 renderTitle={value => <>{value.familyName}</>} renderMeta={value => <><span>{value.skuCode} · {value.packageLabel} · {value.baseUnitsPerPackage} {value.baseUnitCode}</span>{packageMatchExplanation(packagePage?.matching.items.find(item => item.skuId === value.skuId)) ? <> · <small>{packageMatchExplanation(packagePage?.matching.items.find(item => item.skuId === value.skuId))}</small></> : null}</>} />

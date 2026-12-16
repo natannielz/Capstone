@@ -34,6 +34,7 @@ import { DataList } from '@/components/workspace-kit/data-list';
 import { Field } from '@/components/workspace-kit/field';
 import { Facts } from '@/components/workspace-kit/facts';
 import { Badge } from '@/components/workspace-kit/badge';
+import { MoreText } from "@/components/workspace-kit/more-text";
 
 type Account = { actorId: string; actions: readonly string[]; session: IdentitySession; observedAt: number };
 const rupiah = (value: string) => orderAmount('IDR', value);
@@ -293,7 +294,7 @@ function PaymentDesk({ account, now, fresh, onDenied }: { account: Account; now:
       <Field id="payment-proof-camera" label="Ambil foto bukti pembayaran"><input ref={cameraInput} type="file" accept="image/jpeg,image/png" capture="environment" disabled={locked || confirmation !== null} onChange={event => setFile(event.target.files?.[0] ?? null)} /></Field>
       {unsaved && <p>Simpan perubahan draf sebelum mengunggah bukti.</p>}
       {file && <p>{file.name} · {Math.ceil(file.size / 1024)} KB</p>}
-      {localPreview && <section className={styles.evidencePreview} aria-label="Pratinjau berkas pilihan"><h3>Pratinjau berkas pilihan</h3><p>Putar tampilan untuk memeriksa keterbacaan. Berkas asli tetap utuh; gambar belum diunggah atau lolos pemeriksaan keamanan.</p>
+      {localPreview && <section className={styles.evidencePreview} aria-label="Pratinjau berkas pilihan"><h3>Pratinjau berkas pilihan</h3><MoreText>Putar tampilan untuk memeriksa keterbacaan. Berkas asli tetap utuh; gambar belum diunggah atau lolos pemeriksaan keamanan.</MoreText>
         <div className={styles.evidenceImage} style={{ width: 'min(100%, 560px)', height: 'auto', minHeight: 0, aspectRatio: '1' }}><Image key={localPreview.url} src={localPreview.url} alt="Bukti pembayaran pilihan sebelum unggah" fill unoptimized sizes="(max-width: 600px) 90vw, 560px" style={{ objectFit: 'contain', transform: `rotate(${localPreview.rotation}deg)` }} onError={() => { if (localPreviewUrl.current !== localPreview.url) return; setFile(null); setError(new AccessFailure(400, 'payment_image_required')); }} /></div>
         {smallProof && <p role="status" className="warning-text">{proofFileMessage('too_small')}</p>}
         <div className="ui-actions"><Button variant="secondary" type="button" disabled={locked || confirmation !== null} onClick={() => setLocalPreview(value => value ? { ...value, rotation: (value.rotation + 90) % 360 } : null)}>Putar tampilan 90°</Button>

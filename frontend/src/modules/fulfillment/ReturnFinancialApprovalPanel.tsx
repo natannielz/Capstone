@@ -12,6 +12,7 @@ import { canApproveReturnFinancial, createReturnFinancialApprovalGateway, prepar
 import styles from '../administration/access.module.css';
 import { formatDateTime } from '@/lib/format';
 import { recordNumber } from '@/lib/document-numbers';
+import { MoreText } from "@/components/workspace-kit/more-text";
 
 const rupiah = (value: string) => orderAmount('IDR', value);
 const money = (value: bigint) => (value / BigInt(100)).toString() + '.' + (value % BigInt(100)).toString().padStart(2, '0');
@@ -103,7 +104,7 @@ function FinancialReview({ actorId, owner, returnId, action, fresh, locked, curr
           const { source, input } = reviewedSelection(), preview = await gateway.preview(actorId, owner, source, input);
           const command = prepareReturnFinancialApproval(actorId, owner, returnId, action, preview, input, reason.trim()); if (currentApproval()) { setShown(preview); setConfirm(command); setConsent(false); }
         }); }}>
-          {action === 'refund' && <><p>Pilih alokasi pembayaran asli untuk dana refund. Maksimal 100 alokasi per persetujuan; pilihan tetap tersimpan di halaman ini saat membuka alokasi lebih lama.</p>
+          {action === 'refund' && <><MoreText>Pilih alokasi pembayaran asli untuk dana refund. Maksimal 100 alokasi per persetujuan; pilihan tetap tersimpan di halaman ini saat membuka alokasi lebih lama.</MoreText>
             {view.receipts.map(receipt => <p key={receipt.receiptId}>Penerimaan bank {receipt.receiptId} · Diterima {rupiah(receipt.received)} · Dialokasikan {rupiah(receipt.allocated)} · Refund tersisih {rupiah(receipt.reservedForRefund)} · Tersedia {rupiah(receipt.available)}</p>)}
             {view.allocations.map(allocation => <fieldset key={allocation.originalAllocationId} disabled={disabled || selected.length >= 100 && !selections[allocation.originalAllocationId]} style={{ minWidth: 0 }}><legend>Alokasi {allocation.originalAllocationId} · Penerimaan bank {allocation.receiptId}</legend>
               <p>Semula {rupiah(allocation.originallyAllocated)} · Telah dilepas {rupiah(allocation.previouslyReleased)} · Kapasitas {rupiah(allocation.available)}</p>

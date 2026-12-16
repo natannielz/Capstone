@@ -21,6 +21,7 @@ import { PageHeader } from '@/components/workspace-kit/page-header';
 import { StateView } from '@/components/workspace-kit/state-view';
 import { Section } from '@/components/workspace-kit/section';
 import { DataList } from '@/components/workspace-kit/data-list';
+import { MoreText } from "@/components/workspace-kit/more-text";
 
 type Account = { actorId: string; actions: readonly string[]; session: IdentitySession; observedAt: number };
 function message(error: unknown) {
@@ -166,7 +167,7 @@ function DispatchDesk({ account, onFailure }: { account: Account; onFailure: (er
         <div className={common.actions}><Button variant="primary" disabled={locked} onClick={() => void confirm()}>Konfirmasi keberangkatan</Button>
           <Button variant="secondary" disabled={locked} onClick={() => { setReview(null); setCommand(null); }}>Kembali ke lot dan kurir</Button></div>
       </> : <form onSubmit={event => { event.preventDefault(); void preview(); }}><fieldset disabled={locked}><legend>Pilih lot fisik dan kurir</legend>
-        <p>Isi jumlah pada lot yang benar-benar diambil. Kosongkan lot yang tidak digunakan. Total harus sesuai kemasan yang disiapkan.</p>
+        <MoreText>Isi jumlah pada lot yang benar-benar diambil. Kosongkan lot yang tidak digunakan. Total harus sesuai kemasan yang disiapkan.</MoreText>
         {prepared.lots.filter(lot => lot.remainingPackages > 0 && prepared.lines.some(line => sameOrderLine(line, lot))).map(lot => {
           const item = prepared.source.lines.find(item => sameOrderLine(item, lot))!;
           return <div className={local.count} key={lot.reservationId}><strong>{item.productName} — {item.definition.packageLabel}</strong><p>Lot {lot.lotId} · sisa reservasi {lot.remainingPackages} kemasan{lot.expiresOn ? ` · kedaluwarsa ${lot.expiresOn}` : ''}</p>

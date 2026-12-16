@@ -4,6 +4,7 @@ import { useId, useState, type FormEvent } from 'react';
 import { RequestNotSentError } from '../../api/client';
 import { commercialPolicyCharge, commercialPolicyTaxRate, commercialPolicyTime, type CommercialPolicyRule } from './order-commercial-policy-client';
 import styles from '../administration/access.module.css';
+import { MoreText } from "@/components/workspace-kit/more-text";
 
 export type CommercialPolicyFormValue = { rule: CommercialPolicyRule; validFrom: string; validUntil: string; reason: string };
 const applicabilityLabels = { budget: 'Anggaran', costCenter: 'Pusat biaya', spending: 'Persetujuan belanja', creditHold: 'Penahanan kapasitas kredit' } as const;
@@ -36,7 +37,7 @@ export function CommercialPolicyForm({ disabled, onPreview, onFailure, onDirty }
   }
   return <form onSubmit={submit} onChange={onDirty} className={styles.form}>
     <fieldset className={styles.fields} disabled={disabled}><legend>Penerapan kewajiban</legend>
-      <p className={styles.help}>Pilih berdasarkan keputusan resmi. Penetapan ini tidak menyediakan saldo anggaran, kapasitas kredit, persetujuan pesanan, atau invoice.</p>
+      <MoreText className={styles.help}>Pilih berdasarkan keputusan resmi. Penetapan ini tidak menyediakan saldo anggaran, kapasitas kredit, persetujuan pesanan, atau invoice.</MoreText>
       {Object.entries(applicabilityLabels).map(([name, label]) => <label key={name} htmlFor={id + '-' + name}><span id={id + '-' + name + '-label'}>{label}</span><select id={id + '-' + name} aria-labelledby={id + '-' + name + '-label'} name={name} required defaultValue="">
         <option value="">Pilih penerapan</option><option value="required">Wajib dipenuhi</option><option value="not_applicable">Tidak berlaku berdasarkan keputusan resmi</option>
       </select></label>)}

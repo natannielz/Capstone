@@ -25,6 +25,7 @@ import { StateView } from '@/components/workspace-kit/state-view';
 import { DataList } from '@/components/workspace-kit/data-list';
 import { Tabs } from '@/components/workspace-kit/tabs';
 import { Facts } from '@/components/workspace-kit/facts';
+import { MoreText } from "@/components/workspace-kit/more-text";
 
 const path = "/inventory/counts";
 type Loaded = { actorId: string; actions: string[]; session: IdentitySession; observedAt: number; generation: number };
@@ -137,7 +138,7 @@ function CountDesk({ loaded, onRefresh }: { loaded: Loaded; onRefresh: () => Pro
       {state.warehouse && <p className={common.scopeSummary}>{state.warehouse.organizationName} / {state.warehouse.shopName}<br />
         <strong>{state.warehouse.warehouseName}</strong> / {state.warehouse.channelName}</p>}
       {!state.loadingWarehouses && state.warehouses.length === 0 && <p className={common.help}>Belum ada gudang aktif untuk tugas ini. Periksa penugasan bersama pengelola.</p>}
-      <p className={common.help}>Setiap catatan adalah satu pengamatan fisik. Catatan ini belum menetapkan saldo gudang atau jumlah barang yang tersedia.</p>
+      <MoreText className={common.help}>Setiap catatan adalah satu pengamatan fisik. Catatan ini belum menetapkan saldo gudang atau jumlah barang yang tersedia.</MoreText>
       {state.mode === 'count' && state.warehouse && <section aria-label="Pilihan kaitan sumber" aria-busy={state.loadingSources}>
         <label><span id="stock-count-source-label">Sumber stok yang diamati</span>
           <select aria-labelledby="stock-count-source-label" value={state.sourceMode === 'unbound' ? 'unbound' : state.selectedSource?.pool.poolId ?? ''}
@@ -150,7 +151,7 @@ function CountDesk({ loaded, onRefresh }: { loaded: Loaded; onRefresh: () => Pro
         <div className={common.actions}><Button variant="secondary" disabled={locked || state.loadingSources}
           onClick={() => void editor.loadSources()}>Muat ulang pilihan sumber</Button></div>
         {state.loadingSources && <p role="status">Memeriksa sumber yang diizinkan pada gudang dan kanal ini…</p>}
-        {!state.loadingSources && state.sources.items.length === 0 && <p className={common.help}>Belum ada sumber yang dapat dipilih pada halaman ini. Periksa penugasan atau konfigurasi bersama pengelola. Pengamatan tanpa kaitan harus dipilih secara sengaja.</p>}
+        {!state.loadingSources && state.sources.items.length === 0 && <MoreText className={common.help}>Belum ada sumber yang dapat dipilih pada halaman ini. Periksa penugasan atau konfigurasi bersama pengelola. Pengamatan tanpa kaitan harus dipilih secara sengaja.</MoreText>}
         {state.selectedSource && <p className={common.scopeSummary}>Sumber dipilih oleh petugas: <strong>{state.selectedSource.pool.label}</strong> — {state.selectedSource.pool.physicalKey}.
           {' '}Revisi sumber saat ditinjau: {state.selectedSource.pool.poolRevision}. Pilihan mengikuti konfigurasi saat dimuat; penanda aktif bukan bukti ketersediaan atau persetujuan pelepasan stok.</p>}
         {state.sourceMode === 'unbound' && <p className={common.help}>Tanpa kaitan sumber. Gudang dan label lot tidak akan digunakan untuk menebak pool stok.</p>}

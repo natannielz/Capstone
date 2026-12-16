@@ -14,6 +14,7 @@ import invoice from './invoice.module.css';
 import { dateTimeFormatter } from '@/lib/format';
 import { autoLoadEndsSession } from './payment-review-session';
 import { Button } from '@/components/workspace-kit/button';
+import { MoreText } from "@/components/workspace-kit/more-text";
 
 const labels: Record<string, string> = { amount: 'Nominal', currency: 'Mata uang', transfer_date: 'Tanggal transfer dan pembukuan', transfer_time: 'Waktu dan zona transfer', recipient: 'Nama penerima', account: 'Rekening tujuan', bank: 'Nama atau kode bank', reference: 'Referensi transfer' };
 function message(error: unknown) {
@@ -65,7 +66,7 @@ export function PaymentVerificationPanel({ actorId, owner, allowed, allocationAl
   }
   const disabled = locked || busy, canVerify = allowed && fresh && !disabled;
   return <section className={invoice.correctionPanel} aria-label="Verifikasi pembayaran"><h3>Verifikasi pembayaran</h3>
-    <p>Hubungkan pengajuan dan bukti asli dengan dana yang telah dikonfirmasi melalui bank. Pembayar harus diverifikasi melalui prosedur Finance yang disetujui.</p>
+    <MoreText>Hubungkan pengajuan dan bukti asli dengan dana yang telah dikonfirmasi melalui bank. Pembayar harus diverifikasi melalui prosedur Finance yang disetujui.</MoreText>
     <Button variant="secondary" disabled={disabled} onClick={() => void work(read)}>Muat ulang hasil verifikasi</Button>
     {busy && <p role="status">Memeriksa verifikasi…</p>}{error !== null && <p role="alert" className={styles.alert}>{message(error)}</p>}
     {allowed && (!fresh || error instanceof AccessFailure && error.code === 'step_up_required') && <p className={styles.alert}>Verifikasi dua langkah terbaru diperlukan. <Link href="/identity/account?operation=payment.verify&returnPath=%2Fbilling%2Fpayment-reviews">Verifikasi dua langkah untuk pembayaran</Link></p>}
@@ -84,12 +85,12 @@ export function PaymentVerificationPanel({ actorId, owner, allowed, allocationAl
         setReviewSource(event.target.value === 'ocr' ? 'ocr' : event.target.value === 'manual' ? 'manual' : null);
         setShown(null); setConfirm(null); setPayerReference(''); setReason(''); setImage(false); setBankChecked(false); setPayer(false); setResolutions({}); setError(null);
       }}><option value="">Pemeriksaan terkini</option><option value="ocr">Hasil OCR dan koreksi petugas</option><option value="manual">Pengecualian manual yang tersimpan</option></select>
-      <p>Jika OCR pulih setelah pengecualian, pilih hasil OCR lalu periksa penerimaan kembali. Pilihan ini mempertahankan riwayat manual dan memerlukan keputusan baru sebelum pengaitan dana.</p>
+      <MoreText>Jika OCR pulih setelah pengecualian, pilih hasil OCR lalu periksa penerimaan kembali. Pilihan ini mempertahankan riwayat manual dan memerlukan keputusan baru sebelum pengaitan dana.</MoreText>
       <Button variant="secondary" disabled={!canVerify || !checked} onClick={() => void work(() => receipts(null))}>Pilih penerimaan bank</Button>
       <p>Jika dana belum dikonfirmasi, buka <Link href="/billing/bank-receipts">penerimaan bank</Link>. Nama atau referensi yang mirip bukan bukti identitas transfer.</p>
       {page && <><ul className={invoice.candidates}>{page.items.map(item => <li key={item.receiptId}><strong>Penerimaan {item.receiptId} · {orderAmount('IDR', item.amount)}</strong>
         <p>{item.bookedDate} · Identitas bank {item.transactionId}</p><Button variant="secondary" disabled={!canVerify || confirm !== null} onClick={() => void work(() => choose(item.receiptId))}>Periksa penerimaan {item.receiptId}</Button></li>)}</ul>
-        {page.items.length === 0 && <p>Tidak ada penerimaan yang sesuai pada halaman ini. Penerimaan untuk pemasok atau pembayar lain tidak ditampilkan.</p>}
+        {page.items.length === 0 && <MoreText>Tidak ada penerimaan yang sesuai pada halaman ini. Penerimaan untuk pemasok atau pembayar lain tidak ditampilkan.</MoreText>}
         {page.nextAfterId !== null && <Button variant="secondary" disabled={!canVerify || confirm !== null} onClick={() => void work(() => receipts(page.nextAfterId))}>Penerimaan berikutnya</Button>}</>}
       {shown && <form onSubmit={event => { event.preventDefault(); if (!canVerify) return; setError(null); try {
         setConfirm(preparePaymentVerification(actorId, shown, payerReference.trim(), image, bankChecked, payer,

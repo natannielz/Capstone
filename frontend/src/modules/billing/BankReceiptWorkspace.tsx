@@ -23,6 +23,7 @@ import { Section } from '@/components/workspace-kit/section';
 import { StateView } from '@/components/workspace-kit/state-view';
 import { DataList } from '@/components/workspace-kit/data-list';
 import { Field } from '@/components/workspace-kit/field';
+import { MoreText } from "@/components/workspace-kit/more-text";
 
 type Account = { actorId: string; actions: readonly string[]; session: IdentitySession; observedAt: number };
 const rupiah = (value: string) => orderAmount('IDR', value);
@@ -126,7 +127,7 @@ function ReceiptDesk({ account, fresh, onDenied }: { account: Account; fresh: bo
       {imports.hasMore && <Button variant="secondary" disabled={locked} onClick={() => void work(async () => { const next = await statements.list(account.actorId, imports.items.at(-1)!.importId); if (current()) { setImports(next); setView(null); clearReview(); } })}>Sumber berikutnya</Button>}
     </Section>
     {view && <Section title={view.filename} label="Baris bank" description={<>{view.account.details.bankCode} · {view.account.details.accountNumber} · {view.account.details.holderName} · Versi {view.account.version}</>}>
-      <p>Sumber impor: {view.sourceReference} · Pengimpor: akun {view.actorId}</p><p>Referensi yang sama dapat dipakai pada transaksi berbeda. Baris tanpa identitas bank yang unik tetap menunggu penyelesaian sumber.</p>
+      <p>Sumber impor: {view.sourceReference} · Pengimpor: akun {view.actorId}</p><MoreText>Referensi yang sama dapat dipakai pada transaksi berbeda. Baris tanpa identitas bank yang unik tetap menunggu penyelesaian sumber.</MoreText>
       <DataList label="Baris bank" items={view.preview.rows.slice(rowPage * 25, (rowPage + 1) * 25)} getKey={row => String(row.number)}
         renderTitle={row => <>Baris {row.number} · {row.bookedDate} · {row.direction === 'credit' ? 'Masuk' : 'Keluar'} {rupiah(row.amount)}</>}
         renderMeta={row => <>Identitas bank: {row.transactionId ?? 'belum tersedia'} · Referensi: {row.reference ?? 'tidak tersedia'} · Pengirim: {row.payerName ?? 'belum diketahui'}</>}

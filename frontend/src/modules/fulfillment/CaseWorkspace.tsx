@@ -33,6 +33,7 @@ import { StateView } from '@/components/workspace-kit/state-view';
 import { Section } from '@/components/workspace-kit/section';
 import { DataList } from '@/components/workspace-kit/data-list';
 import { Badge } from '@/components/workspace-kit/badge';
+import { MoreText } from "@/components/workspace-kit/more-text";
 
 type Account = { actorId: string; actions: readonly string[]; session: IdentitySession; observedAt: number };
 const issues = { wrong_item: 'Barang tidak sesuai', damaged: 'Barang rusak', missing: 'Barang kurang', other: 'Masalah lainnya' };
@@ -157,7 +158,7 @@ function CaseDesk({ account, fresh, onDenied }: { account: Account; fresh: boole
         <Button type="submit" variant="primary" disabled={locked}>Periksa barang pada invoice</Button></form></Section>}
     {source && !review && <Section title="Laporkan masalah barang" label="Pengajuan keluhan"><p>Invoice {source.number} · {source.buyerName} · {source.sellerName}</p>
       <form onSubmit={event => { event.preventDefault(); preview(); }}><label>Jenis masalah<select disabled={locked} value={issue} onChange={event => setIssue(event.target.value)}>{Object.entries(issues).map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></label>
-        <p>Isi jumlah satuan dasar hanya untuk barang yang bermasalah. Kosongkan barang lainnya. Jumlah tidak boleh melebihi penerimaan pada invoice ini.</p>
+        <MoreText>Isi jumlah satuan dasar hanya untuk barang yang bermasalah. Kosongkan barang lainnya. Jumlah tidak boleh melebihi penerimaan pada invoice ini.</MoreText>
         {source.lines.map(line => <fieldset className={local.count} key={line.receiptId + ':' + line.skuId} disabled={locked}><legend>{line.productName} · {line.skuCode}</legend>
           <p>{line.packageLabel}: {line.baseUnitsPerPackage} {line.baseUnitCode} per kemasan. Diterima: {line.acceptedBaseUnits} {line.baseUnitCode}. Bukti {line.receiptId}.</p>
           <label>Jumlah bermasalah — {line.productName} — bukti {line.receiptId}<input inputMode="numeric" pattern="[1-9][0-9]*" maxLength={19} value={quantities[line.receiptId + ':' + line.skuId] ?? ''} onChange={event => setQuantities(values => ({ ...values, [line.receiptId + ':' + line.skuId]: event.target.value }))} /></label></fieldset>)}

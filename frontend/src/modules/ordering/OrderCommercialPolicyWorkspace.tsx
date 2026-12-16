@@ -18,6 +18,7 @@ import { CommercialPolicyForm, type CommercialPolicyFormValue } from './Commerci
 import styles from '../administration/access.module.css';
 import { dateTimeFormatter } from '@/lib/format';
 import { SessionAccessState } from "@/components/workspace-kit/session-access-state";
+import { MoreText } from "@/components/workspace-kit/more-text";
 
 type Account = { actorId: string; actions: readonly string[]; session: IdentitySession; observedAt: number };
 const path = '/ordering/commercial-policies', readPermission = 'order.commercial.policy.read', proposePermission = 'order.commercial.policy.propose', approvePermission = 'order.commercial.policy.approve';
@@ -191,7 +192,7 @@ function PolicyDesk({ account, elapsed, fresh, onDenied }: { account: Account; e
       <select id="commercial-target-select" aria-labelledby="commercial-target-label" value={selected ? selected.target.kind + ':' + selected.target.id : ''} disabled={locked || reviewLocked || recovery.locked} onChange={event => {
         if (!discard()) return; const choice = targets.items.find(item => item.target.kind + ':' + item.target.id === event.target.value); if (choice) void work((valid, signal) => select(choice, valid, signal));
       }}><option value="">Pilih unit yang ditugaskan</option>{targets.items.map(item => <option key={item.target.id} value={item.target.kind + ':' + item.target.id}>{item.code} · {item.name} — {item.target.kind === 'branch' ? 'Cabang' : 'Divisi'}</option>)}</select></label>
-      <p className={styles.help}>Aturan mengikat cabang/divisi dan kanal toko yang dipilih. Kewajiban wajib tetap memerlukan saldo, kapasitas atau persetujuan dari proses pemiliknya; dokumen ini belum menerbitkan tagihan.</p>
+      <MoreText className={styles.help}>Aturan mengikat cabang/divisi dan kanal toko yang dipilih. Kewajiban wajib tetap memerlukan saldo, kapasitas atau persetujuan dari proses pemiliknya; dokumen ini belum menerbitkan tagihan.</MoreText>
       {!canRead && <p className={styles.alert}>Penugasan untuk membaca aturan komersial belum tersedia. Hubungi pengelola akses.</p>}
       <div className={styles.actions}><button className={styles.secondary} disabled={locked || reviewLocked} onClick={() => { if (discard()) { clearSelection(); setTargetCursor(null); setSellerCursor(null); setRevision(value => value + 1); } }}>Muat data terbaru</button>
         <button className={styles.secondary} disabled={locked || reviewLocked || !targets.hasMore} onClick={() => { if (discard()) setTargetCursor(targets.nextTargetId); }}>Unit berikutnya</button></div>

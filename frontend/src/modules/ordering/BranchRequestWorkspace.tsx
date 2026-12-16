@@ -24,6 +24,7 @@ import { Field } from '@/components/workspace-kit/field';
 import common from '../administration/access.module.css';
 import styles from './branch-request.module.css';
 import { SessionAccessState } from "@/components/workspace-kit/session-access-state";
+import { MoreText } from "@/components/workspace-kit/more-text";
 
 type Account = { actorId: string; actions: readonly string[]; session: IdentitySession; observedAt: number };
 export function BranchRequestWorkspace({ incoming = false }: { incoming?: boolean }) {
@@ -152,7 +153,7 @@ function RequestDesk({ account, incoming, onFailure }: { account: Account; incom
         renderActions={item => <Button disabled={locked} busy={acting === 'open:' + item.id} onClick={() => void select(item.id)}>Lihat {branchRequestNumber(item.id)}</Button>} />
       <div className="ui-actions"><Button disabled={locked || cursor === null} onClick={() => setCursor(null)}>Awal daftar</Button><Button disabled={locked || page.nextRequestId === null} onClick={() => setCursor(page.nextRequestId)}>Permintaan lebih lama</Button></div>
     </Section>}
-    {incoming && !canRead && <Section title="Pemeriksaan hasil tindakan Anda"><p>Akun ini dapat memeriksa hasil keputusan miliknya. Akses membaca daftar permintaan belum termasuk dalam penugasan Anda.</p></Section>}
+    {incoming && !canRead && <Section title="Pemeriksaan hasil tindakan Anda"><MoreText>Akun ini dapat memeriksa hasil keputusan miliknya. Akses membaca daftar permintaan belum termasuk dalam penugasan Anda.</MoreText></Section>}
     {selected && <section ref={confirmed ? undefined : detail} tabIndex={-1} className={`${styles.section} ${styles.details}`} aria-label="Rincian permintaan"><BranchRequestFacts value={selected} />
       {incoming && selected.state === 'pending' && selected.createdBy !== account.actorId && <><h3>Peninjauan toko</h3><Field id="request-review-note" label="Catatan peninjauan"><input value={reason} maxLength={1000} disabled={locked || preview !== null} onChange={event => setReason(event.target.value)} /></Field>
         {preview ? <div className={styles.confirm}><h3>{preview.decision === 'accept' ? 'Konfirmasi penerimaan permintaan' : 'Konfirmasi penolakan permintaan'}</h3><p>{reason.trim()}</p><p>{preview.decision === 'accept' ? 'Permintaan diterima untuk ditindaklanjuti toko. Konfirmasikan pengaturan pemenuhan kepada pemesan melalui prosedur kerja yang berlaku.' : 'Alasan penolakan akan tampil pada riwayat pemesan.'}</p><div className="ui-actions"><Button variant={preview.decision === 'reject' ? 'danger-confirm' : 'primary'} disabled={locked || !preview.canDecide} onClick={() => void decide()}>{preview.decision === 'accept' ? 'Konfirmasi terima permintaan' : 'Konfirmasi tolak permintaan'}</Button><Button disabled={locked} onClick={() => setPreview(null)}>Kembali meninjau</Button></div></div>
