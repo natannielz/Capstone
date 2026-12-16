@@ -11,7 +11,6 @@ import invoice from './invoice.module.css';
 import { dateTimeFormatter } from '@/lib/format';
 import { autoLoadEndsSession } from './payment-review-session';
 import { Button } from '@/components/workspace-kit/button';
-import { MoreText } from "@/components/workspace-kit/more-text";
 
 const states: Record<string, string> = { pending: 'Menunggu penanggung jawab', assigned: 'Dalam pemeriksaan', rejected: 'Pengajuan ditolak', replacement_requested: 'Bukti pengganti diminta' };
 const actions: Record<string, string> = { claim: 'Ambil tanggung jawab pemeriksaan', release: 'Lepaskan tanggung jawab', reject: 'Tolak pengajuan', request_replacement: 'Minta bukti pengganti' };
@@ -65,7 +64,7 @@ export function PaymentReviewActionPanel({ actorId, owner, allowed, fresh, locke
         <p>Alasan tindak lanjut hanya untuk petugas yang berwenang.</p>
         {['reject', 'request_replacement'].includes(action) && <><label htmlFor="review-action-public">Penjelasan untuk pelanggan</label>
           <textarea id="review-action-public" required maxLength={1000} value={publicExplanation} disabled={disabled || !!confirm} onChange={event => setPublicExplanation(event.target.value)} />
-          <MoreText>Jelaskan perbaikan yang diperlukan. Teks ini terlihat oleh pemilik pengajuan; hindari catatan internal atau data rekening.</MoreText></>}
+          <p>Jelaskan perbaikan yang diperlukan. Teks ini terlihat oleh pemilik pengajuan; hindari catatan internal atau data rekening.</p></>}
         <p>Tanggung jawab tidak menambah kewenangan verifikasi bank. Penolakan atau permintaan pengganti menutup verifikasi baru untuk pengajuan ini. Dana dan saldo invoice tetap utuh.</p>
         {!confirm ? <Button variant="primary" type="submit" disabled={!canAct}>Periksa tindak lanjut</Button> : <section className={styles.state} aria-label="Konfirmasi tindak lanjut pemeriksaan">
           <h4 ref={heading} tabIndex={-1}>{actions[confirm.body.action]}</h4><p>Alasan internal: {confirm.body.reason}</p>

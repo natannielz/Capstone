@@ -40,6 +40,6 @@ export function CatalogVariantFields({draft,mode,disabled,onChange}:{draft:Varia
    <label>Minimum kemasan per pesanan<input required inputMode="numeric" pattern="[1-9][0-9]*" maxLength={7} value={draft.minimumOrderPackages} onChange={event=>update("minimumOrderPackages",event.target.value)}/></label>
    <label>Kelipatan jumlah kemasan<input required inputMode="numeric" pattern="[1-9][0-9]*" maxLength={7} value={draft.orderIncrementPackages} onChange={event=>update("orderIncrementPackages",event.target.value)}/></label>
   </div>
-  <MoreText className={common.help}>Minimum dan kelipatan dihitung dalam kemasan, bukan unit dasar. Keduanya wajib diisi, sampai 1.000.000 kemasan.</MoreText>
+  <p className={common.help}>Minimum dan kelipatan dihitung dalam kemasan, bukan unit dasar. Keduanya wajib diisi, sampai 1.000.000 kemasan.</p>
  </fieldset>;
 }

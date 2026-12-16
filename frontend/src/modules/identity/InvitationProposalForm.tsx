@@ -9,7 +9,6 @@ import { rolePermissionSuggestions } from "../administration/role-permission-sug
 import styles from "../administration/access.module.css";
 import { dateTimeFormatter } from "@/lib/format";
 import { Button } from '@/components/workspace-kit/button';
-import { MoreText } from "@/components/workspace-kit/more-text";
 
 type Schemas = components["schemas"];
 type Proposal = Schemas["IdentityInvitationProposalDto"];
@@ -55,7 +54,7 @@ export function InvitationProposalForm({current,catalog,locked,onSubmit,labels}:
 
   return <form className="ui-section" onSubmit={event=>{void submit(event);}} aria-label="Usulkan undangan akun">
     <h2>Usulkan undangan akun</h2>
-    <MoreText className={styles.help}>Pilih lingkup dan kewenangan yang akan diperiksa sebelum undangan disetujui. Alamat email harus sudah disepakati dengan penerima.</MoreText>
+    <p className={styles.help}>Pilih lingkup dan kewenangan yang akan diperiksa sebelum undangan disetujui. Alamat email harus sudah disepakati dengan penerima.</p>
     <fieldset className={styles.fields} disabled={disabled}>
       <label>Alamat email penerima
         <input type="email" autoComplete="email" required maxLength={254} value={email} onChange={event=>change(()=>{setEmail(event.target.value);setExtras([]);})}/>

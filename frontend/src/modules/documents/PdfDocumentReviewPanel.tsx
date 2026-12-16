@@ -6,7 +6,6 @@ import common from '@/modules/administration/access.module.css';
 import {PdfDocumentOcrPanel} from './PdfDocumentOcrPanel';
 import {pdfDocumentOcrOwnerKey, type PdfDocumentOcrOwner, type PdfDocumentOcrView, type PdfDocumentObservationSelection} from './pdf-document-ocr-client';
 import {createPdfEvidenceGateway, pdfEvidenceTargetFor, type PdfReadContext} from './pdf-evidence-client';
-import { MoreText } from "@/components/workspace-kit/more-text";
 
 /** Mount only after the server-owned evidence-format read has returned pdf; key by full owner binding. */
 export function PdfDocumentReviewPanel(props: {context: PdfReadContext; owner: PdfDocumentOcrOwner; reservationId: string; locked: boolean;
@@ -31,7 +30,7 @@ export function PdfDocumentReviewPanel(props: {context: PdfReadContext; owner: P
     try {link.href = url; link.download = `bukti-${props.owner.evidence.id}-${props.owner.evidence.version}.pdf`; document.body.appendChild(link); link.click(); setDownloaded(true);}
     finally {link.remove(); window.setTimeout(() => {URL.revokeObjectURL(url); urls.current.delete(url);}, 1000);}
   });
-  return <section aria-label="Pemeriksaan PDF yang diajukan"><MoreText>Jenis bukti PDF berasal dari pencatatan server. Unduh dan baca seluruh PDF asli sebelum memilih rujukan observasi.</MoreText>
+  return <section aria-label="Pemeriksaan PDF yang diajukan"><p>Jenis bukti PDF berasal dari pencatatan server. Unduh dan baca seluruh PDF asli sebelum memilih rujukan observasi.</p>
     <PdfDocumentOcrPanel owner={props.owner} currentActorId={props.owner.actorId} view={view} locked={props.locked} loading={loading}
       errorMessage={error === null ? null : error instanceof AccessFailure && error.code === 'pdf_evidence_response_invalid' ? 'Bukti asli atau hasil belum dapat ditampilkan dengan aman. Muat sumber terbaru.' : accessMessage(error)}
       isCurrent={current} onRefresh={() => void load()} onOpenOriginal={() => void download()}

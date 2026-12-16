@@ -47,7 +47,7 @@ export function ReturnEntitlementPanel({ actorId, owner, resolution, fresh, lock
     finally { pending.current = false; onBusyChange(false); onSettled(); if (alive.current) setBusy(false); }
   }
   return <section aria-label={'Nilai finansial retur ' + recordNumber('return', resolution.returnId)}><h4>Pengajuan nilai {resolutionActions[resolution.request!.action].toLowerCase()}</h4>
-    <MoreText>Nilai berasal dari invoice dan barang yang telah diperiksa. Pengajuan ini memerlukan pemeriksaan serta persetujuan Finance independen berikutnya. Pengajuan belum mengubah tagihan, saldo pembayaran, dana refund atau stok.</MoreText>
+    <p>Nilai berasal dari invoice dan barang yang telah diperiksa. Pengajuan ini memerlukan pemeriksaan serta persetujuan Finance independen berikutnya. Pengajuan belum mengubah tagihan, saldo pembayaran, dana refund atau stok.</p>
     {!fresh && <p role="status">Verifikasi dua langkah terbaru diperlukan. <Link href="/identity/account?operation=case.manage&returnPath=%2Ffulfillment%2Fcases">Verifikasi dua langkah untuk pengajuan nilai retur</Link></p>}
     {error !== null && <p role="alert">{message(error)}</p>}{busy && <p role="status">Memeriksa nilai retur…</p>}
     <button className={styles.secondary} disabled={disabled} onClick={() => void work(async () => { const value = await gateway.read(actorId, owner, resolution); if (active()) { setView(value); setConfirm(null); setShown(null); setConsent(false); setValues({}); } })}>Periksa nilai finansial retur {recordNumber('return', resolution.returnId)}</button>

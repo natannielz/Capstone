@@ -119,7 +119,7 @@ function ReceiptDesk({ account, fresh, onDenied }: { account: Account; fresh: bo
     {recovery.error !== null && <StateView kind="error" title={accessMessage(recovery.error)} />}{offline && <StateView kind="offline" title="Koneksi terputus. Hasil pemeriksaan belum dikirim." />}
     {error !== null && !readFailed && <StateView kind="error" title={message(error)} />}{notice && <p role="status">{notice}</p>}{busy && <p role="status">Memeriksa sumber dan penerimaan…</p>}
     {canConfirm && (!fresh || error instanceof AccessFailure && error.code === 'step_up_required') && <p><Link href="/identity/account?operation=bank.receipt.confirm&returnPath=%2Fbilling%2Fbank-receipts">Verifikasi dua langkah untuk konfirmasi bank</Link></p>}
-    <Section title="Pilih mutasi untuk diperiksa" label="Sumber pemeriksaan" description="Pemeriksa harus berbeda dari pengimpor. Bandingkan dengan sumber bank independen yang disetujui; gambar pembayaran dan hasil OCR tidak membuktikan dana masuk."
+    <Section title="Pilih mutasi untuk diperiksa" label="Sumber pemeriksaan" description={<>Pemeriksa harus berbeda dari pengimpor. Bandingkan dengan sumber bank independen yang disetujui; gambar pembayaran dan hasil OCR tidak membuktikan dana masuk.</>}
       actions={<Button variant="secondary" disabled={locked} onClick={reload}>Muat data terbaru</Button>}>
       {readFailed ? readError : <DataList label="Sumber mutasi" items={imports.items} getKey={item => item.importId} loading={busy && !imports.items.length} empty={{ title: 'Belum ada sumber dalam cakupan akses Anda.' }}
         renderTitle={item => item.filename} renderMeta={item => <>{item.profileName} · {item.maskedAccount} · {item.rowCount} baris · {at(item.recordedAt)}</>}

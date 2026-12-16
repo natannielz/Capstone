@@ -11,7 +11,6 @@ import styles from '../administration/access.module.css';
 import invoice from './invoice.module.css';
 import { dateTimeFormatter } from '@/lib/format';
 import { Button } from '@/components/workspace-kit/button';
-import { MoreText } from "@/components/workspace-kit/more-text";
 
 const labels: Record<string, string> = { amount: 'Nominal (IDR)', currency: 'Mata uang', transfer_date: 'Tanggal transfer (YYYY-MM-DD)', transfer_time: 'Waktu transfer (HH:mm:ss)', recipient: 'Nama penerima', account: 'Rekening tujuan pada bukti', bank: 'Bank tujuan pada bukti', reference: 'Nomor referensi' };
 function message(error: unknown) {
@@ -43,7 +42,7 @@ export function PaymentManualReviewPanel({ actorId, owner, ocr, allowed, fresh, 
   const available = ocr?.state === 'retry' || ocr?.state === 'dead', disabled = locked || busy, canSave = allowed && fresh && !disabled;
   if (!allowed || !available) return null;
   return <section className={invoice.correctionPanel} aria-label="Pengecualian gangguan OCR"><h3>Pengecualian gangguan OCR</h3>
-    <MoreText>Buka bukti asli dan ikuti prosedur Finance yang disetujui. Kolom kosong berarti belum diketahui. Pemeriksaan manual tetap menunggu verifikasi bank independen.</MoreText>
+    <p>Buka bukti asli dan ikuti prosedur Finance yang disetujui. Kolom kosong berarti belum diketahui. Pemeriksaan manual tetap menunggu verifikasi bank independen.</p>
     {!fresh && <p className={styles.alert}>Verifikasi terbaru diperlukan. <Link href="/identity/account?operation=payment.review.manual&returnPath=%2Fbilling%2Fpayment-reviews">Verifikasi dua langkah untuk pengecualian</Link></p>}
     <Button variant="secondary" disabled={!canSave} onClick={() => void work(load)}>Muat pengecualian terbaru</Button>
     {error !== null && <p role="alert" className={styles.alert}>{message(error)}</p>}{notice && <p role="status">{notice}</p>}{busy && <p role="status">Memproses pemeriksaan manual…</p>}

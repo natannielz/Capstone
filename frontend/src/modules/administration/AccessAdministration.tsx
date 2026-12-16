@@ -522,7 +522,7 @@ function ScopeFields({ value, onChange }: { value: Scope; onChange: (scope: Scop
     : [["organizationId", "Referensi organisasi pemenuhan"], ["shopId", "Referensi toko"], ["channelId", "Referensi kanal"], ...(value.kind === "fulfillmentShop" ? [] : [["warehouseId", "Referensi gudang"]])];
   return <><Field id="access-scope-kind" label="Cakupan keanggotaan"><select value={value.kind} onChange={event => onChange({ ...emptyScope, kind: event.target.value as ScopeKind })}>
     {Object.entries(scopeKindLabels).map(([kind, label]) => <option key={kind} value={kind}>{label}</option>)}
-  </select></Field><MoreText className={styles.help}>Gunakan referensi unit yang disetujui pemilik organisasi. Keanggotaan baru tidak aktif sebelum mendapat persetujuan independen.</MoreText>
+  </select></Field><p className={styles.help}>Gunakan referensi unit yang disetujui pemilik organisasi. Keanggotaan baru tidak aktif sebelum mendapat persetujuan independen.</p>
     <div className={styles.twoFields}>{fields.map(([field, label]) => <Field key={field} id={"access-scope-" + field} label={label}><input inputMode="numeric" autoComplete="off" maxLength={19}
       value={typeof value[field as keyof Scope] === "string" ? String(value[field as keyof Scope]) : ""}
       onChange={event => onChange({ ...value, [field]: event.target.value || null })}

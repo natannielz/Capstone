@@ -138,7 +138,7 @@ function CountDesk({ loaded, onRefresh }: { loaded: Loaded; onRefresh: () => Pro
       {state.warehouse && <p className={common.scopeSummary}>{state.warehouse.organizationName} / {state.warehouse.shopName}<br />
         <strong>{state.warehouse.warehouseName}</strong> / {state.warehouse.channelName}</p>}
       {!state.loadingWarehouses && state.warehouses.length === 0 && <p className={common.help}>Belum ada gudang aktif untuk tugas ini. Periksa penugasan bersama pengelola.</p>}
-      <MoreText className={common.help}>Setiap catatan adalah satu pengamatan fisik. Catatan ini belum menetapkan saldo gudang atau jumlah barang yang tersedia.</MoreText>
+      <p className={common.help}>Setiap catatan adalah satu pengamatan fisik. Catatan ini belum menetapkan saldo gudang atau jumlah barang yang tersedia.</p>
       {state.mode === 'count' && state.warehouse && <section aria-label="Pilihan kaitan sumber" aria-busy={state.loadingSources}>
         <label><span id="stock-count-source-label">Sumber stok yang diamati</span>
           <select aria-labelledby="stock-count-source-label" value={state.sourceMode === 'unbound' ? 'unbound' : state.selectedSource?.pool.poolId ?? ''}

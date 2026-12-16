@@ -125,7 +125,7 @@ function RuleDesk({ loaded, onRefresh }: { loaded: Loaded; onRefresh: () => Prom
         <label><span id='pack-destination-ratio-label'>Jumlah kemasan tujuan per langkah</span><input aria-labelledby='pack-destination-ratio-label' inputMode='numeric' pattern='[1-9][0-9]*' required maxLength={7}
           value={state.destinationRatio} onChange={event => editor.changeDraft('destinationRatio', event.target.value)} /></label>
         <Reason reason={state.reason} onChange={value => editor.changeDraft('reason', value)} />
-      </fieldset><MoreText className={common.help}>Masukkan rasio dengan sengaja. Kedua sisi harus mempunyai satuan dasar dan jumlah yang sama; pratinjau server memeriksa kesesuaian varian.</MoreText>
+      </fieldset><p className={common.help}>Masukkan rasio dengan sengaja. Kedua sisi harus mempunyai satuan dasar dan jumlah yang sama; pratinjau server memeriksa kesesuaian varian.</p>
         <div className={common.actions}><button className={common.primary} disabled={locked || state.loadingPreview || state.loadingSource || state.loadingDestination}>Minta pratinjau aturan</button>
           <button type='button' className={common.secondary} disabled={locked || !state.preview || state.loadingPreview} onClick={() => editor.reviewProposal()}>Tinjau pengajuan</button></div>
       </form>{state.loadingPreview && <p role='status'>Memeriksa definisi kemasan dan rasio…</p>}{state.preview && <PreviewFacts preview={state.preview} />}

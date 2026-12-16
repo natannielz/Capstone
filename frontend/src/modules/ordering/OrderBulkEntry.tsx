@@ -51,7 +51,7 @@ export function OrderBulkEntry({ actorId, currentSelections, isCurrent, onApply,
   return <section className={styles.review} aria-label="Masukkan banyak SKU" aria-busy={busy}>
     <h3>Masukkan banyak SKU</h3>
     <MoreText className={common.help}>Tempel dua kolom: kode SKU internal dan jumlah kemasan, dipisahkan tab atau titik koma. Maksimum 100 SKU berbeda. Jumlah berarti kemasan SKU tersebut, bukan satuan di dalamnya.</MoreText>
-    <MoreText className={common.help}>Gunakan kode utama atau alias internal yang masih aktif. Kode supplier dan barcode tidak diterima pada isian ini. Dua kode untuk barang yang sama harus diringkas menjadi satu baris sebelum diperiksa. Harga dan kemasan diperiksa sebelum daftar diterapkan.</MoreText>
+    <p className={common.help}>Gunakan kode utama atau alias internal yang masih aktif. Kode supplier dan barcode tidak diterima pada isian ini. Dua kode untuk barang yang sama harus diringkas menjadi satu baris sebelum diperiksa. Harga dan kemasan diperiksa sebelum daftar diterapkan.</p>
     <label>Daftar SKU dan jumlah kemasan<textarea rows={6} maxLength={16000} value={text} disabled={busy || review !== null}
       onChange={event => { setText(event.target.value); setError(null); }} /></label>
     {error && <p role="alert" className={common.alert}>{error}</p>}

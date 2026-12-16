@@ -140,7 +140,7 @@ function ReceivingDesk({ account, fresh, onDenied }: { account: Account; fresh: 
       {page.hasMore && <Button variant="secondary" disabled={locked} onClick={() => void work(() => loadPage(page.items.at(-1)!.proposalId))}>Usulan berikutnya</Button>}
     </Section>
     {draft && <Section title={draft.accountId ? 'Ajukan perubahan rekening ' + draft.accountId : 'Ajukan rekening penerimaan'} label="Usulan rekening baru"
-      description="Persetujuan menggunakan kanal pemeriksaan yang sudah ditetapkan Finance. Kontak yang diberikan pengusul tidak menetapkan sumber tepercaya.">
+      description={<>Persetujuan menggunakan kanal pemeriksaan yang sudah ditetapkan Finance. Kontak yang diberikan pengusul tidak menetapkan sumber tepercaya.</>}>
       <form className="ui-form" onSubmit={event => { event.preventDefault(); if (chosen) preview(() => prepareReceivingProposal(account.actorId, chosen, values, reason.trim(), draft.accountId, draft.baseVersion)); }}>
         <Field id="receiving-policy" label="Kebijakan pemeriksaan bank"><select required value={policyId} disabled={commandLocked || !!confirmation} onChange={event => { setPolicyId(event.target.value); setValues({ ...values, bankCode: policyOptions.find(p => p.id === event.target.value)?.bankCode ?? '' }); }}>
           <option value="">Pilih kebijakan yang disetujui</option>{policyOptions.map(p => <option key={p.id} value={p.id} disabled={!p.active}>{p.bankName} · Toko {p.scope.shopId} · Kanal {p.scope.channelId} · Kebijakan {p.id}/{p.revision}{!p.active ? ' (nonaktif)' : ''}</option>)}</select></Field>

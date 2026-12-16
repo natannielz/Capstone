@@ -62,7 +62,7 @@ export function CaseReturnedLotPanel({ actorId, owner, inspection, fresh, locked
       event.preventDefault(); if (!admitted() || disabled || !selected) return;
       try { setReview(prepareReturnLot(actorId, owner, inspection, view, { receiptId: selected.receiptId, skuId: selected.skuId, originalLotId: lotId, packages }, observedLotLabel.trim(), reason.trim())); setConsent(false); setError(null); }
       catch (failure) { setError(failure); }
-    }}><MoreText>Satu pernyataan tersimpan untuk penerimaan ini. Pilih satu barang dan satu lot yang benar-benar cocok; jumlah atau barang lain tetap belum dicocokkan dan memerlukan penanganan manual.</MoreText>
+    }}><p>Satu pernyataan tersimpan untuk penerimaan ini. Pilih satu barang dan satu lot yang benar-benar cocok; jumlah atau barang lain tetap belum dicocokkan dan memerlukan penanganan manual.</p>
       <fieldset className={styles.choiceGroup} disabled={disabled || !fresh} style={{ minWidth: 0 }}><legend>Barang dan lot pengiriman asli</legend>
         <label>Barang yang dicocokkan<select required value={selection} onChange={event => { setSelection(event.target.value); setLotId(''); setPackages(''); }}>
           <option value="">Pilih barang yang sudah diperiksa</option>{view.lines.filter(item => item.choices.length > 0).map(item => <option key={item.receiptId + ':' + item.skuId} value={item.receiptId + ':' + item.skuId}>{product(item.receiptId, item.skuId).productName} — bukti {item.receiptId}</option>)}

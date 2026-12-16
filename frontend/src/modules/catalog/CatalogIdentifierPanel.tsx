@@ -119,7 +119,7 @@ export function CatalogIdentifierPanel({actorId, sku, recovery, locked, isCurren
   return <section className={common.accountSection} aria-label="Kode barang dan GTIN"><div className={styles.sectionHeading}><div><h2>Kode barang dan GTIN</h2>
     <p>{view?.catalog.code ?? sku.code} · {sku.definition.packageLabel} · {sku.definition.baseUnitsPerPackage} {sku.definition.baseUnitCode} per kemasan</p></div>
     <button type="button" className={common.secondary} disabled={busy} onClick={onClose}>Kembali ke varian</button></div>
-    <MoreText className={common.help}>Catat kode dari sumber yang telah diperiksa. Pemeriksaan digit GTIN hanya memeriksa format; pencatatan ini tidak membuktikan hak penggunaan atau keaslian barang.</MoreText>
+    <p className={common.help}>Catat kode dari sumber yang telah diperiksa. Pemeriksaan digit GTIN hanya memeriksa format; pencatatan ini tidak membuktikan hak penggunaan atau keaslian barang.</p>
     {notice && <p role="status" className={styles.notice}>{notice}</p>}
     <button type="button" className={common.secondary} disabled={busy || locked || recovery.locked || loading} onClick={() => void load()}>Muat kode terbaru</button>
     {loading && <p role="status">Memeriksa kode dan kemasan terbaru…</p>}

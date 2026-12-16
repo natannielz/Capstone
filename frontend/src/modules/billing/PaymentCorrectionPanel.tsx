@@ -55,9 +55,9 @@ export function PaymentCorrectionPanel({ actorId, owner, ocr, allowed, fresh, lo
   const disabled = locked || busy, canSave = allowed && fresh && !disabled;
   const shownObservations = confirm?.observations ?? observations;
   return <section className={invoice.correctionPanel} aria-label="Koreksi pemeriksaan"><h3>Koreksi pemeriksaan</h3>
-    <MoreText>Bandingkan bukti asli dengan hasil pembacaan. Kolom kosong berarti belum diketahui. Rekening pada gambar belum menjadi rekening penerimaan yang disetujui.</MoreText>
+    <p>Bandingkan bukti asli dengan hasil pembacaan. Kolom kosong berarti belum diketahui. Rekening pada gambar belum menjadi rekening penerimaan yang disetujui.</p>
     {allowed && (!fresh || error instanceof AccessFailure && error.code === 'step_up_required') && <p className={styles.alert}>Verifikasi terbaru diperlukan. <Link href="/identity/account?operation=payment.review.correct&returnPath=%2Fbilling%2Fpayment-reviews">Verifikasi dua langkah</Link></p>}
-    {!ocr?.result && <MoreText>Muat hasil OCR sebelum memeriksa koreksi. Untuk gangguan yang tercatat, petugas berwenang dapat mengikuti prosedur pengecualian di bagian pemeriksaan manual.</MoreText>}
+    {!ocr?.result && <p>Muat hasil OCR sebelum memeriksa koreksi. Untuk gangguan yang tercatat, petugas berwenang dapat mengikuti prosedur pengecualian di bagian pemeriksaan manual.</p>}
     <Button variant="secondary" disabled={disabled || !ocr?.result} onClick={() => void work(load)}>Muat pemeriksaan terbaru</Button>
     {error !== null && <p role="alert" className={styles.alert}>{correctionMessage(error)}</p>}
     {notice && <p role="status">{notice}</p>}{busy && <p role="status">Memproses pemeriksaan…</p>}

@@ -113,12 +113,12 @@ function PolicyDesk({ loaded, onRefresh }: { loaded: Loaded; onRefresh: () => Pr
         <Link href={factorHref} aria-disabled={busy} onClick={event => { if (busy) event.preventDefault(); }}>Verifikasi untuk peninjauan</Link></p>}
     </Section>
     <aside className={styles.notice}><strong>Persetujuan kebijakan belum mengaktifkan sumber stok.</strong>
-      <MoreText>Pengoperasian memerlukan pemeriksaan kesiapan dan serah terima tersendiri. Saldo dan jumlah tersedia belum berubah.</MoreText></aside>
+      <p>Pengoperasian memerlukan pemeriksaan kesiapan dan serah terima tersendiri. Saldo dan jumlah tersedia belum berubah.</p></aside>
     {state.sending && <p role="status">Menyimpan permintaan… Tunggu hasil sebelum melanjutkan.</p>}
     {state.error !== null && <StateView kind="error" title={message(state.error)} />}
     {state.recoveryError !== null && <StateView kind="error" title={message(state.recoveryError)} />}
     {state.references.length > 0 && <Section title="Periksa permintaan semula" id="policy-recovery-heading">
-      <MoreText>Gunakan referensi alokasi yang dipakai saat mengirim permintaan. Pemeriksaan hasil mempertahankan referensi permintaan semula.</MoreText>
+      <p>Gunakan referensi alokasi yang dipakai saat mengirim permintaan. Pemeriksaan hasil mempertahankan referensi permintaan semula.</p>
       <label>Referensi alokasi semula<input inputMode="numeric" maxLength={19} value={state.recoveryPoolId} disabled={busy || state.review !== null}
         onChange={event => editor.setRecoveryPool(event.target.value)} /></label>
       {!editor.canPropose && !editor.canApprove && <p className={common.help}>Pemulihan memerlukan izin tindakan semula pada seluruh kanal terkait.</p>}

@@ -178,7 +178,7 @@ function Desk({account, onDenied, header}: {account: Account; onDenied: () => vo
     {storageBlocked && <StateView kind="error" title="Referensi pemulihan tidak dapat dibaca. Perubahan baru ditahan; periksa penyimpanan peramban." />}
     {recoveryNotice && <p role="status" className={common.help}>{recoveryNotice}</p>}
     {references.length > 0 && <Section title="Periksa hasil permintaan asli" label="Pemulihan tinjauan"
-      description="Referensi tersimpan tetap tersedia setelah peramban ditutup. Pulihkan setiap hasil sebelum membuat perubahan baru.">
+      description={<>Referensi tersimpan tetap tersedia setelah peramban ditutup. Pulihkan setiap hasil sebelum membuat perubahan baru.</>}>
       {references.map(ref => <div key={ref.operation + ':' + ref.key} data-recovery-key={ref.key} className="ui-form"><p>{ref.operation === 'configure' ? 'Kebijakan' : ref.operation === 'evaluate' ? 'Pemeriksaan' : 'Tindak lanjut'} · {ref.sourceKind} #{ref.sourceId}</p>
         <Button type="button" disabled={busy || storageBlocked} onClick={() => void recover(ref)}>Periksa hasil asli {ref.operation === 'configure' ? 'kebijakan' : ref.operation === 'evaluate' ? 'pemeriksaan' : 'tinjauan'}</Button></div>)}</Section>}
     <Section title="Sumber tinjauan" id="anomaly-source-heading">
