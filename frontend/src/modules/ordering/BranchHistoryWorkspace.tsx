@@ -72,7 +72,7 @@ function BranchHistory({ account, gateway, onLost }: { account: Account; gateway
     return () => controller.abort();
   }, [gateway, account.actorId, view, reload, onLost]);
   const { target, offset } = view, label = branchHistoryLabel(target);
-  return <>
+  return <div className="ui-stack">
     {account.targets.length > 1 && <Field id="branch-history-target" label="Cabang">
       <select value={requestContextKey(target.context)} onChange={event => { const chosen = account.targets.find(item => requestContextKey(item.context) === event.target.value); if (chosen) setView({ target: chosen, offset: 0 }); }}>
         {account.targets.map(item => <option key={requestContextKey(item.context)} value={requestContextKey(item.context)}>{branchHistoryLabel(item)}</option>)}
@@ -87,5 +87,5 @@ function BranchHistory({ account, gateway, onLost }: { account: Account; gateway
         pagination={{ start: offset + 1, end: offset + (page?.items.length ?? 0), total: page?.total, hasPrevious: offset > 0, hasNext: page !== null && offset + HISTORY_PAGE_SIZE < page.total,
           onPrevious: () => setView({ target, offset: offset - HISTORY_PAGE_SIZE }), onNext: () => setView({ target, offset: offset + HISTORY_PAGE_SIZE }) }} />
     </Section>
-  </>;
+  </div>;
 }

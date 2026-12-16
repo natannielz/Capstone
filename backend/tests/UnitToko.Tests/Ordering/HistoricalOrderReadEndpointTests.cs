@@ -58,6 +58,11 @@ public sealed class HistoricalOrderReadEndpointTests(MongoFixture fixture)
 
         var beyond = await Ok(await api.PostAsync("/history/orders/query", Orders(11, offset: 25)));
         Assert.Equal("1", beyond.GetProperty("total").GetString()); Assert.Empty(beyond.GetProperty("items").EnumerateArray());
+
+        // A stored order that no longer matches its own hash is refused, never shown as history.
+        await data.Rows("orders").UpdateOneAsync(new BsonDocument("_id", orderId), new BsonDocument("$set", new BsonDocument("terms.total", new Decimal128(1m))),
+            new UpdateOptions { BypassDocumentValidation = true });
+        await DeniedAsync(await api.PostAsync("/history/orders/query", Orders(11)));
     }
 
     [Theory]
