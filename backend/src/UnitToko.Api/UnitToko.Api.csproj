@@ -9,6 +9,8 @@
   <ItemGroup>
     <PackageReference Include="Microsoft.AspNetCore.OpenApi" Version="10.0.12" />
     <PackageReference Include="Microsoft.AspNetCore.Authentication.OpenIdConnect" Version="10.0.12" />
+    <!-- OpenIdConnect still brings 10.0.2 (CVE-2026-128145); drop this line once it brings 10.0.16 or later. -->
+    <PackageReference Include="Microsoft.Bcl.Cryptography" Version="10.0.16" />
     <ProjectReference Include="../UnitToko.Modules/UnitToko.Modules.csproj" />
     <ProjectReference Include="../UnitToko.Platform/UnitToko.Platform.csproj" />
   </ItemGroup>
