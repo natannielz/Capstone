@@ -165,7 +165,7 @@ button:disabled{cursor:not-allowed}
   .list-table td,.list-table[data-density="compact"] td,.list-table tbody th[scope="row"]{display:flex;justify-content:space-between;gap:var(--space-3);padding:var(--space-1) 0;border:0;text-align:right}
   .list-table td::before,.list-table tbody th[scope="row"]::before{content:attr(data-label);color:var(--muted-foreground);font-size:12px;text-align:left}
   .list-table td:first-child,.list-table tbody th[scope="row"]:first-child{font-weight:600;font-size:15px}
-  .list-table td:last-child{justify-content:flex-end;padding-top:var(--space-2)}
+  .list-table td:last-child:has(a,button){justify-content:flex-end;padding-top:var(--space-2)}
   .list-table-caption{display:block;width:100%}
 }
 /* Facts (U-022): one description list — two columns from 640 px, 13 px muted term, 15/600 value. */
@@ -174,6 +174,8 @@ button:disabled{cursor:not-allowed}
 .facts-list dt,.review-panel dt{font-size:13px;line-height:20px;color:var(--muted-foreground)}
 .facts-list dd,.review-panel dd{margin:0;font-size:15px;line-height:24px;font-weight:600;overflow-wrap:anywhere}
 .facts-list[data-columns="1"]{grid-template-columns:minmax(0,1fr)}
+/* Phone: one line per fact, term left and value right, so a review fits far fewer screens. */
+@media (max-width:639px){.facts-list,.review-panel dl{gap:var(--space-2)}.facts-list>div,.review-panel dl>div{grid-template-columns:minmax(0,2fr) minmax(0,3fr);align-items:baseline;gap:var(--space-3)}}
 @media (min-width:640px){.facts-list,.review-panel dl{grid-template-columns:repeat(2,minmax(0,1fr))}.facts-list[data-columns="1"]{grid-template-columns:minmax(0,1fr)}}
 .review-panel{display:grid;gap:var(--space-4);padding:var(--space-6);border:1px solid var(--border);border-radius:var(--radius-card);background:var(--card)}
 .review-panel h3{margin:0;font-size:16px}
@@ -262,10 +264,12 @@ button:disabled{cursor:not-allowed}
 /* Explanatory copy: first sentence visible, the rest behind "Selengkapnya" (more-text.tsx). */
 .more-text{display:grid;justify-items:start;min-width:0}
 .more-text p{margin:0}
-.more-text summary{display:inline-flex;align-items:center;gap:var(--space-1);min-height:var(--control-h);cursor:pointer;list-style:none;font-size:14px;line-height:20px;font-weight:600;color:var(--primary)}
-.more-text summary::-webkit-details-marker{display:none}
-.more-text summary::after{content:"";width:7px;height:7px;margin-left:var(--space-1);border-right:2px solid;border-bottom:2px solid;transform:translateY(-2px) rotate(45deg)}
-.more-text details[open]>summary::after{transform:translateY(2px) rotate(225deg)}
+.more-text summary{display:inline-flex;align-items:center;gap:var(--space-2);min-height:var(--control-h);font-size:14px;line-height:20px;font-weight:600;color:var(--primary)}
+/* The one disclosure chevron: any <details className="disclosure">. */
+.disclosure>summary{cursor:pointer;list-style:none}
+.disclosure>summary::-webkit-details-marker{display:none}
+.disclosure>summary::after{content:"";flex-shrink:0;width:8px;height:8px;border-right:2px solid;border-bottom:2px solid;transform:translateY(-2px) rotate(45deg)}
+.disclosure[open]>summary::after{transform:translateY(2px) rotate(225deg)}
 
 .ui-section{display:grid;gap:var(--space-4);min-width:0;padding:var(--space-6);border:1px solid var(--border);border-radius:var(--radius-card);background:var(--card)}
 .ui-section[data-variant="plain"]{padding:0;border:0;border-radius:0;background:transparent}

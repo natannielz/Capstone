@@ -155,7 +155,8 @@
   .brand { font-size: 20px; }
   .accountSection, .form, .review, .state { padding: var(--space-4); }
   .lookup label { width: 100%; }
-  .facts { grid-template-columns: minmax(0, 1fr); }
+  .facts { grid-template-columns: minmax(0, 1fr); gap: var(--space-2); }
+  .facts > div { grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); align-items: baseline; gap: var(--space-3); }
   .accessLists li { flex-wrap: wrap; }
   .page th:where(:not([data-kit], [data-kit] *)), .page td:where(:not([data-kit], [data-kit] *)) { padding: var(--space-2) var(--space-3); }
   .page :is(.primary, .secondary, .danger):not(td *, .pagination *) { width: 100%; }

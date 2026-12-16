@@ -8,7 +8,7 @@ const long = "Catat pembukaan koli dan kondisi barang dengan video asli. Semua h
 test("long copy keeps its first sentence and moves the rest behind the disclosure", () => {
   assert.deepEqual(splitLead(long), ["Catat pembukaan koli dan kondisi barang dengan video asli.", "Semua hasil tetap dalam karantina sampai pencocokan dan penempatan diselesaikan."]);
   const html = renderToStaticMarkup(MoreText({ className: "x", children: long }));
-  assert.match(html, /<p class="x">Catat[^<]*asli\.<\/p><details><summary>Selengkapnya<\/summary><p class="x">Semua/);
+  assert.match(html, /<p class="x">Catat[^<]*asli\.<\/p><details class="disclosure"><summary>Selengkapnya<\/summary><p class="x">Semua/);
 });
 
 test("short copy, one long sentence and a short remainder stay whole", () => {

@@ -12,5 +12,5 @@ export function MoreText({ children, className }: { children: string; className?
   const [lead, rest] = splitLead(children);
   if (!lead) return null;
   if (!rest) return <p className={className}>{lead}</p>;
-  return <div className="more-text"><p className={className}>{lead}</p><details><summary>Selengkapnya</summary><p className={className}>{rest}</p></details></div>;
+  return <div className="more-text"><p className={className}>{lead}</p><details className="disclosure"><summary>Selengkapnya</summary><p className={className}>{rest}</p></details></div>;
 }
