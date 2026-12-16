@@ -69,13 +69,14 @@ public sealed class HistoricalOrderReadEndpointTests(MongoFixture fixture)
     [InlineData("none")]
     [InlineData("revoked")]
     [InlineData("expired")]
+    [InlineData("later")]
     public async Task Reader_without_a_current_grant_learns_nothing(string state)
     {
         await using var data = await OrderSubmissionTestData.CreateAsync(fixture);
         await SubmitAsync(data); var reader = await ReaderAsync(data); var clock = data.Prices.Catalog.Clock;
         if (state != "none")
         {
-            var (grantId, approver) = await ApproveAsync(data, reader, state == "expired" ? clock.UtcNow.AddMinutes(1) : null);
+            var (grantId, approver) = await ApproveAsync(data, reader, state == "expired" ? clock.UtcNow.AddMinutes(1) : null, state == "later" ? clock.UtcNow.AddHours(1) : null);
             if (state == "revoked") await data.Prices.Catalog.Base.Administration.RevokeGrantAsync(approver, grantId, 1, CatalogAuthoringTestData.Metadata("history-revoke"));
         }
         await SuspendAsync(data);
@@ -138,7 +139,7 @@ public sealed class HistoricalOrderReadEndpointTests(MongoFixture fixture)
     private static Task<ActorContext> ReaderAsync(OrderSubmissionTestData data) => data.Prices.Catalog.ActorAsync(8200, Organization, Permissions.OrganizationWide);
 
     /// <summary>The real maker/checker path; nothing here writes a grant row directly.</summary>
-    private static async Task<(long GrantId, ActorContext Approver)> ApproveAsync(OrderSubmissionTestData data, ActorContext reader, DateTimeOffset? expiresAt = null)
+    private static async Task<(long GrantId, ActorContext Approver)> ApproveAsync(OrderSubmissionTestData data, ActorContext reader, DateTimeOffset? expiresAt = null, DateTimeOffset? startsAt = null)
     {
         var store = data.Prices.Catalog.Base;
         var maker = await store.AddActorAsync(8201, new(GrantScopeKind.System), Permissions.AccessPropose);
@@ -146,7 +147,7 @@ public sealed class HistoricalOrderReadEndpointTests(MongoFixture fixture)
         await data.Rows("authorizationGrants").UpdateOneAsync(new BsonDocument("_id", approver.UserId),
             Builders<BsonDocument>.Update.Set("delegablePermissions", new BsonArray { Permissions.HistoryRead }));
         var proposal = await store.Administration.ProposeHistoricalGrantAsync(maker,
-            new(reader.UserId, reader.UserId, [Permissions.HistoryRead], Branch, store.Clock.UtcNow, expiresAt), CatalogAuthoringTestData.Metadata("history-propose"));
+            new(reader.UserId, reader.UserId, [Permissions.HistoryRead], Branch, startsAt ?? store.Clock.UtcNow, expiresAt), CatalogAuthoringTestData.Metadata("history-propose"));
         return ((await store.Administration.ApproveGrantAsync(approver, proposal.Id, 1, CatalogAuthoringTestData.Metadata("history-approve"))).Id, approver);
     }
     private static Task SuspendAsync(OrderSubmissionTestData data) => data.Rows("authorizationScopes").UpdateOneAsync(
