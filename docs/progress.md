@@ -2,7 +2,7 @@
 
 - **Done:** 17 Dec on feat/finish-journeys-ui: J08 passes (8/15) with the new read-only page `/ordering/history` for approved readers of inactive branches. Workspace home on a phone went from 10,211 to 2,037 px, long menus fold, long notes open with "Selengkapnya", dates and money read one way; 92 screens checked at 360/768/1024/1280 px with mocked data, none scrolls sideways. Reads that lose a race are run again on the server instead of answering 409, so Golden A2 no longer retries. Next.js 16.5.2. Tests copy one migrated schema (80 access tests: about 70 to 23.5 min). White-box UAT workbook in `docs/uat/`.
 - **Next:** J10 (AR/AP aging, period report, auditor role), J07 replacement delivery, J09 statement-import approval and payment audit screen; J12 and J13 only lack browser tests for steps 1, 3, 4, 5 and 1, 2. Owner to decide J11 step 2: the queue is ordered by longest waiting, the step says deadline.
-- **Blockers:** Phase F (D01–D08) needs owner inputs: hosting, Auth0 tenant, named responders. J15 also needs the key directories in the backup and a hosted run.
+- **Blockers:** Phase F (D01–D08) needs owner inputs: hosting, Auth0 tenant, named responders. J15 also needs the key directories in the backup and a hosted run. The host must run .NET runtime 10.0.16 or later (CVE-2026-128145); the pinned SDK 10.0.401 still brings 10.0.12.
 
 ## 8/15 passing
 
@@ -22,7 +22,7 @@
 | J12 | Accounts, sign-in, delegation and access review | no | 17 Dec: delegation, suspension and account contact browser tests green. Steps 1, 3, 4 and 5 have no browser test |
 | J13 | Catalog, identifiers, photos and prices | no | 17 Dec: price, photo, identifier and pack conversion browser tests green. Steps 1 and 2 have no browser test |
 | J14 | Warehouse: scanning, stock sources and counts | **yes** | 1 Nov on feat/j14-warehouse (8801e831): receiving, fulfillment, stock count, source reconciliation and replenishment browser tests plus Replenishment(Service)Tests green, 27/27 |
-| J15 | Operations: release, monitoring and restore | no | No test; Q09, Q10 and Q12 open |
+| J15 | Operations: release, monitoring and restore | no | 17 Dec: restore drill passed on 20,000 synthetic rows and 200 evidence objects (back up and verified in 4.7 s, a removed object is detected); clean checkout build run. Still open: key directories are not in the backup, no hosted run, no named responders |
 
 J02, J03 and J06 were rerun on main on 31 Oct. J14 ran green on its slice branch, which goes to pc-sync by PR. The other rows still rest on commit evidence. Branch-only runs don't count, except a slice branch on its way to pc-sync.
 
