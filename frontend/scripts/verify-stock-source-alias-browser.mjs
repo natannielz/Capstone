@@ -7,6 +7,7 @@ import { createRequire } from "node:module";
 import next from "next";
 import { mkdirSync } from "node:fs";
 import { resolve } from "node:path";
+import { arrivesAtSignIn } from './workspace-rehearsal.mjs';
 
 const chunks = [];
 for await (const chunk of process.stdin) chunks.push(chunk);
@@ -125,8 +126,7 @@ async function decisionReview(page, reason, action) {
 }
 async function signin(page, expectedActor) {
   await page.goto(origin.origin + path);
-  await page.getByRole("heading", { name: /^(Masuk untuk melanjutkan|Sesi Anda perlu diperbarui)$/ }).waitFor();
-  await page.locator('section[aria-labelledby="workspace-access-state"]').getByRole("link", { name: /^Masuk( kembali)?$/ }).click();
+  await arrivesAtSignIn(page, path);
   await page.getByRole("button", { name: "Lanjutkan ke layanan akun", exact: true }).click();
   await page.waitForURL(origin.origin + path); await page.getByLabel("Akses lokasi", { exact: true }).waitFor();
   const identity = await page.evaluate(async () => (await fetch("/api/v1/identity/session")).json());

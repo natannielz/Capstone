@@ -7,6 +7,7 @@ import { createRequire } from "node:module";
 import next from "next";
 import { mkdirSync } from "node:fs";
 import { resolve } from "node:path";
+import { arrivesAtSignIn, openAccountFromFrame } from './workspace-rehearsal.mjs';
 
 const chunks = [];
 for await (const chunk of process.stdin) chunks.push(chunk);
@@ -132,8 +133,7 @@ async function decision(page, label, action) {
 }
 async function signin(page, expectedActor) {
   await page.goto(origin.origin + "/inventory/sources");
-  await page.getByRole("heading", { name: /^(Masuk untuk melanjutkan|Sesi Anda perlu diperbarui)$/ }).waitFor();
-  await page.locator('section[aria-labelledby="workspace-access-state"]').getByRole("link", { name: /^Masuk( kembali)?$/ }).click();
+  await arrivesAtSignIn(page, "/inventory/sources");
   await page.getByRole("button", { name: "Lanjutkan ke layanan akun", exact: true }).click();
   await page.waitForURL(origin.origin + "/inventory/sources");
   await page.getByLabel("Gudang dan kanal", { exact: true }).waitFor();
@@ -141,7 +141,7 @@ async function signin(page, expectedActor) {
   assert.equal(identity.account.userId, expectedActor);
 }
 async function logout(page, context) {
-  await page.getByRole("link", { name: "Akun saya", exact: true }).click();
+  await openAccountFromFrame(page);
   await page.getByRole("button", { name: "Keluar dari Unit Toko", exact: true }).click();
   await page.waitForURL(origin.origin + "/identity/login?loggedOut=1");
   assert.equal((await context.cookies(origin.origin)).some(cookie => cookie.name === "__Host-ut_session"), false);

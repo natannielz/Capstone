@@ -38,3 +38,9 @@ export async function returnToWorkspacePage(page, href) {
   assert.equal(await destination.count(), 1);
   await destination.click();
 }
+
+/** A visitor without a session who opens a staff page lands on the one sign-in page, which returns to that page afterwards. */
+export async function arrivesAtSignIn(page, route) {
+  await page.waitForURL(url => url.pathname === '/identity/login');
+  assert.equal(new URL(page.url()).searchParams.get('returnPath'), route);
+}

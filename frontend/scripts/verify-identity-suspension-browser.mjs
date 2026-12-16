@@ -188,7 +188,7 @@ try {
   assert.equal(event.subjectId, config.targetId); assert.equal(event.reason, reason); assert.equal(event.scope.kind, 'system');
   await admin.page.screenshot({path: resolve(directory, 'suspension-history-desktop.png'), fullPage: true});
   const mobile = await user('admin', true); await access(mobile.page); const mobileSubject = await subject(mobile.page, config.targetId);
-  assert.deepEqual(mobileSubject.data, suspended.data); await mobile.page.getByRole('link', {name: 'Unit Toko', exact: true}).waitFor();
+  assert.deepEqual(mobileSubject.data, suspended.data); await mobile.page.getByRole('button', {name: 'Buka menu ruang kerja', exact: true}).waitFor();
   assert.equal(await mobile.page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1), true);
   await mobile.page.screenshot({path: resolve(directory, 'suspension-persisted-mobile.png'), fullPage: true});
   assert.deepEqual(await history(mobile.page), actualHistory); assert.equal(await mobile.page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1), true);
