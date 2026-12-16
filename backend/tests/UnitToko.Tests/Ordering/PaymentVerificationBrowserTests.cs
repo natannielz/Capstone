@@ -96,8 +96,7 @@ public sealed class PaymentVerificationBrowserTests(MongoFixture fixture, ITestO
                     lines.AppendLine(line);
                     if (line == "PAYMENT_NOTICE_READY") {
                         Assert.True(workflow); Assert.False(noticesProcessed); noticesProcessed = true;
-                        var configuration = new DirectoryInfo(AppContext.BaseDirectory).Parent!.Name;
-                        var workerDll = Path.Combine(root, "backend", "src", "UnitToko.Worker", "bin", configuration, "net10.0", "UnitToko.Worker.dll"); Assert.True(File.Exists(workerDll));
+                        var workerDll = Path.Combine(AppContext.BaseDirectory, "MigrationWorker", "UnitToko.Worker.dll"); Assert.True(File.Exists(workerDll));
                         var workerStart = new ProcessStartInfo(OutboxProcessTests.FindDotnetHost()) { UseShellExecute = false, CreateNoWindow = true,
                             RedirectStandardOutput = true, RedirectStandardError = true, WorkingDirectory = Path.GetDirectoryName(workerDll)! };
                         workerStart.ArgumentList.Add(workerDll);

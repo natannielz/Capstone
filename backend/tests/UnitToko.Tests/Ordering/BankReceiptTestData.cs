@@ -53,7 +53,7 @@ internal sealed class BankReceiptTestData(BankStatementTestData statements) : IA
                 foreach (var mapping in new[] { "bank_cash", "unidentified_cash" })
                     Assert.Single(chart["mappings"].AsBsonArray, row => row["mappingKey"] == mapping);
             } else if (configureAccounting) {
-                await AccountingTestDocuments.ConfigureAsync(catalog.Database);
+                await AccountingTestDocuments.ConfigureAsync(catalog.Database, catalog.Clock.UtcNow);
                 await data.Rows("accountingChartVersions").UpdateOneAsync(new BsonDocument("_id",20L),Builders<BsonDocument>.Update.Set("mappings",new BsonArray {
                     AccountingTestDocuments.Mapping("bank_cash",801,"A1101"),AccountingTestDocuments.Mapping("unidentified_cash",802,"A2101") }));
             } else await data.Rows("accountingChartVersions").UpdateOneAsync(new BsonDocument("_id",20L),Builders<BsonDocument>.Update.PushEach("mappings",new[] {
