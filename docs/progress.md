@@ -1,10 +1,10 @@
 # Unit Toko progress
 
-- **Done:** 9 Nov on feat/basis-path-tests (report section 4.3 evidence): basis-path white-box tests (frontend/tests/basis-path.test.ts, 16/16), frontend 1541/1541, backend OrderQuotePolicy/BranchOrderRequestRules/Policy 35/35, BranchOrderRequestService 1/1, OrderDecision 12/12, OrderRead 15/15, OrderSubmissionService 25/25; browser Golden A1, FunctionGap 3/3, OrderSubmission, StockCount green. R81 (branch requests) was red on staging only because the rehearsal looked for the view tabs as a navigation; they render as a group since the workspace kit, so the locator was updated and R81 is green again. Still 7/15: J08 also needs its spending-policy rehearsal.
-- **Next:** J08, branch requests and approvals: R81 is green again; run OrderSpendingPolicyBrowserTests and the maker/checker and inactive-branch steps.
-- **Blockers:** Phase F (D01–D08) still needs owner inputs. OCR misread the A2 proof (100.00 instead of Rp22.000, no reference), so OCR quality is unproven. Payment review and order-timeline reads sometimes return 409 `version_conflict`; A2 retries only those (docs/debt.md).
+- **Done:** 17 Dec on feat/finish-journeys-ui: J08 passes (8/15) with the new read-only page `/ordering/history` for approved readers of inactive branches. Workspace home on a phone went from 10,211 to 2,037 px, long menus fold, long notes open with "Selengkapnya", dates and money read one way; 92 screens checked at 360/768/1024/1280 px with mocked data, none scrolls sideways. Reads that lose a race are run again on the server instead of answering 409, so Golden A2 no longer retries. Next.js 16.5.2. Tests copy one migrated schema (80 access tests: about 70 to 23.5 min). White-box UAT workbook in `docs/uat/`.
+- **Next:** J10 (AR/AP aging, period report, auditor role), J07 replacement delivery, J09 statement-import approval and payment audit screen; J12 and J13 only lack browser tests for steps 1, 3, 4, 5 and 1, 2. Owner to decide J11 step 2: the queue is ordered by longest waiting, the step says deadline.
+- **Blockers:** Phase F (D01–D08) needs owner inputs: hosting, Auth0 tenant, named responders. J15 also needs the key directories in the backup and a hosted run.
 
-## 7/15 passing
+## 8/15 passing
 
 | ID | Journey | Passes | Evidence |
 | --- | --- | --- | --- |
@@ -14,13 +14,13 @@
 | J04 | Invoice release to verified buyer payment | **yes** | 1 Nov on feat/j04-buyer-paid: Golden A2 (`Golden_invoice_release_to_verified_payment_across_personas_shows_each_result_and_invoice_number`) green, j04-paid-a2-green: release by two people, numbered invoice, proof + advisory OCR, checker correction and verification, keuangan-tagihan allocation (F-007), buyer sees Lunas on `/billing/invoices`; money end state asserted in Mongo |
 | J05 | Procurement request to received and valued goods | **yes** | 1 Nov on feat/j05-procurement: Golden B (request → SP- → arrival → koli received) plus Funding, Disbursement, Inspection, QualityAcceptance, StockReceipt, StockValuation, SupplierPayable and Settlement browser tests green |
 | J06 | Substitution proposal and buyer consent | **yes** | 31 Oct on main: OrderSubstitutionBrowserTests green |
-| J07 | Returns, replacement, credit and refund | no | F09 partial |
-| J08 | Branch requests, spending policy and approvals | no | Branch-request rehearsal green only on the fix-order branch |
-| J09 | Bank statement, receipts and reconciliation | no | No recent run |
-| J10 | Reports and read-only auditor | no | No recent run |
-| J11 | Staff workspaces: one shell, one queue, consistent pages | no | No journey test yet; page acceptance scripts only |
-| J12 | Accounts, sign-in, delegation and access review | no | R11 unproven |
-| J13 | Catalog, identifiers, photos and prices | no | No recent run |
+| J07 | Returns, replacement, credit and refund | no | Product gaps: delivery of the replacement (step 2); rejecting a case is untested |
+| J08 | Branch requests, spending policy and approvals | **yes** | 17 Dec on feat/finish-journeys-ui: FunctionGap branch request, OrderSpendingPolicy browser test, staff journey W2 (branch approver), OrderDecisionTests and HistoricalOrderReadEndpointTests 5/5 (red when the grant filter or the hash check is removed) |
+| J09 | Bank statement, receipts and reconciliation | no | 17 Dec: bank statement, bank receipt, receiving account and payment verification browser tests green. Product gaps: approval of a statement import (step 1), payment audit screen (step 5) |
+| J10 | Reports and read-only auditor | no | 17 Dec: accounting report and book setup browser tests green. Product gaps: AR/AP aging and period report (step 2), auditor role (step 3) |
+| J11 | Staff workspaces: one shell, one queue, consistent pages | no | 17 Dec: `FunctionGapBrowserTests.Staff_roles_share_one_shell_one_queue_and_pages_that_fit_every_width` green, but the queue is ordered by longest waiting, not by deadline (step 2) |
+| J12 | Accounts, sign-in, delegation and access review | no | 17 Dec: delegation, suspension and account contact browser tests green. Steps 1, 3, 4 and 5 have no browser test |
+| J13 | Catalog, identifiers, photos and prices | no | 17 Dec: price, photo, identifier and pack conversion browser tests green. Steps 1 and 2 have no browser test |
 | J14 | Warehouse: scanning, stock sources and counts | **yes** | 1 Nov on feat/j14-warehouse (8801e831): receiving, fulfillment, stock count, source reconciliation and replenishment browser tests plus Replenishment(Service)Tests green, 27/27 |
 | J15 | Operations: release, monitoring and restore | no | No test; Q09, Q10 and Q12 open |
 

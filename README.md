@@ -7,7 +7,7 @@
 <p align="center">
   Platform operasional toko koperasi untuk cabang BNI dan akun bisnis yang disetujui.<br>
   <a href="https://github.com/natannielz/Capstone/actions/workflows/quality.yml"><img src="https://github.com/natannielz/Capstone/actions/workflows/quality.yml/badge.svg?event=pull_request" alt="Status CI Focused quality"></a>
-  <a href="#status-saat-ini"><img src="https://img.shields.io/badge/kesiapan-7%2F15_journey-yellow?style=flat" alt="Kesiapan 7/15 journey"></a>
+  <a href="#status-saat-ini"><img src="https://img.shields.io/badge/kesiapan-8%2F15_journey-yellow?style=flat" alt="Kesiapan 8/15 journey"></a>
 </p>
 
 <p align="center">
@@ -51,7 +51,7 @@ Akses diberikan dari enam templat peran ([izin](docs/architecture/permissions.md
 
 ### Status saat ini
 
-Kemajuan diukur dengan journey end-to-end di [docs/readiness.json](docs/readiness.json): **7 dari 15 journey lulus** (1 November 2026). Catatan harian ada di [docs/progress.md](docs/progress.md).
+Kemajuan diukur dengan journey end-to-end di [docs/readiness.json](docs/readiness.json): **8 dari 15 journey lulus** (17 Desember 2026). Catatan harian ada di [docs/progress.md](docs/progress.md).
 
 | ID | Journey | Status |
 | --- | --- | --- |
@@ -62,7 +62,7 @@ Kemajuan diukur dengan journey end-to-end di [docs/readiness.json](docs/readines
 | J05 | Permintaan pengadaan → barang diterima dan dinilai | **lulus** |
 | J06 | Usulan substitusi dan persetujuan buyer | **lulus** |
 | J07 | Retur, penggantian, kredit dan refund | belum |
-| J08 | Permintaan cabang, kebijakan belanja dan persetujuan | belum |
+| J08 | Permintaan cabang, kebijakan belanja dan persetujuan | **lulus** |
 | J09 | Rekening koran, penerimaan bank dan rekonsiliasi | belum |
 | J10 | Laporan dan auditor baca saja | belum |
 | J11 | Workspace staf: satu shell, satu antrean | belum |
@@ -251,7 +251,7 @@ npm --prefix frontend run lint
 npm --prefix frontend test
 ```
 
-Uji backend dijalankan per kelas xUnit yang tepat (bukan seluruh suite) terhadap MongoDB replica set uji; lihat [pengembangan lokal](docs/runbooks/local-development.md). Uji browser memakai Playwright dari kelas `*BrowserTests`.
+Uji backend dijalankan per kelas xUnit yang tepat (bukan seluruh suite) terhadap MongoDB replica set uji; lihat [pengembangan lokal](docs/runbooks/local-development.md). Uji browser memakai Playwright dari kelas `*BrowserTests`. Kasus uji white-box dan lembar UAT ada di [docs/uat/](docs/uat/).
 
 ## Struktur repositori
 
