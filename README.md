@@ -19,7 +19,7 @@
 
 <p align="center">
   <a href="https://dotnet.microsoft.com/"><img src="https://img.shields.io/badge/.NET-10.0-512BD4?style=flat&logo=dotnet&logoColor=white" alt=".NET 10.0"></a>
-  <a href="https://nextjs.org/"><img src="https://img.shields.io/badge/Next.js-16.4-000000?style=flat&logo=nextdotjs&logoColor=white" alt="Next.js 16.4"></a>
+  <a href="https://nextjs.org/"><img src="https://img.shields.io/badge/Next.js-16.5-000000?style=flat&logo=nextdotjs&logoColor=white" alt="Next.js 16.5"></a>
   <a href="https://react.dev/"><img src="https://img.shields.io/badge/React-19.3-61DAFB?style=flat&logo=react&logoColor=black" alt="React 19.3"></a>
   <a href="https://tailwindcss.com/"><img src="https://img.shields.io/badge/Tailwind_CSS-4.3-06B6D4?style=flat&logo=tailwindcss&logoColor=white" alt="Tailwind CSS 4.3"></a>
   <a href="https://www.mongodb.com/"><img src="https://img.shields.io/badge/MongoDB-8.2-47A248?style=flat&logo=mongodb&logoColor=white" alt="MongoDB 8.2"></a>
@@ -79,7 +79,7 @@ Diambil dari kode: [backend/global.json](backend/global.json), berkas `*.csproj`
 
 | Lapisan | Teknologi | Bahasa |
 | --- | --- | --- |
-| Frontend | Next.js 16.4, React 19.3, Tailwind CSS 4, Base UI / Radix / shadcn, React Hook Form + Zod, `openapi-fetch` | TypeScript, CSS |
+| Frontend | Next.js 16.5, React 19.3, Tailwind CSS 4, Base UI / Radix / shadcn, React Hook Form + Zod, `openapi-fetch` | TypeScript, CSS |
 | Backend API dan worker | ASP.NET Core / .NET SDK 10.0.401 (`UnitToko.Api`, `UnitToko.Worker`, `UnitToko.Modules`, `UnitToko.Platform`), OpenAPI | C# |
 | Database | MongoDB replica set dengan transaksi (MongoDB.Driver 3.12; CI memakai `mongo:8.2.12`) | — |
 | Identitas | Auth0 lewat OpenID Connect, sesi server dengan cookie opak, Auth0 Actions | C#, JavaScript |
