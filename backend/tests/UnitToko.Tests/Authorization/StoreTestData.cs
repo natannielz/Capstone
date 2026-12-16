@@ -47,7 +47,7 @@ internal sealed class StoreTestData : IAsyncDisposable
         else if (sourceRevisionMigration) await LegacyStockSourceRevisionTestSchema.ApplyV15Async(data.Database, data.Clock);
         else if (sourceSetupMigration) await LegacyStockSourceSetupTestSchema.ApplyV14Async(data.Database, data.Clock);
         else if (legacyCatalog) await LegacyCatalogTestSchema.ApplyV6Async(data.Database, data.Clock);
-        else await new CollectionMigrations(data.Database, data.Clock).ApplyAsync();
+        else await SchemaTemplate.ApplyCurrentAsync(data.Database, data.Clock);
         foreach (var node in new[]
         {
             new ScopeNode(10, ScopeNodeKind.BuyingOrganization, null, AuthorizationStatus.Active, 1),
