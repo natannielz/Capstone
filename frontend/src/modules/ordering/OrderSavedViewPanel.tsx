@@ -7,6 +7,7 @@ import {createOrderViewGateway, defaultOrderHistoryFilter, orderHistorySharePath
   parseOrderViewResult, prepareOrderViewCommand, type OrderHistoryFilter, type OrderViewCommand, type SavedOrderView} from './order-view-client';
 import {OrderViewJournal, orderViewJournalPrefix, type OrderViewReference} from './order-view-journal';
 import styles from '../administration/access.module.css';
+import { formatDateTime } from '@/lib/format';
 
 type Props = {actorId: string; active: OrderHistoryFilter | null; locked: boolean; isCurrent: () => boolean;
   onApply: (filter: OrderHistoryFilter) => void; onLock: (locked: boolean) => void; onFailure: (error: unknown) => void};
@@ -115,7 +116,7 @@ export function OrderSavedViewPanel({actorId, active, locked, isCurrent, onApply
     {error && <p role="alert" className={styles.alert}>{error}</p>}{notice && <p role="status">{notice}</p>}
     {storageError && <p role="alert">Referensi pemulihan belum dapat disimpan atau dibaca. Periksa penyimpanan browser sebelum mengubah filter tersimpan.</p>}
     {references.length > 0 && <section aria-label="Pemulihan filter tersimpan"><h3>Periksa hasil perubahan filter</h3>
-      {references.map(ref => <p key={ref.key}>Permintaan {ref.action === 'create' ? 'simpan' : ref.action === 'rename' ? 'ubah nama' : 'hapus'} · {ref.createdAt}
+      {references.map(ref => <p key={ref.key}>Permintaan {ref.action === 'create' ? 'simpan' : ref.action === 'rename' ? 'ubah nama' : 'hapus'} · {formatDateTime(ref.createdAt)}
         <button className={styles.secondary} disabled={busy || locked || storageError} onClick={() => void recover(ref)}>Periksa hasil filter</button></p>)}</section>}
     <label>Cabang atau divisi pesanan<select value={orderViewContextKey(chosen.context)} disabled={blocked || !!review} onChange={event => {
       const option = options.find(item => orderViewContextKey(item.context) === event.target.value); setChosen(value => ({...value, context: option?.context ?? null}));

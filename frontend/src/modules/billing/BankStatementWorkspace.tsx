@@ -14,7 +14,7 @@ import { createBankStatementGateway, prepareStatement, statementFile, type State
   type StatementSelection, type StatementSummary, type StatementDetail, type StatementCommand, type StatementParsed } from './bank-statement-client';
 import common from '../administration/access.module.css';
 import sheet from './bank-statement.module.css';
-import { dateTimeFormatter } from '@/lib/format';
+import { dateTimeFormatter, formatDate } from '@/lib/format';
 import { SessionAccessState } from "@/components/workspace-kit/session-access-state";
 import { Button } from '@/components/workspace-kit/button';
 import { PageHeader } from '@/components/workspace-kit/page-header';
@@ -77,7 +77,7 @@ function Parsed({ value }: { value: StatementParsed }) {
       {issueLimit < value.issues.length && <Button variant="secondary" type="button" onClick={() => setIssueLimit(value => value + 25)}>Lihat temuan berikutnya</Button>}</section>}
     {/* A DataTable: labelled cards below 640 px, so the rows never scroll sideways on a phone (U-012). */}
     <div role="region" aria-label="Rincian baris mutasi"><DataTable<StatementRow> caption="Transaksi pada berkas sumber" rows={rows} getKey={row => String(row.number)} columns={[
-      { key: 'row', header: 'Baris / tanggal', render: row => <>{row.number}<br />{row.bookedDate}</> },
+      { key: 'row', header: 'Baris / tanggal', render: row => <>{row.number}<br />{formatDate(row.bookedDate)}</> },
       { key: 'amount', header: 'Arah / nominal', align: 'end', render: row => <>{row.direction === 'credit' ? 'Masuk' : 'Keluar'}<br /><strong>{rupiah(row.amount)}</strong></> },
       { key: 'payer', header: 'Pengirim', render: row => row.payerName ?? 'Belum diketahui' },
       { key: 'identity', header: 'Identitas / referensi bank', render: row => <>{row.transactionId ?? 'Identitas belum tersedia'}<br />{row.reference ?? 'Tanpa referensi'}<small className={sheet.note}>{row.identityCandidate ? 'Kandidat identitas; belum dikonfirmasi' : 'Memerlukan rekonsiliasi manual'}</small></> },

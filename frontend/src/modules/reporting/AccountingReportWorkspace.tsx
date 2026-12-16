@@ -11,7 +11,7 @@ import {accountingReportBookKey, createAccountingReportGateway, formatAccounting
   type AccountingReportBook, type AccountingReportSnapshot} from './accounting-report-client';
 import common from '../administration/access.module.css';
 import styles from './reporting.module.css';
-import { dateTimeFormatter, jakartaDateKey } from "@/lib/format";
+import { dateTimeFormatter, jakartaDateKey, formatDate } from "@/lib/format";
 import { SessionAccessState } from "@/components/workspace-kit/session-access-state";
 import { Button } from '@/components/workspace-kit/button';
 import { PageHeader } from '@/components/workspace-kit/page-header';
@@ -205,7 +205,7 @@ function ReportDesk({account, onDenied, header}: {account: Account; onDenied: (e
           : <>
             <p className={common.help}>Menampilkan jurnal {page * pageSize + 1}–{Math.min((page + 1) * pageSize, report.journals.length)} dari {report.journals.length}. Jumlah saldo mencakup seluruh laporan.</p>
             <ol className={styles.journals} start={page * pageSize + 1} aria-label="Rincian jurnal laporan">
-              {journals.map(row => <li key={row.id}><details><summary>Jurnal {row.id} · {row.businessDate} · {row.description}</summary>
+              {journals.map(row => <li key={row.id}><details><summary>Jurnal {row.id} · {formatDate(row.businessDate)} · {row.description}</summary>
                 <div className={styles.journalBody}>
                   <Facts items={[{term: 'Sumber', value: <>{row.source.namespace} · {row.source.documentId}</>}, {term: 'Peristiwa dan kejadian', value: <>{row.source.eventKind} · {row.source.occurrence}</>},
                     {term: 'Bagan tersimpan', value: <>{row.chartId}, versi {row.chartVersion}</>}, {term: 'Pembalikan', value: row.reversalOf === null ? 'Bukan jurnal pembalikan' : `Membalik jurnal ${row.reversalOf}`}]} />

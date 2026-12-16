@@ -5,6 +5,7 @@ import { RequestNotSentError } from '../../api/client';
 import { commercialPolicyCharge, commercialPolicyTaxRate, commercialPolicyTime, type CommercialPolicyRule } from './order-commercial-policy-client';
 import styles from '../administration/access.module.css';
 import { MoreText } from "@/components/workspace-kit/more-text";
+import { formatDate } from '@/lib/format';
 
 export type CommercialPolicyFormValue = { rule: CommercialPolicyRule; validFrom: string; validUntil: string; reason: string };
 const applicabilityLabels = { budget: 'Anggaran', costCenter: 'Pusat biaya', spending: 'Persetujuan belanja', creditHold: 'Penahanan kapasitas kredit' } as const;
@@ -63,7 +64,7 @@ export function CommercialPolicyForm({ disabled, onPreview, onFailure, onDirty }
       {dayRule === 'working_days' && <fieldset className={styles.fields}><legend>Hari kerja</legend>{weekdays.map((day, index) => <label className={styles.checkbox} htmlFor={id + '-workingDay-' + index} key={day}><input id={id + '-workingDay-' + index} name="workingDays" value={index} type="checkbox" />{day}</label>)}</fieldset>}
       <label htmlFor={id + '-holiday'}>Tanggal libur yang ditetapkan<input id={id + '-holiday'} type="date" value={holiday} onChange={event => setHoliday(event.target.value)} /></label>
       <button type="button" className={styles.secondary} disabled={!holiday || holidays.includes(holiday) || holidays.length >= 730} onClick={() => { setHolidays(values => [...values, holiday].sort()); setHoliday(''); onDirty(); }}>Tambahkan tanggal libur</button>
-      {holidays.length > 0 && <ul>{holidays.map(date => <li key={date}>{date} <button type="button" className={styles.secondary} onClick={() => { setHolidays(values => values.filter(value => value !== date)); onDirty(); }}>Hapus tanggal {date}</button></li>)}</ul>}
+      {holidays.length > 0 && <ul>{holidays.map(date => <li key={date}>{formatDate(date)} <button type="button" className={styles.secondary} onClick={() => { setHolidays(values => values.filter(value => value !== date)); onDirty(); }}>Hapus tanggal {date}</button></li>)}</ul>}
       <label htmlFor={id + '-numberingProcedure'}>Rujukan prosedur penomoran<textarea id={id + '-numberingProcedure'} name="numberingProcedure" required maxLength={1000} rows={2} /></label>
       <label htmlFor={id + '-reissueProcedure'}>Rujukan koreksi dan penerbitan ulang<textarea id={id + '-reissueProcedure'} name="reissueProcedure" required maxLength={1000} rows={2} /></label>
       <label htmlFor={id + '-taxDocumentProcess'}>Rujukan proses dokumen pajak<textarea id={id + '-taxDocumentProcess'} name="taxDocumentProcess" required maxLength={1000} rows={2} /></label>
