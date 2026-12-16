@@ -72,6 +72,27 @@ public sealed class FunctionGapBrowserTests(MongoFixture fixture, ITestOutputHel
             Assert.Equal(0L, UnitToko.Platform.Inventory.InventoryBson.ReadBalance(balance).Balance.Reserved);
         });
 
+    /// <summary>J11: every staff role template signs in to one shell. Its home and sidebar agree, waiting work is ordered by age,
+    /// a decision is confirmed in its review panel, and every page fits 390, 768 and 1280 px. The personas hold the template with
+    /// its suggested grants, so a page a role is offered but cannot read fails here.</summary>
+    [LocalStockBrowserFact]
+    public async Task Staff_roles_share_one_shell_one_queue_and_pages_that_fit_every_width() {
+        string[] roles = ["store-staff", "store-head", "dispatcher", "catalog-officer", "catalog-reviewer", "warehouse-receiver",
+            "procurement-officer", "procurement-approver", "finance-maker", "finance-checker"];
+        await G.OrderWorldAsync(fixture, output, "staff-workspaces", "FUNCTION_GAP_STAFF_WORKSPACES_PASS", null, async (data, actors, _) => {
+            Assert.Equal(1L, await data.Rows("orders").CountDocumentsAsync(new BsonDocument()));
+            Assert.Equal(1L, await data.Rows("branchOrderRequests").CountDocumentsAsync(new BsonDocument("state", "pending")));
+        }, async (data, actors) => {
+            await data.Base.AddGrantAsync(data.Buyer, 719400, CatalogAuthoringTestData.Audience, [Permissions.BranchOrderRequestRead, Permissions.BranchOrderRequestSubmit]);
+            var id = 719401L;
+            foreach (var role in roles)
+                actors["staf-" + role] = await data.Base.AddActorAsync(id++, CatalogAuthoringTestData.Shop,
+                    [.. RoleTemplates.Materialize(role, [], RoleTemplates.Suggestions[role]).Permissions]);
+            await PersonTestData.SeedDistinctPeopleAsync(data.Database, data.Clock, [.. actors.Where(pair => pair.Key.StartsWith("staf-", StringComparison.Ordinal)).Select(pair => pair.Value.UserId)]);
+            return new(_ => { }, _ => Task.FromResult<object?>(null));
+        });
+    }
+
     /// <summary>F-013: pemohon composes and sends a branch request (PT-); peninjau-toko accepts it; a second one is rejected and
     /// the buyer reads the reason. Full release, not the home.arpa pilot.</summary>
     [LocalStockBrowserFact]
