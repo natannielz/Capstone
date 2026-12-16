@@ -156,6 +156,8 @@ public static partial class AccessEndpoints
     // command still enforces current assurance.
     internal static string[] CurrentActions(ActorContext actor, AuthorizationSnapshot snapshot, DateTimeOffset now) =>
         AvailableActions(actor, snapshot, now).Concat(ReportingActions(actor, snapshot, now))
+            // Historical grants are invisible to ScopePolicy on purpose, so the reader's page is offered from their own policy.
+            .Concat(HistoricalReadPolicy.EffectiveReads(actor, snapshot, now).IsEmpty ? [] : [Permissions.HistoryRead])
             .Concat(DiscoverablePermissions.Where(permission => permission != Permissions.ReportRead &&
                 (ScopePolicy.Compile(actor, snapshot, permission, now).IsAllowed || ScopePolicy.CanRequestStepUp(actor, snapshot, permission, now))))
             .Distinct(StringComparer.Ordinal).ToArray();

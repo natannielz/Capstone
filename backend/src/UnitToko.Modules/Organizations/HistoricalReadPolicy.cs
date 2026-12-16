@@ -97,6 +97,11 @@ public static class HistoricalReadPolicy
             new(request, actor.UserId, snapshot.GrantVersion, clauses.ToImmutable(), requirement, snapshot.Directory);
     }
 
+    /// <summary>One allowed query per distinct target the actor's own current history.read grants name; empty when none is effective.</summary>
+    public static ImmutableArray<HistoricalReadQuery> EffectiveReads(ActorContext actor, AuthorizationSnapshot snapshot, DateTimeOffset now) =>
+        snapshot.Grants.IsDefaultOrEmpty ? [] : [.. snapshot.Grants.Where(IsGrantShape).Select(grant => grant.Scope).Distinct()
+            .Select(scope => Compile(actor, snapshot, new(Permissions.HistoryRead, scope, HistoricalReviewPurpose), now)).Where(query => query.IsAllowed)];
+
     /// <summary>The caller loads immutable pending proposal data and checks its expected revision transactionally.
     /// One current ordinary access-approval grant must delegate every requested read permission.</summary>
     public static AuthorizationDecision CanApprove(ActorContext actor, AuthorizationSnapshot snapshot,
