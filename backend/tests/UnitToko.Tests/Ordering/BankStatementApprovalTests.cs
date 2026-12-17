@@ -96,9 +96,9 @@ public sealed class BankStatementApprovalTests(MongoFixture fixture)
     [Fact] public async Task Migration_124_keeps_imports_staged_before_it_unchanged_and_awaiting_a_second_person() {
         await using var bank=await BankReceiptTestData.CreateAsync(fixture); var data=bank.Statements; var catalog=data.Accounts.Catalog;
         var old=(await data.StageAsync("before-124",BankStatementTestData.Original("0003")))["importId"].AsInt64;
-        // Rewind to version 123: drop the decision storage and its history row, as a database staged before this release.
+        // Rewind to version 123: drop the decision storage and the history rows from 124 on, as a database staged before this release.
         await catalog.Database.DropCollectionAsync(Decisions);
-        await data.Rows("schemaMigrations").DeleteOneAsync(new BsonDocument("_id",124));
+        await data.Rows("schemaMigrations").DeleteManyAsync(new BsonDocument("_id",new BsonDocument("$gte",124)));
         var decided=new BsonDocument("$in",new BsonArray { "billing.bank-statement.approve","billing.bank-statement.reject" });
         await data.Rows("auditEvents").DeleteManyAsync(new BsonDocument("kind",decided)); await data.Rows("outboxEvents").DeleteManyAsync(new BsonDocument("kind",decided));
         await data.Rows("idempotencyRecords").DeleteManyAsync(new BsonDocument("operation",decided));

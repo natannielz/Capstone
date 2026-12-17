@@ -85,13 +85,13 @@ internal sealed class OrderStockSourceRecords(IMongoDatabase database)
         new InventoryRepository(database).RequireSession(tx);
         var transactionNumber = tx.WrappedCoreSession.CurrentTransaction.TransactionNumber;
         var head = await Rows(Heads).Find(tx, F.Eq("_id", poolId)).SingleOrDefaultAsync(ct) ?? throw Unavailable();
-        if (!await Rows(Heads).Find(tx, F.Eq("_id", poolId) & OrderSubstitutionSchemas.StockSourceValidator(Heads)).AnyAsync(ct)) throw Unavailable();
+        if (!await Rows(Heads).Find(tx, F.Eq("_id", poolId) & OrderReplacementSchemas.StockSourceValidator(Heads)).AnyAsync(ct)) throw Unavailable();
         var history = await Rows(Transitions).Find(tx, F.Eq("poolId", poolId)).Sort(new BsonDocument("revision", 1)).Limit(MaximumRows + 1).ToListAsync(ct);
         if (history.Count is < 1 or > MaximumRows || head["revision"].AsInt64 != history.Count) throw Unavailable();
         var state = new Dictionary<long, BsonDocument>(); BsonDocument? previous = null; BsonValue? setupLocation = null;
         var events = new HashSet<string>();
         foreach (var row in history) {
-            if (!await Rows(Transitions).Find(tx, F.Eq("_id", row["_id"]) & OrderSubstitutionSchemas.StockSourceValidator(Transitions)).AnyAsync(ct) ||
+            if (!await Rows(Transitions).Find(tx, F.Eq("_id", row["_id"]) & OrderReplacementSchemas.StockSourceValidator(Transitions)).AnyAsync(ct) ||
                 row["revision"].AsInt64 != (previous is null ? 1L : previous["revision"].AsInt64 + 1) ||
                 row["previousId"] != (previous is null ? BsonNull.Value : previous["_id"]) ||
                 row["previousHash"] != (previous is null ? BsonNull.Value : previous["transitionHash"]) || row["transitionHash"] != Hash(row) ||
@@ -139,7 +139,7 @@ internal sealed class OrderStockSourceRecords(IMongoDatabase database)
         foreach (var name in OrderSubmissionSchemas.Collections)
             if (await Rows(name).Find(tx, new BsonDocument("$nor", new BsonArray { OrderLineageSchemas.OrderValidator(name) })).Limit(1).AnyAsync(ct)) throw Unavailable();
         // Losing a linkage cannot turn an orphan into an apparently empty pool.
-        foreach (var name in new[] { B.Suborders, B.Reservations, "orderDecisions", "shipments", OrderSubstitutionBson.Decisions }) {
+        foreach (var name in new[] { B.Suborders, B.Reservations, "orderDecisions", "shipments", OrderSubstitutionBson.Decisions, OrderReplacementSchemas.Collection }) {
             BsonDocument[] pipeline = [new("$lookup", new BsonDocument { { "from", B.Orders }, { "localField", "orderId" }, { "foreignField", "_id" }, { "as", "linkedOrder" } }),
                 new("$match", new BsonDocument("linkedOrder", new BsonDocument("$size", 0))), new("$limit", 1)];
             if (await Rows(name).Aggregate<BsonDocument>(tx, pipeline).AnyAsync(ct)) throw Unavailable();
@@ -156,13 +156,16 @@ internal sealed class OrderStockSourceRecords(IMongoDatabase database)
             if (order["allocations"].AsBsonArray.Any(value => value["poolId"] == expected.PoolId)) {
                 actualEvents.Add("submission:" + order["_id"].AsInt64); introducedAt.Add(order["_id"].AsInt64, 1L);
             } else {
-                var introductions = await BoundedAsync(OrderSubstitutionBson.Decisions, F.Eq("orderId", order["_id"]) & F.Eq("decision", "Accept") & F.Eq("allocations.poolId", expected.PoolId), tx, ct);
-                if (introductions.Length == 0) throw Unavailable(); introducedAt.Add(order["_id"].AsInt64, introductions.Min(row => row["revision"].AsInt64));
+                var introductions = (await BoundedAsync(OrderSubstitutionBson.Decisions, F.Eq("orderId", order["_id"]) & F.Eq("decision", "Accept") & F.Eq("allocations.poolId", expected.PoolId), tx, ct))
+                    .Select(row => row["revision"].AsInt64).Concat((await BoundedAsync(OrderReplacementSchemas.Collection, F.Eq("orderId", order["_id"]) & F.Eq("state", "confirmed") &
+                        F.Eq("confirmation.allocations.poolId", expected.PoolId), tx, ct)).Select(row => row["confirmation"]["revision"].AsInt64)).ToArray();
+                if (introductions.Length == 0) throw Unavailable(); introducedAt.Add(order["_id"].AsInt64, introductions.Min());
             }
         }
-        foreach (var (name, kind) in new[] { ("orderDecisions", "decision"), ("shipments", "shipment"), (OrderSubstitutionBson.Decisions, "substitution") })
-            foreach (var row in await BoundedAsync(name, F.In("orderId", ids), tx, ct)) {
-                var at = row[kind == "decision" ? "expectedRevision" : kind == "shipment" ? "decisionRevision" : "revision"].AsInt64;
+        foreach (var (name, kind) in new[] { ("orderDecisions", "decision"), ("shipments", "shipment"), (OrderSubstitutionBson.Decisions, "substitution"),
+            (OrderReplacementSchemas.Collection, "replacement") })
+            foreach (var row in await BoundedAsync(name, F.In("orderId", ids) & (kind == "replacement" ? F.Eq("state", "confirmed") : F.Empty), tx, ct)) {
+                var at = (kind == "replacement" ? row["confirmation"]["revision"] : row[kind == "decision" ? "expectedRevision" : kind == "shipment" ? "decisionRevision" : "revision"]).AsInt64;
                 if (at >= introducedAt[row["orderId"].AsInt64]) actualEvents.Add(kind + ":" + row["_id"].AsInt64);
             }
         if (!actualEvents.SetEquals(history.Select(row => row["sourceKind"].AsString + ":" + row["sourceId"].AsInt64)) || reservations.Length != state.Count) throw Unavailable();

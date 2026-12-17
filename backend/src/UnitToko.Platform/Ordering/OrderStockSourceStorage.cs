@@ -16,7 +16,10 @@ internal static class OrderStockSourceStorage
             var definition = await AccountContactStorage.DefinitionAsync(database, name, ct) ?? throw OrderStockSourceRecords.Unavailable();
             // Historical migration callers explicitly request the original shipment contract.
             var expectedValidator = requiredShipmentValidator is null ? OrderSubstitutionSchemas.StockSourceValidator(name) : OrderStockSourceSchemas.Validator(name);
-            if (!AccountContactStorage.SafeDefinition(definition, expectedValidator)) throw OrderStockSourceRecords.Unavailable();
+            // Version 125 only widens the transition kind enum; before it, Mongo itself refuses a replacement transition.
+            if (!AccountContactStorage.SafeDefinition(definition, expectedValidator) &&
+                (requiredShipmentValidator is not null || !AccountContactStorage.SafeDefinition(definition, OrderReplacementSchemas.StockSourceValidator(name))))
+                throw OrderStockSourceRecords.Unavailable();
             var indexes = await (await database.GetCollection<BsonDocument>(name).Indexes.ListAsync(ct)).ToListAsync(ct);
             var required = OrderStockSourceSchemas.Keys(name);
             if (!SafeIndexes(indexes, required) || required.Any(key => !indexes.Any(row => AccountContactStorage.Matches(row, key))))

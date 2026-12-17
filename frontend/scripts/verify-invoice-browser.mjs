@@ -10,6 +10,7 @@ import { resolve } from 'node:path';
 import next from 'next';
 import { verifyOrderSubstitutionBrowser } from './verify-order-substitution-browser.mjs';
 import { verifyReturnLotBrowser } from './verify-return-lot-browser.mjs';
+import { verifyCaseRejectionBrowser } from './verify-case-rejection-browser.mjs';
 import { verifyReturnFinancialApprovalBrowser } from './verify-return-financial-approval-browser.mjs';
 import { verifyRefundPayoutBrowser } from './verify-refund-payout-browser.mjs';
 import { verifyRefundSettlementBrowser } from './verify-refund-settlement-browser.mjs';
@@ -262,7 +263,10 @@ try {
   }); const proxyPort = await listen(tunnel);
   browser = await chromium.launch({ ...(channel === 'msedge' ? { channel: 'msedge' } : {}), headless: true, proxy: { server: 'http://127.0.0.1:' + proxyPort } });
   const finance = await user(config.financeToken), page = finance.page;
-  if (config.orderTimeline) {
+  if (config.caseRejection) {
+    await verifyCaseRejectionBrowser({ config, reviewer: finance, user, origin, decisionWrites });
+    assert.deepEqual(errors, []);
+  } else if (config.orderTimeline) {
     await verifyOrderTimelineBrowser({config, buyer: finance, user, origin, directory, restartUser: async (token, storageState) => {
       await browser.close();
       browser = await chromium.launch({ ...(channel === 'msedge' ? { channel: 'msedge' } : {}), headless: true, proxy: { server: 'http://127.0.0.1:' + proxyPort } });

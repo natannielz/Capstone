@@ -131,7 +131,7 @@ public sealed partial class PackConversionService
         var source = movement["source"];
         var kind = (source["namespace"].AsString, source["eventKind"].AsString) switch {
             ("ordering.order", "reserve") => "submission", ("ordering.decision", "release") => "decision",
-            ("ordering.substitution", "reserve" or "release") => "substitution",
+            ("ordering.substitution", "reserve" or "release") => "substitution", ("ordering.replacement", "reserve") => "replacement",
             ("fulfillment.shipment", "dispatch") => "shipment", _ => throw CurrentDestinationUnavailable() };
         var actual = await OrderSubmissionService.ReadStockSourceEventAsync(database, tx, kind, source["documentId"].AsInt64, true, ct, valueHistory, clock);
         if (kind == "substitution") {
@@ -141,6 +141,7 @@ public sealed partial class PackConversionService
             await OrderSubmissionService.RequireSubstitutionMovementAsync(actual.Record, movement, eventKind,
                 values.Where(value => value["poolId"] == movement["physicalPoolId"]).ToArray(), ct); return;
         }
+        if (kind == "replacement") { OrderSubmissionService.RequireReplacementMovement(actual.Record, movement); return; }
         if (movement["actorId"] != actual.Audit["actorId"] || movement["actorGrantVersion"] != actual.Audit["actorGrantVersion"] ||
             movement["recordedAt"].CompareTo(actual.Time) < 0 || movement["reason"] != actual.Record["reason"] || movement["correlationId"] != actual.Record["correlationId"] ||
             movement["sourceRevision"] != (kind == "decision" ? actual.Record["revision"] : new BsonInt64(1L)) || source["occurrence"] != movement["physicalPoolId"]) throw CurrentDestinationUnavailable();
