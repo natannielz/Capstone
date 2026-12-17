@@ -23,11 +23,11 @@ public sealed partial class BankStatementService
                 var raw=await records.RowAsync(tx,collection,item["_id"].AsInt64,token); var own=context with { Scope=raw["scope"].AsBsonDocument }; _=Require(own);
                 if (collection==B.Profiles) { BankStatementParser.Validate(B.Format(raw["format"])); result.Add(B.Snapshot(raw)); }
                 else {
-                    var row=await records.ImportAsync(tx,raw["_id"].AsInt64,token); await HistoricalAccountAsync(own,row,token);
+                    var row=await records.ImportAsync(tx,raw["_id"].AsInt64,token); await HistoricalAccountAsync(own,row,token); var decided=await records.DecisionAsync(tx,row,token);
                     result.Add(new BsonDocument { { "importId",row["_id"] }, { "profileId",row["profile"]["_id"] }, { "profileName",row["profile"]["name"] },
                         { "accountId",row["account"]["accountId"] }, { "accountVersionId",row["account"]["_id"] }, { "maskedAccount",ReceivingAccountPolicy.Mask(ReceivingAccountBson.Details(row["account"]["details"])) },
                         { "filename",row["filename"] }, { "rowCount",row["preview"]["rows"].AsBsonArray.Count }, { "issueCount",row["preview"]["issues"].AsBsonArray.Count },
-                        { "credits",row["preview"]["credits"] }, { "debits",row["preview"]["debits"] }, { "actorId",row["actorId"] }, { "recordedAt",row["recordedAt"] }, { "state","staged" } });
+                        { "credits",row["preview"]["credits"] }, { "debits",row["preview"]["debits"] }, { "actorId",row["actorId"] }, { "recordedAt",row["recordedAt"] }, { "state",decided?["decision"] ?? "staged" } });
                 }
                 await records.TouchAsync(tx,collection,raw,token);
             }
@@ -52,10 +52,13 @@ public sealed partial class BankStatementService
         return await authorization.ReadAsync(actor,async (authority,tx,token)=>{
             var context=new Context(actor,authority,tx,false); _=Require(context);
             var raw=await records.RowAsync(tx,B.Imports,id,token); context=context with { Scope=raw["scope"].AsBsonDocument }; _=Require(context);
-            var row=await records.ImportAsync(tx,id,token); await HistoricalAccountAsync(context,row,token);
+            var row=await records.ImportAsync(tx,id,token); await HistoricalAccountAsync(context,row,token); var decided=await records.DecisionAsync(tx,row,token);
             await records.TouchAsync(tx,B.Imports,row,token); await AuditReadAsync(context,B.Prefix+"detail",id,token); await FenceAsync(context,token);
             // Original bytes are returned only by an explicit, separately audited request below.
-            var result=row.DeepClone().AsBsonDocument; result.Remove("original"); result.Remove("personAtImport"); return result;
+            var result=row.DeepClone().AsBsonDocument; result.Remove("original"); result.Remove("personAtImport");
+            result["state"]=decided?["decision"] ?? "staged";
+            result["decision"]=decided is null ? BsonNull.Value : new BsonDocument { { "actorId",decided["actorId"] }, { "recordedAt",decided["recordedAt"] }, { "reason",decided["reason"] } };
+            return result;
         },ct);
     }
     public async Task<byte[]> ReadOriginalAsync(ActorContext actor,long id,CancellationToken ct=default) {

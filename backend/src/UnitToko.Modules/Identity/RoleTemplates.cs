@@ -72,7 +72,8 @@ public static class RoleTemplates
                 Permissions.CreditRequest, Permissions.RefundRequest, Permissions.InvoiceRead],
             ["courier"] = [],
             // The generic finance template offers the proposing side only; the deciding side is offered by finance-checker. Statement staging
-        // (the importer cannot also confirm the receipt or verify the disbursement) is offered by finance-maker alone.
+        // (the importer cannot also confirm the receipt or verify the disbursement) is offered by finance-maker alone; a second person
+        // approves the staged statement with bank.statement.approve, offered by finance-checker.
             ["finance"] = [Permissions.OrganizationAddressRead, Permissions.BankReceiptRead, Permissions.BankReceiptConfirm, Permissions.BankStatementRead, Permissions.PaymentReviewRead, Permissions.PaymentReviewCorrect, Permissions.ReceivingAccountRead, Permissions.ReceivingAccountDetailsRead,
                 Permissions.ReceivingAccountPropose, Permissions.FundingRead,
                 Permissions.SupplierBankRead, Permissions.SupplierBankDetailsRead, Permissions.SupplierBankPropose,
@@ -91,7 +92,7 @@ public static class RoleTemplates
             ["finance-checker"] = [Permissions.InvoiceReleaseApprove, Permissions.PaymentVerify, Permissions.PaymentReviewCorrect, Permissions.DisbursementVerify,
                 Permissions.ProcurementDisbursementRead, Permissions.ProcurementDisbursementEvidenceRead, Permissions.ReceivingAccountRead,
                 Permissions.ReceivingAccountDetailsRead, Permissions.ReceivingAccountVerify, Permissions.ReceivingAccountApprove, Permissions.BankReceiptRead,
-                Permissions.BankReceiptConfirm, Permissions.BankStatementRead,
+                Permissions.BankReceiptConfirm, Permissions.BankStatementRead, Permissions.BankStatementApprove,
                 Permissions.SupplierBankRead, Permissions.SupplierBankApprove, Permissions.ProcurementStockValuationRead, Permissions.ProcurementStockValuationDecide,
                 Permissions.StockReleaseApprove, Permissions.FundingRead, Permissions.FundingApprove, Permissions.OrganizationAddressRead],
             ["procurement-officer"] = [Permissions.ProcurementPrepare, Permissions.SupplierChangePropose, Permissions.ProcurementSupplierDocumentRecord,

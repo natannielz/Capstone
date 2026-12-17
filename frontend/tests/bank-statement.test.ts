@@ -45,3 +45,40 @@ test('statement recovery retains only a reference and cannot close an unknown im
   await assert.rejects(() => reconcileOperationRecovery(entry, journal, legacy, { 'billing.bank-statement': { lookup: async () => ({ state: 'committed', result: { ...saved, operation: 'other' as typeof saved.operation } }) } })); assert.equal(values.size, 1);
   assert.equal((await reconcileOperationRecovery(entry, journal, legacy, { 'billing.bank-statement': { lookup: async () => ({ state: 'committed', result: saved }) } })).state, 'committed'); assert.equal(values.size, 0);
 });
+test('a second person decides a staged import with a reason, at version 1, and the payment audit lists only known decisions', async () => {
+  const { prepareDecision } = await import('../src/modules/billing/bank-statement-client');
+  const { parsePaymentAuditPage, readPaymentAudit, paymentDecisionLabels, paymentDecisionLabel } = await import('../src/modules/billing/payment-audit-client');
+  assert.throws(() => prepareDecision(actorId, '42', 'approve', ' '));
+  assert.throws(() => prepareDecision(actorId, '0', 'reject', 'Saldo tidak cocok'));
+  const command = prepareDecision(actorId, '42', 'reject', 'Saldo tidak cocok');
+  const seen: string[] = [];
+  const gateway = createBankStatementGateway(createUnitTokoClient({ baseUrl: 'https://unit-toko.test', fetch: async request => {
+    assert.ok(request instanceof Request); const path = new URL(request.url).pathname;
+    if (path === '/api/v1/identity/csrf') return Response.json({ requestToken: 'fixture-csrf' });
+    seen.push(path); assert.equal(request.headers.get('If-Match'), '"1"'); assert.match(request.headers.get('Idempotency-Key') ?? '', /^bs\.decide\.0\./);
+    assert.deepEqual(await request.json(), { decision: 'reject', reason: 'Saldo tidak cocok' });
+    return Response.json({ importId: '42', operation: 'billing.bank-statement.reject', decision: 'rejected', recordedAt: '2026-09-28T00:00:00Z' });
+  } }));
+  const decisionKey = 'bs.decide.0.11111111-1111-4111-8111-111111111111';
+  assert.equal((await gateway.decide(command, decisionKey, () => true)).decision, 'rejected');
+  assert.deepEqual(seen, ['/api/v1/billing/bank-statements/imports/42/decisions']);
+  await assert.rejects(() => gateway.decide(command, decisionKey, () => false)); assert.equal(seen.length, 1);
+  // A mismatched answer (approved when rejecting) is refused.
+  await assert.rejects(() => gateway.decide(prepareDecision(actorId, '42', 'approve', 'Cocok'), decisionKey, () => true));
+  const entry = { auditId: '7', kind: 'billing.bank-statement.approve', actorId: '7140', actorName: 'Pemeriksa', recordedAt: '2026-09-28T00:00:00Z', reason: 'Cocok', action: null };
+  assert.equal(parsePaymentAuditPage({ items: [entry], nextBeforeId: null }).items[0].kind, 'billing.bank-statement.approve');
+  assert.equal(paymentDecisionLabels[entry.kind], 'Impor mutasi bank disetujui orang kedua');
+  assert.throws(() => parsePaymentAuditPage({ items: [{ ...entry, kind: 'identity.login' }], nextBeforeId: null }));
+  // A review action must name its action, and only review actions may.
+  const rejected = { ...entry, kind: 'billing.payment.review.manage', action: 'reject' };
+  assert.equal(paymentDecisionLabel(parsePaymentAuditPage({ items: [rejected], nextBeforeId: null }).items[0]), 'Pengajuan pembayaran ditolak');
+  assert.throws(() => parsePaymentAuditPage({ items: [{ ...rejected, action: null }], nextBeforeId: null }));
+  assert.throws(() => parsePaymentAuditPage({ items: [{ ...entry, action: 'reject' }], nextBeforeId: null }));
+  const page = await readPaymentAudit(actorId, '9', createUnitTokoClient({ baseUrl: 'https://unit-toko.test', fetch: async request => {
+    assert.ok(request instanceof Request); const path = new URL(request.url).pathname;
+    if (path === '/api/v1/identity/csrf') return Response.json({ requestToken: 'fixture-csrf' });
+    assert.equal(path, '/api/v1/billing/payment-audit/query'); assert.deepEqual(await request.json(), { purpose: 'payment-audit-review', beforeId: '9' });
+    return Response.json({ items: [entry], nextBeforeId: null });
+  } }));
+  assert.equal(page.items.length, 1);
+});

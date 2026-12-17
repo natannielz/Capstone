@@ -1,5 +1,6 @@
 // Actual production Next + Kestrel + isolated Mongo. All accounts and approvals are synthetic.
 import assert from 'node:assert/strict';
+import { openDestination } from './open-destination.mjs';
 import http from 'node:http';
 import https from 'node:https';
 import net from 'node:net';
@@ -174,10 +175,25 @@ try {
     return (await fetch('/api/v1/billing/payment-verifications/' + verificationId + '/allocations/invoices/query', { method: 'POST', credentials: 'include',
       headers: { 'content-type': 'application/json', 'X-CSRF-Token': csrf.requestToken, 'X-Expected-Actor-Id': actorId }, body: JSON.stringify({ purpose: 'payment-allocation' }) })).status;
   }, { verificationId: config.verificationId, actorId: config.otherId }); assert.equal(choiceDenied, 403);
+  // J09 step 5: the reviewer rejects the repeated submission; the payment audit trail lists the rejection with its internal reason.
+  await page.setViewportSize({ width: 1440, height: 1000 }); await page.goto(origin.origin + '/billing/payment-reviews');
+  await page.getByRole('button', { name: 'Periksa pengajuan ' + config.duplicateId, exact: true }).click();
+  const rejectPanel = page.getByRole('region', { name: 'Penanggung jawab pemeriksaan', exact: true }); await rejectPanel.getByText(/Menunggu penanggung jawab/).waitFor();
+  await rejectPanel.getByLabel('Tindakan', { exact: true }).selectOption('reject');
+  await rejectPanel.getByLabel('Alasan tindak lanjut', { exact: true }).fill('Pengajuan ganda dari bukti transfer yang sama');
+  await rejectPanel.getByLabel('Penjelasan untuk pelanggan', { exact: true }).fill('Pengajuan ini sama dengan pengajuan sebelumnya.');
+  await rejectPanel.getByRole('button', { name: 'Periksa tindak lanjut', exact: true }).click();
+  await rejectPanel.getByRole('region', { name: 'Konfirmasi tindak lanjut pemeriksaan', exact: true }).getByRole('button', { name: 'Simpan tindak lanjut', exact: true }).click();
+  await rejectPanel.getByText('Pengajuan ditolak', { exact: true }).waitFor();
+  await openDestination(page, origin, 'Riwayat keputusan pembayaran');
+  const trail = page.getByRole('table', { name: 'Keputusan pembayaran' }); await trail.getByText('Pengajuan pembayaran ditolak', { exact: true }).waitFor();
+  await trail.getByText('Pengajuan ganda dari bukti transfer yang sama', { exact: true }).waitFor();
+  assert.equal(await trail.getByText('Pengajuan ini sama dengan pengajuan sebelumnya.').count(), 0);
+  await page.screenshot({ path: resolve(directory, 'step5-payment-rejection-in-trail.png'), fullPage: true });
   assert.equal(writes.length, 2); assert.deepEqual(writes.map(item => item.kind), ['allocate', 'correct']); assert.equal(dropped, 2); assert.deepEqual(errors, []);
   if (config.additionalInvoiceId) { assert.ok(choiceReads.length >= 3); assert.ok(choiceReads.every(value => /(?:^|[,\s])no-store(?:$|[,\s])/i.test(value))); }
   console.log('REAL_PAYMENT_ALLOCATION_BROWSER_PASS ' + JSON.stringify({ exactDuplicateHintsAndComparisonNavigation: true, explicitInvoiceAndAmountReview: true, lostResponseRecovered: true, currentInvoiceBalance: true,
-    nonDeclarationInvoiceChoice: !!config.additionalInvoiceId, independentLinkedCorrection: true, correctionLostResponseRecovered: true, exactOriginalCorrectionKey: true, readerCannotAllocateOrCorrect: true, outsiderDenied: true, outsiderCannotListChoices: true, offlineUnsent: true, mobile: true, syntheticBankAndPayerPolicy: true, syntheticOcrEngine: true, productionAccepted: false }));
+    nonDeclarationInvoiceChoice: !!config.additionalInvoiceId, independentLinkedCorrection: true, correctionLostResponseRecovered: true, exactOriginalCorrectionKey: true, readerCannotAllocateOrCorrect: true, outsiderDenied: true, rejectionInAuditTrail: true, outsiderCannotListChoices: true, offlineUnsent: true, mobile: true, syntheticBankAndPayerPolicy: true, syntheticOcrEngine: true, productionAccepted: false }));
 
 } catch (error) {
   for (const [index, page] of pages.entries()) if (!page.isClosed()) { console.error('FIXTURE PAGE ' + index + ': ' + (await page.locator('main').innerText().catch(() => 'unavailable')).slice(0, 5000)); await page.screenshot({ path: resolve(directory, 'failure-' + index + '.png'), fullPage: true }).catch(() => {}); }

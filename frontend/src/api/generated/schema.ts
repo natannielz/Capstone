@@ -785,6 +785,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/billing/bank-statements/imports/{id}/decisions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["DecideBankStatementImport"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/billing/bank-statements/imports/{id}/original/query": {
         parameters: {
             query?: never;
@@ -1355,6 +1371,22 @@ export interface paths {
         get?: never;
         put?: never;
         post: operations["ReadPaymentAllocationCorrectionBalances"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/billing/payment-audit/query": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["ListPaymentAuditTrail"];
         delete?: never;
         options?: never;
         head?: never;
@@ -16119,6 +16151,24 @@ export interface components {
             transactionId: string;
             verificationId: components["schemas"]["LongId"];
         };
+        PaymentAuditEntryDto: {
+            action: null | string;
+            actorId: components["schemas"]["LongId"];
+            actorName: null | string;
+            auditId: components["schemas"]["LongId"];
+            kind: string;
+            reason: null | string;
+            /** Format: date-time */
+            recordedAt: string;
+        };
+        PaymentAuditPageDto: {
+            items: components["schemas"]["PaymentAuditEntryDto"][];
+            nextBeforeId: null | components["schemas"]["LongId"];
+        };
+        PaymentAuditQueryDto: {
+            beforeId: null | components["schemas"]["LongId"];
+            purpose: string;
+        };
         PaymentCorrectionBindingDto: {
             declarationRevision: string;
             evidence: components["schemas"]["PaymentEvidenceReferenceDto"];
@@ -20757,9 +20807,27 @@ export interface components {
             profileRevision: string;
             purpose: string;
         };
+        StatementDecideDto: {
+            decision: string;
+            reason: string;
+        };
+        StatementDecisionDto: {
+            actorId: components["schemas"]["LongId"];
+            reason: string;
+            /** Format: date-time */
+            recordedAt: string;
+        };
+        StatementDecisionResultDto: {
+            decision: string;
+            importId: components["schemas"]["LongId"];
+            operation: string;
+            /** Format: date-time */
+            recordedAt: string;
+        };
         StatementDetailDto: {
             account: components["schemas"]["StatementAccountDto"];
             actorId: components["schemas"]["LongId"];
+            decision: null | components["schemas"]["StatementDecisionDto"];
             filename: string;
             importId: components["schemas"]["LongId"];
             preview: components["schemas"]["StatementParsedDto"];
@@ -27104,6 +27172,86 @@ export interface operations {
             };
         };
     };
+    DecideBankStatementImport: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Reuse this key only for an unchanged logical command, including after an uncertain response. */
+                "Idempotency-Key": string;
+                /** @description One quoted nonnegative Int64 resource version from the latest response; never a JavaScript number. */
+                "If-Match": string;
+                /** @description Fresh same-origin anti-forgery token from GET /api/v1/identity/csrf; the matching cookie and exact Origin are also required when identity is enabled. */
+                "X-CSRF-Token": string;
+                /** @description The account reference that reviewed this request. Compared with the verified session; never used to authenticate. */
+                "X-Expected-Actor-Id": string;
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["StatementDecideDto"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StatementDecisionResultDto"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ApiProblem"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ApiProblem"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ApiProblem"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ApiProblem"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ApiProblem"];
+                };
+            };
+        };
+    };
     ReadBankStatementOriginal: {
         parameters: {
             query?: never;
@@ -29884,6 +30032,80 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["PaymentAllocationCorrectionViewDto"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ApiProblem"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ApiProblem"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ApiProblem"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ApiProblem"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ApiProblem"];
+                };
+            };
+        };
+    };
+    ListPaymentAuditTrail: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Fresh same-origin anti-forgery token from GET /api/v1/identity/csrf; the matching cookie and exact Origin are also required when identity is enabled. */
+                "X-CSRF-Token": string;
+                /** @description The account reference that reviewed this request. Compared with the verified session; never used to authenticate. */
+                "X-Expected-Actor-Id": string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PaymentAuditQueryDto"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PaymentAuditPageDto"];
                 };
             };
             /** @description Bad Request */
