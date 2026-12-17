@@ -34,11 +34,12 @@ public sealed partial class BankStatementService
         this.database=database; this.clock=clock; this.ids=ids; this.accounts=accounts; authorization=new(database,unit,clock); records=new(database);
     }
     private DateTimeOffset Now => DateTimeOffset.FromUnixTimeMilliseconds(clock.UtcNow.ToUnixTimeMilliseconds());
-    internal static string[] PermissionsFor(bool stage) => stage ? [Permissions.BankStatementRead,Permissions.BankStatementStage,Permissions.ReceivingAccountRead,Permissions.ReceivingAccountDetailsRead]
+    internal static string[] PermissionsFor(bool stage,bool decide=false) => stage ? [Permissions.BankStatementRead,Permissions.BankStatementStage,Permissions.ReceivingAccountRead,Permissions.ReceivingAccountDetailsRead]
+        : decide ? [Permissions.BankStatementRead,Permissions.BankStatementApprove,Permissions.ReceivingAccountRead,Permissions.ReceivingAccountDetailsRead]
         : [Permissions.BankStatementRead,Permissions.ReceivingAccountRead,Permissions.ReceivingAccountDetailsRead];
-    private sealed record Context(ActorContext Actor,AuthorizationSnapshot Authority,IClientSessionHandle Tx,bool Stage,BsonDocument? Scope=null);
+    private sealed record Context(ActorContext Actor,AuthorizationSnapshot Authority,IClientSessionHandle Tx,bool Stage,BsonDocument? Scope=null,bool Decide=false);
     private AuthorizationQuery[] Require(Context context) {
-        var queries=PermissionsFor(context.Stage).Select(permission => { var query=ScopePolicy.Compile(context.Actor,context.Authority,permission,clock.UtcNow); AuthorizationStore.Require(query); return query; }).ToArray();
+        var queries=PermissionsFor(context.Stage,context.Decide).Select(permission => { var query=ScopePolicy.Compile(context.Actor,context.Authority,permission,clock.UtcNow); AuthorizationStore.Require(query); return query; }).ToArray();
         if (context.Scope is { } scope) { var resource=ReceivingAccountBson.Scope(scope); if (!ScopePolicy.IsResourceActive(resource,context.Authority.Directory) || queries.Any(query=>!query.Matches(resource))) throw new AuthorizationDeniedException("scope_denied"); }
         return queries;
     }
@@ -49,6 +50,7 @@ public sealed partial class BankStatementService
             var definition=await (await database.ListCollectionsAsync(new ListCollectionsOptions { Filter=new BsonDocument("name",name) },ct)).SingleAsync(ct);
             if (definition["options"].AsBsonDocument.Contains("encryptedFields")) throw B.Broken();
         }
+        await BankStatementDecisionSchemas.RequireStorageAsync(database,ct);
     }
     private async Task FenceAsync(Context context,CancellationToken ct) {
         var queries=Require(context); var resource=context.Scope is null ? null : ReceivingAccountBson.Scope(context.Scope);

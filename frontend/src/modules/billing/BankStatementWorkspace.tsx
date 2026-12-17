@@ -10,7 +10,7 @@ import { AdministrationNavigation } from '../administration/AdministrationNaviga
 import { OperationRecovery, useOperationRecovery } from '../administration/OperationRecovery';
 import { submitTrackedRequest } from '../administration/operation-journal';
 import { orderAmount } from '../ordering/order-quote-client';
-import { createBankStatementGateway, prepareStatement, statementFile, type StatementProfile, type StatementAccount, type StatementPreview,
+import { createBankStatementGateway, prepareStatement, prepareDecision, statementFile, type StatementProfile, type StatementAccount, type StatementPreview,
   type StatementSelection, type StatementSummary, type StatementDetail, type StatementCommand, type StatementParsed } from './bank-statement-client';
 import common from '../administration/access.module.css';
 import sheet from './bank-statement.module.css';
@@ -28,10 +28,14 @@ import { Facts } from '@/components/workspace-kit/facts';
 type Account = { actorId: string; actions: readonly string[]; session: IdentitySession; observedAt: number };
 const at = (value: string) => dateTimeFormatter.format(new Date(value));
 const rupiah = (value: string) => orderAmount('IDR', value);
+const states: Record<string, string> = { staged: 'Menunggu persetujuan orang kedua', approved: 'Disetujui untuk rekonsiliasi', rejected: 'Ditolak' };
 const issues: Record<string, string> = { identity_missing: 'Identitas transfer belum tersedia; perlu rekonsiliasi manual.', identity_repeated: 'Identitas transfer muncul lebih dari sekali; periksa kemungkinan baris berulang.', reference_repeated: 'Referensi digunakan lagi; periksa setiap transfer secara terpisah.', payer_unknown: 'Pengirim belum diketahui.', column_count: 'Jumlah kolom tidak sesuai format bank.', invalid_text: 'Teks berisi karakter atau spasi yang tidak didukung.', invalid_date: 'Tanggal tidak valid atau berada di masa depan.', invalid_direction: 'Penanda masuk/keluar tidak sesuai format.', invalid_amount: 'Nominal harus positif dengan paling banyak dua angka desimal.', account_mismatch: 'Nomor rekening berbeda dari rekening yang dipilih.', currency_mismatch: 'Mata uang berbeda dari rekening yang dipilih.', total_out_of_range: 'Total melebihi batas nominal yang didukung.' };
 function message(error: unknown) {
   if (error instanceof IdentityFailure) return 'Sesi Anda perlu diperbarui. Masuk kembali untuk melanjutkan.';
   if (error instanceof AccessFailure) {
+    if (error.code === 'independent_actor_required' || error.code === 'independent_person_required') return 'Impor ini harus disetujui orang lain, bukan orang yang menyiapkannya.';
+    if (error.code === 'bank_statement_already_decided') return 'Impor ini sudah diputuskan orang lain. Muat daftar terbaru.';
+    if (error.code === 'bank_statement_not_approved') return 'Impor mutasi ini belum disetujui orang kedua, jadi belum bisa dipakai.';
     if (error.code === 'bank_statement_changed') return 'Format atau rekening berubah atau tidak lagi berlaku. Pilih data terbaru dan periksa ulang berkas.';
     if (error.code === 'bank_statement_header_mismatch') return 'Judul atau urutan kolom tidak sesuai format yang disetujui. Periksa pilihan format dan ekspor bank.';
     if (error.code === 'bank_statement_utf8_required') return 'Berkas harus menggunakan teks UTF-8 sesuai format yang disetujui.';
@@ -59,7 +63,7 @@ export function BankStatementWorkspace() {
   useEffect(() => { const timer = window.setInterval(() => { if (account) setElapsed(performance.now() - account.observedAt); }, 1000);
     const restored = (event: PageTransitionEvent) => { if (event.persisted) { setAccount(null); setRefresh(value => value + 1); } };
     window.addEventListener('pageshow', restored); return () => { window.clearInterval(timer); window.removeEventListener('pageshow', restored); }; }, [account]);
-  const denied = useCallback((failure: unknown) => { if (failure instanceof AccessFailure && failure.code !== 'step_up_required' && (failure.status === 401 || failure.status === 403 || failure.code === 'actor_changed')) { setAccount(null); setError(failure); } }, []);
+  const denied = useCallback((failure: unknown) => { if (failure instanceof AccessFailure && failure.code !== 'step_up_required' && !failure.code.startsWith('independent_') && (failure.status === 401 || failure.status === 403 || failure.code === 'actor_changed')) { setAccount(null); setError(failure); } }, []);
   return <main className={common.page}><PageHeader title="Mutasi bank" description="Siapkan sumber bank privat untuk pemeriksaan dan rekonsiliasi independen." /><div className="ui-stack">
     {error !== null && account !== null && <StateView kind="error" title={message(error)} />}
     {loading ? <StateView kind="loading" title="Memeriksa akun…" /> : !account || sessionTiming(account.session, elapsed).expired ? <SessionAccessState kind={account ? "expired" : undefined} error={error} returnPath="/billing/bank-statements" onRetry={() => setRefresh(value => value + 1)} />
@@ -93,8 +97,9 @@ function StatementDesk({ account, fresh, onDenied }: { account: Account; fresh: 
   const [busy, setBusy] = useState(false), [recovering, setRecovering] = useState(false), [offline, setOffline] = useState(false), [error, setError] = useState<unknown>(null), [notice, setNotice] = useState('');
   const alive = useRef(false), pending = useRef(false), title = useRef<HTMLHeadingElement>(null), confirmTitle = useRef<HTMLHeadingElement>(null);
   // A failed first read (not a failed command) replaces the list with one error body (U-036).
-  const [readFailed, setReadFailed] = useState(false);
+  const [readFailed, setReadFailed] = useState(false), [decisionReason, setDecisionReason] = useState('');
   const current = useCallback(() => alive.current && navigator.onLine && !sessionTiming(account.session, performance.now() - account.observedAt).expired, [account]);
+  const canDecide = account.actions.includes('bank.statement.approve');
   const canStage = account.actions.includes('bank.statement.stage'), locked = busy || recovering || offline, commandLocked = locked || recovery.locked || !fresh;
   const profile = profiles.items.find(item => item.id === profileId), chosen = accounts.items.find(item => item.versionId === versionId);
   const selected = (): StatementSelection | null => profile && chosen ? { profileId: profile.id, profileRevision: profile.revision, accountId: chosen.accountId, accountVersionId: chosen.versionId } : null;
@@ -113,7 +118,7 @@ function StatementDesk({ account, fresh, onDenied }: { account: Account; fresh: 
   }
   function clearDraft() { setDraft(false); setFile(null); setPreview(null); setConfirmation(null); setProfileId(''); setVersionId(''); setSource(''); setReason(''); setAttested(false); }
   async function load(afterId: string | null = null) { setView(null); clearDraft(); const result = await gateway.list(account.actorId, afterId); if (current()) { setPage(result); setReadFailed(false); } }
-  async function open(id: string) { setView(null); clearDraft(); const result = await gateway.read(account.actorId, id); if (current()) setView(result); }
+  async function open(id: string) { setView(null); setDecisionReason(''); clearDraft(); const result = await gateway.read(account.actorId, id); if (current()) setView(result); }
   return <><AdministrationNavigation current="bank-statements" actions={account.actions} locked={busy || recovering} />
     <OperationRecovery entries={recovery.entries} journal={recovery.journal} disabled={busy || offline} onBusyChange={setRecovering}
       recoveryAdapters={{ 'billing.bank-statement': { lookup: async entry => { const result = await gateway.recover(entry.actorId, entry.key); if (!current()) throw new AccessFailure(409, 'recovery_request_stale'); return result; } } }}
@@ -121,13 +126,14 @@ function StatementDesk({ account, fresh, onDenied }: { account: Account; fresh: 
     {recovery.error !== null && <StateView kind="error" title={accessMessage(recovery.error)} />}{offline && <StateView kind="offline" title="Koneksi terputus. Sambungkan kembali sebelum memeriksa atau menyimpan berkas." />}
     {error !== null && !readFailed && <StateView kind="error" title={message(error)} />}{notice && <p role="status">{notice}</p>}{busy && <p role="status">Memproses mutasi bank…</p>}
     {canStage && (!fresh || error instanceof AccessFailure && error.code === 'step_up_required') && <p><Link href="/identity/account?operation=bank.statement.stage&returnPath=%2Fbilling%2Fbank-statements">Verifikasi dua langkah untuk impor mutasi</Link></p>}
+    {!canStage && canDecide && (!fresh || error instanceof AccessFailure && error.code === 'step_up_required') && <p><Link href="/identity/account?operation=bank.statement.approve&returnPath=%2Fbilling%2Fbank-statements">Verifikasi dua langkah untuk menyetujui impor</Link></p>}
     <Section title="Sumber mutasi tersimpan" label="Daftar impor bank" description="Setiap berkas mempertahankan sumber asli dan versi rekening yang dipilih."
       actions={<><Button variant="secondary" disabled={locked} onClick={() => void work(() => load())}>Muat daftar terbaru</Button>
         {canStage && <Button variant="primary" disabled={commandLocked} onClick={() => void work(async () => { clearDraft(); setView(null); const result = await gateway.profiles(account.actorId); if (current()) { setProfiles(result); setAccounts({ items: [], hasMore: false }); setDraft(true); } })}>Siapkan impor mutasi</Button>}</>}>
       {readFailed ? <StateView kind="error" title={message(error)} action={<Button disabled={locked} onClick={() => void work(() => load())}>Coba lagi</Button>} />
         : <DataList label="Sumber mutasi tersimpan" items={page.items} getKey={item => item.importId} loading={busy && !page.items.length} empty={{ title: 'Belum ada impor dalam cakupan akses Anda.' }}
           renderTitle={item => item.filename} renderMeta={item => <>{item.profileName} · {item.maskedAccount} · {item.rowCount} baris · Masuk {rupiah(item.credits)} · Keluar {rupiah(item.debits)} · {item.issueCount} temuan</>}
-          renderContent={item => <p className={sheet.note}>Disiapkan untuk rekonsiliasi · Akun {item.actorId} · {at(item.recordedAt)}</p>}
+          renderContent={item => <p className={sheet.note}>{states[item.state]} · Disiapkan akun {item.actorId} · {at(item.recordedAt)}</p>}
           renderActions={item => <Button variant="secondary" disabled={locked} onClick={() => void work(() => open(item.importId))}>Periksa impor {item.importId}</Button>} />}
       {page.hasMore && <Button variant="secondary" disabled={locked} onClick={() => void work(() => load(page.items.at(-1)!.importId))}>Impor berikutnya</Button>}
     </Section>
@@ -162,13 +168,24 @@ function StatementDesk({ account, fresh, onDenied }: { account: Account; fresh: 
         if (current()) { clearDraft(); setNotice('Impor ' + result.importId + ' tersimpan untuk rekonsiliasi. Muat daftar terbaru untuk membukanya.'); }
       })} busy={busy}>Simpan impor</Button><Button variant="secondary" disabled={locked} onClick={() => setConfirmation(null)}>Kembali memeriksa</Button></div>
     </section>}
-    {view && <section className="ui-section" aria-label="Rincian impor"><h2 ref={title} tabIndex={-1}>Impor {view.importId}: {view.filename}</h2><p>Disiapkan untuk rekonsiliasi · {at(view.recordedAt)} · Akun {view.actorId}</p>
+    {view && <section className="ui-section" aria-label="Rincian impor"><h2 ref={title} tabIndex={-1}>Impor {view.importId}: {view.filename}</h2><p>{states[view.state]} · Disiapkan {at(view.recordedAt)} · Akun {view.actorId}</p>
+      {view.decision && <p>{view.state === 'approved' ? 'Disetujui' : 'Ditolak'} oleh akun {view.decision.actorId} · {at(view.decision.recordedAt)} · Alasan: {view.decision.reason}</p>}
       <p>{view.profile.name} · {view.account.details.bankCode} · {view.account.details.accountNumber} · {view.account.details.holderName} · Versi {view.account.version}</p><p>Sumber: {view.sourceReference}</p><p>Catatan: {view.reason}</p><Parsed key={view.importId} value={view.preview} />
       <Button variant="secondary" disabled={locked} onClick={() => void work(async () => {
         const bytes = await gateway.original(account.actorId, view.importId); const digest = [...new Uint8Array(await crypto.subtle.digest('SHA-256', bytes))].map(value => value.toString(16).padStart(2, '0')).join('');
         if (!current()) return; if (digest !== view.preview.sourceSha256) throw new AccessFailure(502, 'bank_statement_response_invalid');
         const url = URL.createObjectURL(new Blob([bytes], { type: 'application/octet-stream' })); const link = document.createElement('a'); link.href = url; link.download = 'mutasi-bank-' + view.importId + '.csv'; link.click(); window.setTimeout(() => URL.revokeObjectURL(url), 1000);
       })}>Unduh berkas asli</Button>
+      {view.state === 'staged' && canDecide && <section aria-label="Persetujuan orang kedua"><h3>Persetujuan orang kedua</h3>
+        <p role="note">Impor ini belum bisa dipakai untuk mencatat dana masuk sampai disetujui orang lain. Bandingkan dengan rekening koran bank sebelum memutuskan.</p>
+        {view.actorId === account.actorId && <p role="note">Anda yang menyiapkan impor ini. Persetujuan harus dari orang lain.</p>}
+        <Field id="statement-decision-reason" label="Alasan keputusan"><textarea required maxLength={1000} value={decisionReason} disabled={commandLocked} onChange={event => setDecisionReason(event.target.value)} /></Field>
+        <div className="ui-actions">{(['approve', 'reject'] as const).map(choice => <Button key={choice} variant={choice === 'approve' ? 'primary' : 'secondary'} disabled={commandLocked || !decisionReason.trim()} onClick={() => void work(async () => {
+          // One decision per import: an unknown outcome is settled by reopening the import, never by a second decision.
+          const result = await gateway.decide(prepareDecision(account.actorId, view.importId, choice, decisionReason.trim()), 'bs.decide.0.' + crypto.randomUUID(), current);
+          if (current()) { setDecisionReason(''); setPage(shown => ({ ...shown, items: shown.items.map(item => item.importId === result.importId ? { ...item, state: result.decision } : item) })); setNotice('Impor ' + result.importId + (result.decision === 'approved' ? ' disetujui dan dapat dipakai untuk rekonsiliasi.' : ' ditolak dan tidak akan dipakai.')); await open(result.importId); }
+        })}>{choice === 'approve' ? 'Setujui impor' : 'Tolak impor'}</Button>)}</div>
+      </section>}
     </section>}
   </>;
 }

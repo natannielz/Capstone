@@ -37,7 +37,7 @@ internal sealed class BankReceiptTestData(BankStatementTestData statements) : IA
             data.Reader=await catalog.ActorAsync(7220,CatalogAuthoringTestData.Shop,read);
             data.Other=await catalog.ActorAsync(7230,CatalogAuthoringTestData.OtherOwner,[..read,Permissions.BankReceiptConfirm]);
             await PersonTestData.SeedDistinctPeopleAsync(catalog.Database,catalog.Clock,data.Statements.Maker.UserId,data.Reviewer.UserId,data.Other.UserId);
-            data.ImportId=(await data.Statements.StageAsync(original:original))["importId"].AsInt64;
+            data.ImportId=(await data.Statements.StageApprovedAsync(original:original))["importId"].AsInt64;
             var account=await data.Rows(ReceivingAccountBson.Versions).Find(new BsonDocument("_id",data.Statements.Selection.AccountVersionId)).SingleAsync();
             await data.Rows(B.Policies).InsertOneAsync(new BsonDocument { { "_id",920L }, { "schemaVersion",1 }, { "revision",1L }, { "scope",account["scope"] },
                 { "physicalIdentity",account["physicalIdentity"] }, { "bankCode","FIXTUREBANK" }, { "identityNamespace",BankStatementParserTests.Format.IdentityNamespace! },

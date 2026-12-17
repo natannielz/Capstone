@@ -43,6 +43,16 @@ internal sealed class BankStatementRecords(IMongoDatabase database)
         Equal(effect["kind"],B.Operation); Equal(effect["actorId"],row["actorId"]); Equal(effect["requestKey"],row["requestKey"]);
         Equal(effect["payload"],B.Result(row)); Equal(effect["createdAt"],row["recordedAt"]); return row;
     }
+    /// <summary>The verified decision on an import, or null while it awaits one (every import staged before migration 124 starts so).</summary>
+    internal async Task<BsonDocument?> DecisionAsync(IClientSessionHandle tx, BsonDocument import, CancellationToken ct) {
+        var rows = await Rows(BankStatementDecisionSchemas.Collection).Find(tx, new BsonDocument("importId", import["_id"])).Limit(2).ToListAsync(ct);
+        if (rows.Count == 0) return null;
+        var row = rows.Count == 1 ? rows[0] : throw B.Broken();
+        if (!await Rows(BankStatementDecisionSchemas.Collection).Find(tx, new BsonDocument("$and", new BsonArray { new BsonDocument("_id", row["_id"]), BankStatementDecisionSchemas.Validator() })).AnyAsync(ct)) throw B.Broken();
+        Equal(row["snapshotHash"], B.Hash(row)); Equal(row["importHash"], import["snapshotHash"]); Equal(row["scope"], import["scope"]); Equal(row["stagedBy"], import["actorId"]);
+        var audit = await Rows("auditEvents").Find(tx, new BsonDocument("_id", row["auditId"])).SingleOrDefaultAsync(ct) ?? throw B.Broken(); Equal(audit, BankStatementDecisionBson.Audit(row));
+        return row;
+    }
     internal async Task<BsonDocument?> ForKeyAsync(IClientSessionHandle tx,long actorId,string key,CancellationToken ct) {
         var row = await Rows(B.Imports).Find(tx,new BsonDocument { { "actorId",actorId }, { "requestKey",key } }).SingleOrDefaultAsync(ct);
         if (row is not null) return await ImportAsync(tx,row["_id"].AsInt64,ct);

@@ -27,6 +27,7 @@ const labels: Record<string, string> = {
   "bank.receipt.confirm": "Mengonfirmasi kredit bank secara independen dengan verifikasi terbaru",
   "bank.statement.read": "Membaca mutasi bank privat",
   "bank.statement.stage": "Menyiapkan impor mutasi bank",
+  "bank.statement.approve": "Menyetujui atau menolak impor mutasi bank dari orang lain",
   "receiving.account.read": "Lihat daftar rekening tersamar",
   "receiving.account.details.read": "Lihat rincian rekening penerimaan",
   "receiving.account.propose": "Ajukan atau tarik perubahan rekening",

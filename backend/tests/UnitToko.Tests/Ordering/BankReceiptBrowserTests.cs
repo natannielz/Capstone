@@ -29,7 +29,7 @@ public sealed class BankReceiptBrowserTests(MongoFixture fixture, ITestOutputHel
         var root = Root(); var node = Environment.GetEnvironmentVariable("UNITTOKO_BROWSER_NODE"); var playwright = Environment.GetEnvironmentVariable("UNITTOKO_BROWSER_PLAYWRIGHT_PACKAGE");
         Assert.True(Path.IsPathFullyQualified(node ?? "") && File.Exists(node)); Assert.True(Path.IsPathFullyQualified(playwright ?? "") && File.Exists(playwright)); Assert.True(File.Exists(Path.Combine(root, "frontend", ".next-full", "BUILD_ID")));
         await using var data = await BankReceiptTestData.CreateAsync(fixture);
-        var overlap=(await data.Statements.StageAsync("browser-overlap",filename:"overlap.csv"))["importId"].AsInt64;
+        var overlap=(await data.Statements.StageApprovedAsync("browser-overlap",filename:"overlap.csv"))["importId"].AsInt64;
         await data.Statements.Accounts.Catalog.Base.AddGrantAsync(data.Statements.Maker,72999,UnitToko.Tests.Catalog.CatalogAuthoringTestData.Shop,
             [UnitToko.Modules.Identity.Permissions.BankReceiptRead,UnitToko.Modules.Identity.Permissions.BankReceiptConfirm]);
         foreach (var actor in new[] { data.Reviewer, data.Reader, data.Other, data.Statements.Maker })

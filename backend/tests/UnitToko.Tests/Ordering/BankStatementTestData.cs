@@ -18,6 +18,7 @@ internal sealed class BankStatementTestData(ReceivingAccountTestData accounts) :
     internal ActorContext Maker { get; private set; }=null!;
     internal ActorContext Reader { get; private set; }=null!;
     internal ActorContext Other { get; private set; }=null!;
+    internal ActorContext Approver { get; private set; }=null!;
     internal BankStatementSelection Selection { get; private set; }=null!;
     internal IMongoCollection<BsonDocument> Rows(string name)=>Accounts.Rows(name);
     internal static byte[] Original(string id="0001",string amount="1000.25")=>Encoding.UTF8.GetBytes(string.Join(',',BankStatementParser.Fields)+$"\r\n{id},2026-09-27,C,{amount},Synthetic buyer,SHARED-REF,0000123456789,IDR\r\n");
@@ -31,9 +32,11 @@ internal sealed class BankStatementTestData(ReceivingAccountTestData accounts) :
     internal static async Task<BankStatementTestData> AttachAsync(ReceivingAccountTestData accounts) {
         var data=new BankStatementTestData(accounts); var catalog=data.Accounts.Catalog;
         string[] read=[Permissions.BankStatementRead,Permissions.ReceivingAccountRead,Permissions.ReceivingAccountDetailsRead];
-        data.Maker=await catalog.ActorAsync(7110,CatalogAuthoringTestData.Shop,[..read,Permissions.BankStatementStage]);
+        // The maker also holds approve, so every test shows the server (not the missing permission) refuses self-approval.
+        data.Maker=await catalog.ActorAsync(7110,CatalogAuthoringTestData.Shop,[..read,Permissions.BankStatementStage,Permissions.BankStatementApprove]);
         data.Reader=await catalog.ActorAsync(7120,CatalogAuthoringTestData.Shop,read);
         data.Other=await catalog.ActorAsync(7130,CatalogAuthoringTestData.OtherOwner,[..read,Permissions.BankStatementStage]);
+        data.Approver=await catalog.ActorAsync(7140,CatalogAuthoringTestData.Shop,[..read,Permissions.BankStatementApprove]);
         var proposal=await data.Accounts.ProposeAsync(); await data.Accounts.ApproveAsync(proposal,await data.Accounts.ObserveAsync(proposal));
         var version=await data.Rows(ReceivingAccountBson.Versions).Find(new BsonDocument("accountId",proposal["accountId"])).SingleAsync();
         data.Selection=new(910,1,proposal["accountId"].AsInt64,version["_id"].AsInt64);
@@ -48,9 +51,23 @@ internal sealed class BankStatementTestData(ReceivingAccountTestData accounts) :
         original??=Original(); var preview=await Service.PreviewAsync(Maker,Selection,original);
         return await Service.StageAsync(Maker,Selection,original,filename,preview.Binding,"synthetic-private-statement-reference",true,Meta(key));
     }
+    /// <summary>The second person's approval through the real service; seeds verified people for the stager and approver when missing.</summary>
+    internal async Task<BsonDocument> ApproveAsync(long importId,string key="approve",ActorContext? approver=null,BankStatementDecision decision=BankStatementDecision.Approve) {
+        approver??=Approver; await SeedPeopleAsync(Maker.UserId,approver.UserId);
+        return await Service.DecideAsync(approver,importId,1,decision,new(key,"Synthetic second-person statement check","synthetic-bank-statement-decision"));
+    }
+    internal async Task SeedPeopleAsync(params long[] users) {
+        var missing=new List<long>();
+        foreach(var user in users.Distinct()) if(!await Rows("personAccountBindings").Find(new BsonDocument("_id",user)).AnyAsync()) missing.Add(user);
+        if(missing.Count>0) await PersonTestData.SeedDistinctPeopleAsync(Accounts.Catalog.Database,Accounts.Catalog.Clock,[..missing]);
+    }
+    /// <summary>Stages and has a second person approve, so the import can be the source of a receipt or bank match.</summary>
+    internal async Task<BsonDocument> StageApprovedAsync(string key="stage",byte[]? original=null,string filename="synthetic.csv") {
+        var staged=await StageAsync(key,original,filename); await ApproveAsync(staged["importId"].AsInt64,"approve-"+key); return staged;
+    }
     internal async Task<BsonDocument> StateAsync() {
         var state=await Accounts.StateAsync();
-        foreach(var name in new[]{ B.Profiles,B.Imports,"journalEntries","bankReceipts","paymentAllocations" }) state[name]=new BsonArray(await Rows(name).Find(new BsonDocument()).Sort(new BsonDocument("_id",1)).ToListAsync());
+        foreach(var name in new[]{ B.Profiles,B.Imports,"bankStatementDecisions","journalEntries","bankReceipts","paymentAllocations" }) state[name]=new BsonArray(await Rows(name).Find(new BsonDocument()).Sort(new BsonDocument("_id",1)).ToListAsync());
         return state;
     }
     public ValueTask DisposeAsync()=>Accounts.DisposeAsync();

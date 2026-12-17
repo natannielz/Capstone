@@ -16,7 +16,7 @@ public sealed class BankTransactionClaimTests(MongoFixture fixture)
     public async Task Real_credits_have_exact_durable_owners_and_reimport_preserves_original_cash_and_claim() {
         await using var data = await BankReceiptTestData.CreateAsync(fixture);
         var original = await data.ConfirmAsync(await data.PreviewAsync(), "claim-original");
-        var nextImport = (await data.Statements.StageAsync("claim-distinct-import", BankStatementTestData.Original("0002")))["importId"].AsInt64;
+        var nextImport = (await data.Statements.StageApprovedAsync("claim-distinct-import", BankStatementTestData.Original("0002")))["importId"].AsInt64;
         var distinct = await data.ConfirmAsync(await data.PreviewAsync(nextImport), "claim-distinct", BankReceiptTestData.Observation("0002"));
         var before = await MoneyAsync(data); var claims = await data.Rows(C.Collection).Find(new BsonDocument()).Sort(new BsonDocument("_id", 1)).ToListAsync();
         Assert.Equal(2, claims.Count);
@@ -24,7 +24,7 @@ public sealed class BankTransactionClaimTests(MongoFixture fixture)
             var receipt = await data.Rows(B.Receipts).Find(new BsonDocument("_id", claim["ownerId"])).SingleAsync();
             Assert.Equal(C.Credit(receipt), claim); Assert.Equal(claim["canonicalIdentity"], claim["_id"]); Assert.Equal("credit", claim["direction"]);
         }
-        var overlap = (await data.Statements.StageAsync("claim-overlap", filename: "actual-overlap.csv"))["importId"].AsInt64;
+        var overlap = (await data.Statements.StageApprovedAsync("claim-overlap", filename: "actual-overlap.csv"))["importId"].AsInt64;
         var repeated = await data.ConfirmAsync(await data.PreviewAsync(overlap), "claim-overlap-confirm");
         Assert.Equal(original["receiptId"], repeated["receiptId"]); Assert.False(repeated["createdReceipt"].AsBoolean);
         Assert.Equal(new BsonArray(claims), new BsonArray(await data.Rows(C.Collection).Find(new BsonDocument()).Sort(new BsonDocument("_id", 1)).ToListAsync()));
@@ -53,7 +53,7 @@ public sealed class BankTransactionClaimTests(MongoFixture fixture)
     [Fact]
     public async Task Deleted_later_credit_owner_cannot_be_adopted_from_reimport_even_when_only_original_cash_journal_survives() {
         await using var data = await BankReceiptTestData.CreateAsync(fixture); await data.ConfirmAsync(await data.PreviewAsync(), "anchor");
-        var import = (await data.Statements.StageAsync("orphan-credit", BankStatementTestData.Original("0002")))["importId"].AsInt64;
+        var import = (await data.Statements.StageApprovedAsync("orphan-credit", BankStatementTestData.Original("0002")))["importId"].AsInt64;
         var result = await data.ConfirmAsync(await data.PreviewAsync(import), "orphan-confirm", BankReceiptTestData.Observation("0002"));
         var receipt = await data.Rows(B.Receipts).Find(new BsonDocument("_id", result["receiptId"])).SingleAsync();
         var confirmation = await data.Rows(B.Confirmations).Find(new BsonDocument("_id", result["confirmationId"])).SingleAsync();
@@ -63,7 +63,7 @@ public sealed class BankTransactionClaimTests(MongoFixture fixture)
         await data.Rows("auditEvents").DeleteOneAsync(new BsonDocument("_id", confirmation["auditId"]));
         await data.Rows("idempotencyRecords").DeleteOneAsync(new BsonDocument { { "operation", B.Operation }, { "actorId", confirmation["actorId"] }, { "key", confirmation["requestKey"] } });
         await data.Rows("outboxEvents").DeleteOneAsync(new BsonDocument("sourceKey", B.SourceKey(confirmation)));
-        var overlap = (await data.Statements.StageAsync("orphan-overlap", BankStatementTestData.Original("0002"), "new-name.csv"))["importId"].AsInt64;
+        var overlap = (await data.Statements.StageApprovedAsync("orphan-overlap", BankStatementTestData.Original("0002"), "new-name.csv"))["importId"].AsInt64;
         var before = await StateAsync(data);
         await Assert.ThrowsAsync<AuthorizationDeniedException>(() => data.PreviewAsync(overlap)); Assert.Equal(before, await StateAsync(data));
         Assert.Equal(2, await data.Rows("journalEntries").CountDocumentsAsync(new BsonDocument("source.namespace", "billing.bank-receipt")));
