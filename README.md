@@ -7,7 +7,7 @@
 <p align="center">
   Platform operasional toko koperasi untuk cabang BNI dan akun bisnis yang disetujui.<br>
   <a href="https://github.com/natannielz/Capstone/actions/workflows/quality.yml"><img src="https://github.com/natannielz/Capstone/actions/workflows/quality.yml/badge.svg?event=pull_request" alt="Status CI Focused quality"></a>
-  <a href="#status-saat-ini"><img src="https://img.shields.io/badge/kesiapan-8%2F15_journey-yellow?style=flat" alt="Kesiapan 8/15 journey"></a>
+  <a href="#status-saat-ini"><img src="https://img.shields.io/badge/kesiapan-9%2F15_journey-yellow?style=flat" alt="Kesiapan 9/15 journey"></a>
 </p>
 
 <p align="center">
@@ -51,7 +51,7 @@ Akses diberikan dari enam templat peran ([izin](docs/architecture/permissions.md
 
 ### Status saat ini
 
-Kemajuan diukur dengan journey end-to-end di [docs/readiness.json](docs/readiness.json): **8 dari 15 journey lulus** (17 Desember 2026). Catatan harian ada di [docs/progress.md](docs/progress.md).
+Kemajuan diukur dengan journey end-to-end di [docs/readiness.json](docs/readiness.json): **9 dari 15 journey lulus** (17 Desember 2026). Catatan harian ada di [docs/progress.md](docs/progress.md).
 
 | ID | Journey | Status |
 | --- | --- | --- |
@@ -67,7 +67,7 @@ Kemajuan diukur dengan journey end-to-end di [docs/readiness.json](docs/readines
 | J10 | Laporan dan auditor baca saja | belum |
 | J11 | Workspace staf: satu shell, satu antrean | belum |
 | J12 | Akun, sign-in, delegasi dan tinjauan akses | belum |
-| J13 | Katalog, identifier, foto dan harga dikelola staf | belum |
+| J13 | Katalog, identifier, foto dan harga dikelola staf | **lulus** |
 | J14 | Gudang: pemindaian, sumber stok dan hitung stok | **lulus** |
 | J15 | Operasi: rilis, pemantauan dan restore | belum |
 

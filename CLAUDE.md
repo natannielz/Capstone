@@ -25,7 +25,7 @@
 
 ## Checks
 - Frontend: `npm --prefix frontend run typecheck`, `npm --prefix frontend run lint`, `npm --prefix frontend test`.
-- Backend tests: `pwsh -NoProfile -File tmp/website-ready/wt-test.ps1 -Root <checkout> -Name <label> [-Build] -Filter "~<ExactClassName>"`. Use exact class names; broad filters like `~MigrationTests` hold the shared heavy lock for hours.
+- Backend tests: `pwsh -NoProfile -File tmp/website-ready/wt-test.ps1 -Root <checkout> -Name <label> [-Build] -Filter "FullyQualifiedName~<ExactClassName>"`. Use exact class names; broad filters like `~MigrationTests` hold the shared heavy lock for hours.
 - `tmp/` is gitignored, so these scripts exist only on the PC. On a fresh clone, ask me before recreating them.
 - Browser acceptance: no single-rehearsal command yet; ask me which one to run.
 

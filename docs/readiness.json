@@ -181,8 +181,8 @@
       "A price change is proposed and approved by a second person",
       "A pack conversion rule is approved and used for a physical stock conversion"
     ],
-    "test": "CatalogPriceBrowserTests + CatalogPhotoBrowserTests + CatalogIdentifierBrowserTests + PackConversionRuleBrowserTests",
-    "passes": false
+    "test": "CatalogAuthoringBrowserTests + CatalogPriceBrowserTests + CatalogPhotoBrowserTests + CatalogIdentifierBrowserTests + PackConversionRuleBrowserTests + PackConversionBrowserTests",
+    "passes": true
   },
   {
     "id": "J14",
