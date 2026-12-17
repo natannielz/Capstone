@@ -57,6 +57,27 @@ export async function verifyTemporaryDelegationBrowser({config, maker, user, ori
     assert.equal(await actor.page.evaluate(() => Object.keys(localStorage).filter(key => key.startsWith('unit-toko.delegation.pending.')).length), 0);
     return outcome.result.delegationId;
   }
+  // The recipient's stock screen opens while the approved delegation runs and is refused once its expiry passes, with no revoke.
+  async function verifyExpiry() {
+    const issued = await fetch(config.apiAddress + '/__fixture/delegation/recipient-session', {method: 'POST', headers: {'X-Fixture-Control': config.controlKey}});
+    assert.equal(issued.status, 200); const recipient = await user((await issued.json()).token), page = recipient.page; setup(page);
+    const actions = () => page.evaluate(async () => (await (await fetch('/api/v1/access/current', {cache: 'no-store'})).json()).allowedActions);
+    async function openStock() {
+      await page.goto(origin.origin + '/inventory/replenishment'); await page.getByRole('heading', {name: 'Kebutuhan pembelian', exact: true}).waitFor();
+      await page.getByText('Memeriksa sesi dan akses…').waitFor({state: 'hidden'});
+    }
+    await openStock(); assert.equal(await page.locator('#workspace-access-state').count(), 0); assert.ok((await actions()).includes('stock.read'));
+    await page.getByRole('combobox', {name: 'Gudang', exact: true}).locator('option').nth(1).waitFor({state: 'attached'}); // delegated stock read lists the shop's warehouse
+    assert.equal(await page.locator('main').getByRole('alert').count(), 0); // Next's route announcer is a page-level alert outside main
+    await page.screenshot({path: resolve(directory, config.proofPrefix + '-step4-delegated-access-before-expiry.png'), fullPage: true});
+    const expiresAt = Date.parse(config.expiryWib + ':00+07:00'); assert.ok(expiresAt > Date.now(), 'Approval finished after the delegation expired');
+    await new Promise(done => setTimeout(done, expiresAt - Date.now() + 2_000));
+    await openStock(); await page.getByRole('heading', {name: 'Halaman ini di luar tugas akun Anda', exact: true}).waitFor();
+    assert.equal((await actions()).includes('stock.read'), false);
+    await page.screenshot({path: resolve(directory, config.proofPrefix + '-step4-access-denied-after-expiry.png'), fullPage: true});
+    assert.deepEqual(writes.map(row => row.action), ['propose', 'approve']); assert.deepEqual(recovered.map(row => row.key), writes.map(row => row.key));
+    console.log('REAL_TEMPORARY_DELEGATION_EXPIRY_BROWSER_PASS');
+  }
   await open(actor); await proposal(actor.page);
   let attemptedWrites = 0; actor.page.on('request', request => {if (request.url() === endpoint && request.method() === 'POST') attemptedWrites++;});
   await actor.page.getByRole('button', {name: 'Batalkan tinjauan', exact: true}).click(); assert.equal(attemptedWrites, 0);
@@ -73,6 +94,7 @@ export async function verifyTemporaryDelegationBrowser({config, maker, user, ori
   await actor.page.getByRole('button', {name: new RegExp('^Delegasi ' + id + ' ')}).click();
   await actor.page.getByRole('textbox', {name: 'Alasan keputusan atau catatan serah-terima', exact: true}).fill('Persetujuan orang berbeda dalam browser');
   await actor.page.getByRole('button', {name: 'Tinjau: Setujui delegasi', exact: true}).click(); await commandWithReplyLoss('approve');
+  if (config.delegationExpiry) return verifyExpiry();
   token = config.financeToken; actor = await user(token); await open(actor);
   await actor.page.getByRole('button', {name: new RegExp('^Delegasi ' + id + ' ')}).click();
   await actor.page.getByRole('textbox', {name: 'Alasan keputusan atau catatan serah-terima', exact: true}).fill('Catatan peserta; tugas belum dipindahkan');
