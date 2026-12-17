@@ -61,7 +61,7 @@ internal static class OrderReplacementTestData
     }
     // Order -> genuine dispatch of 8 packages -> receipt -> invoice -> case -> return of one whole package -> inspection -> resolution.
     // action null stops right after the buyer reports the problem (ReturnId 0, no resolution).
-    internal static async Task<Flow> SetupAsync(MongoFixture fixture, string? action) {
+    internal static async Task<Flow> SetupAsync(MongoFixture fixture, string? action, string identity = "matched") {
         var prepared = await OrderSubstitutionTestData.CreateAsync(fixture, systemClock: false, includeCustomerMappings: true); var data = prepared.Data;
         try {
             await data.Base.AddGrantAsync(data.Dispatcher, 790401, Shop, [Permissions.ShipmentRead]);
@@ -103,7 +103,7 @@ internal static class OrderReplacementTestData
                 GenuineFiniteDispatchTestData.Meta("j07-intake")))["returnId"].AsInt64;
             var inspection = await service.ReadInspectionAsync(maker, caseId, returnId, true);
             await service.InspectReturnAsync(maker, caseId, returnId, 0, inspection.Binding, new("Barang telah diperiksa, kemasan terbuka",
-                [new(line.ReceiptId.Value, line.SkuId.Value, units, "matched", "opened", "Label produk sesuai SKU pada invoice", "LOT-TERLIHAT-PRIVAT")]), GenuineFiniteDispatchTestData.Meta("j07-inspection"));
+                [new(line.ReceiptId.Value, line.SkuId.Value, units, identity, "opened", "Label produk sesuai SKU pada invoice", "LOT-TERLIHAT-PRIVAT")]), GenuineFiniteDispatchTestData.Meta("j07-inspection"));
             var resolution = await service.ReadResolutionAsync(maker, caseId, returnId, action);
             await service.RequestResolutionAsync(maker, caseId, returnId, 0, resolution.Binding, new(action, "Penyelesaian barang yang diperiksa"), GenuineFiniteDispatchTestData.Meta("j07-resolution"));
             var hash = (await data.Rows(ReturnResolutionRecords.Collection).Find(new BsonDocument("_id", returnId)).SingleAsync())["snapshotHash"].AsString;
@@ -116,7 +116,19 @@ internal static class OrderReplacementTestData
     internal static async Task ConvertSecondCartonAsync(GenuineFiniteDispatchTestData data) {
         var first = await data.Rows(PackConversionBson.Conversions).Find(new BsonDocument()).SingleAsync();
         var input = PackConversionBson.Input(first["input"]) with { Steps = 1 };
+        // Publishing the source SKU advanced its revision, so the first rule is stale: review a current one the same way staff would.
+        var reviewer = await data.Base.AddActorAsync(790452, ProcurementRequestTestData.Scope, Permissions.StockConvert); await SeedPeopleAsync(data, reviewer.UserId);
         var maker = await data.Base.AddActorAsync(790451, ProcurementRequestTestData.Scope, Permissions.StockConvert); await SeedPeopleAsync(data, maker.UserId);
+        var old = PackConversionRuleBson.Input((await data.Rows(PackConversionRuleBson.Rules).Find(new BsonDocument("_id", input.RuleId)).SingleAsync())["input"].AsBsonDocument);
+        async Task<BsonDocument> Sku(long id) => await data.Rows("skus").Find(new BsonDocument("_id", id)).SingleAsync();
+        var source = await Sku(old.SourceSkuId); var destination = await Sku(old.DestinationSkuId);
+        var terms = old with { SourceSkuRevision = source["revision"].AsInt64, SourceDefinitionId = source["currentDefinitionId"].AsInt64,
+            DestinationSkuRevision = destination["revision"].AsInt64, DestinationDefinitionId = destination["currentDefinitionId"].AsInt64 };
+        var rules = new PackConversionRuleService(data.Database, data.Unit, new(data.Database), data.Clock);
+        var proposed = await rules.ProposeRuleAsync(maker, terms, (await rules.PreviewRuleAsync(maker, terms))["binding"].AsString, GenuineFiniteDispatchTestData.Meta("j07-second-rule"));
+        var proposalId = proposed["proposalId"].AsInt64; var decision = await rules.PreviewDecisionAsync(reviewer, proposalId, PackConversionRuleDecision.Approve);
+        var approved = await rules.DecideRuleAsync(reviewer, proposalId, 1, PackConversionRuleDecision.Approve, decision["binding"].AsString, GenuineFiniteDispatchTestData.Meta("j07-second-rule-approved"));
+        input = input with { RuleId = approved["ruleId"].AsInt64, RuleVersion = 1 };
         var valuation = data.Stock.Valuation; var procurement = valuation.Inspection.Receiving.Procurement;
         var service = new PackConversionService(data.Database, data.Unit, new(data.Database), data.Clock, procurement.Catalog,
             valuation.Inspection.Receiving.Orders.Service, valuation.Sources, valuation.Service, data.Stock.NewService());

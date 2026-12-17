@@ -74,7 +74,8 @@ public sealed class PaymentAuditTrailTests(MongoFixture fixture)
         await catalog.Base.AddGrantAsync(both, 75820, Catalog.CatalogAuthoringTestData.OtherOwner, [Permissions.PaymentReviewRead]);
         Assert.Equal(2, (await service.ListAsync(both, null)).Items.Count(item => review.Contains(item.Kind)));
         // A declaration that cannot be resolved hides its rows rather than widening access.
-        await data.Rows(PaymentDraftBson.Heads).UpdateOneAsync(new BsonDocument("_id", data.Read.DeclarationId), Builders<BsonDocument>.Update.Set("scopes", new BsonArray()));
+        await data.Rows(PaymentDraftBson.Heads).UpdateOneAsync(new BsonDocument("_id", data.Read.DeclarationId), Builders<BsonDocument>.Update.Set("scopes", new BsonArray()),
+            new UpdateOptions { BypassDocumentValidation = true });
         Assert.DoesNotContain((await service.ListAsync(both, null)).Items, item => review.Contains(item.Kind));
     }
 

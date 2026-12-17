@@ -26,6 +26,8 @@ public sealed partial class AfterSalesCaseService
         var root = await AuthorizedAsync(actor, authority, tx, caseId, Permissions.CaseRead, ct);
         var inspection = await ResolutionInspectionAsync(actor, authority, tx, root, returnId, Permissions.CaseRead, ct);
         var resolution = await new P(database, clock).ReadAsync(tx, inspection, ct) ?? throw X.Unavailable();
+        // Goods the inspection found to be another product are never replaced, as they are never credited or refunded.
+        if (inspection["input"]["lines"].AsBsonArray.Any(line => line["identity"] == "different")) throw X.Unavailable();
         var lines = resolution["source"]["lines"].AsBsonArray; var skuIds = lines.Select(line => line["skuId"].AsInt64).Distinct().ToArray();
         // shortcut: one returned SKU per replacement (one decision per return); a mixed return is refused. Upgrade when a case must replace several SKUs.
         if (resolution["input"]["action"] != "replacement" || skuIds.Length != 1) throw X.Unavailable();

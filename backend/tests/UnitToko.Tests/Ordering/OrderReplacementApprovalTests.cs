@@ -97,6 +97,17 @@ public sealed class OrderReplacementApprovalTests(MongoFixture fixture)
     }
 
     [WindowsStorageFact]
+    public async Task Return_inspected_as_another_product_is_never_replaced() {
+        using var seals = new OrderReplacementTestData.Seals();
+        var flow = await OrderReplacementTestData.SetupAsync(fixture, "replacement", "different"); await using var data = flow.Data;
+        var approver = await data.Base.AddActorAsync(790422, Shop, Permissions.CaseRead, Permissions.OrderAccept); await OrderReplacementTestData.SeedPeopleAsync(data, approver.UserId);
+        var denied = await Assert.ThrowsAsync<AuthorizationDeniedException>(() => flow.Service.ApproveReplacementAsync(approver, flow.CaseId, flow.ReturnId, flow.ResolutionHash, 1,
+            GenuineFiniteDispatchTestData.Meta("j07-different")));
+        Assert.Equal("order_replacement_unavailable", denied.Code);
+        Assert.Equal(0, await data.Rows(OrderReplacementSchemas.Collection).CountDocumentsAsync(new BsonDocument()));
+    }
+
+    [WindowsStorageFact]
     public async Task Non_replacement_resolution_is_refused_and_upgrade_from_the_previous_version_is_empty_and_keeps_existing_rows() {
         using var seals = new OrderReplacementTestData.Seals();
         var flow = await OrderReplacementTestData.SetupAsync(fixture, "credit"); await using var data = flow.Data;

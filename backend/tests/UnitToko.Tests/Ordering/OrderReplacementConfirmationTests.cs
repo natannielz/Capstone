@@ -94,7 +94,8 @@ public sealed class OrderReplacementConfirmationTests(MongoFixture fixture)
         // Order history and progress accept the confirmed replacement: one revision step, unchanged money.
         var progressed = await orders.ReadOwnAsync(data.Buyer, data.OrderId);
         Assert.Equal(view.Progress.Revision + 1, progressed.Progress.Revision);
-        Assert.Equal(view.Total, progressed.Total); Assert.Equal(view.Tax, progressed.Tax); Assert.Equal(view.Catalog, progressed.Catalog);
+        Assert.Equal(view.Total, progressed.Total); Assert.Equal(view.Tax, progressed.Tax); 
+        Assert.Equal(view.Catalog.CatalogSubtotal, progressed.Catalog.CatalogSubtotal); Assert.Equal(view.Catalog.Lines.AsEnumerable(), progressed.Catalog.Lines);
         _ = await orders.ReadFulfillmentOrderAsync(data.Dispatcher, data.SuborderId);
         _ = await data.Unit.ExecuteAsync((tx, ct) => orders.ReadStockSourceGraphAsync(tx, data.OrderId, ct));
     }
@@ -120,7 +121,7 @@ public sealed class OrderReplacementConfirmationTests(MongoFixture fixture)
         await data.Orders.ConfirmReplacementAsync(data.Buyer, flow.ReturnId, hash, GenuineFiniteDispatchTestData.Meta("j07c-confirm"));
         var row = await data.Rows(OrderReplacementSchemas.Collection).Find(new BsonDocument("_id", flow.ReturnId)).SingleAsync();
         var replacementReservation = row["confirmation"]["reservationIds"].AsBsonArray.Single().AsInt64;
-        var budget = Only(await OrderReplacementTestData.SnapshotAsync(data), MoneyTables);
+        var before = await OrderReplacementTestData.SnapshotAsync(data);
 
         // The replacement ships through the ordinary preparation, dispatch, courier and receipt owners.
         var source = await data.Orders.ReadFulfillmentOrderAsync(data.Dispatcher, data.SuborderId);
@@ -143,7 +144,13 @@ public sealed class OrderReplacementConfirmationTests(MongoFixture fixture)
         // Never an invoice source: not a candidate, refused when selected, and the original invoice budget is unchanged.
         Assert.DoesNotContain((await flow.Invoices.CandidatesAsync(flow.Finance)).Items, item => item.ShipmentId.Value == shipmentId);
         await Assert.ThrowsAsync<AuthorizationDeniedException>(() => flow.Invoices.PreviewAsync(flow.Finance, [new InvoiceReceiptSelection(receipt.ShipmentId, receipt.Id)]));
-        Assert.Equal(budget, Only(await OrderReplacementTestData.SnapshotAsync(data), MoneyTables));
+        var after = await OrderReplacementTestData.SnapshotAsync(data); var untouched = MoneyTables.Where(name => name != "journalEntries").ToArray();
+        Assert.Equal(Only(before, untouched), Only(after, untouched));
+        // The goods left the shelf, so their cost is booked once; no revenue, receivable or tax entry exists for the replacement.
+        var journals = before["journalEntries"].AsBsonArray.Count;
+        Assert.Equal(before["journalEntries"].AsBsonArray, after["journalEntries"].AsBsonArray.Take(journals));
+        var cost = Assert.Single(after["journalEntries"].AsBsonArray.Skip(journals))["source"].AsBsonDocument;
+        Assert.Equal("dispatchCogs", cost["eventKind"].AsString); Assert.Equal(shipmentId, cost["documentId"].AsInt64);
         _ = await data.Orders.ReadOwnAsync(data.Buyer, data.OrderId);
 
         // A tampered confirmation is refused by order history, never repaired.

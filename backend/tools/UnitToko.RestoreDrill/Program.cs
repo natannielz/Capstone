@@ -279,7 +279,8 @@ IMongoDatabase Database(Dictionary<string, string> options)
 
 // Every directory holding key material the app needs: Identity:Keys:Directory and the folders of the identity certificates.
 static string[] KeyDirectories(Dictionary<string, string> options) =>
-    Required(options, "key-directories").Split(';', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+    Required(options, "key-directories").Split(';', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries) is { Length: > 0 } directories
+        ? directories : throw new ArgumentException("--key-directories needs at least one directory.");
 static string Required(Dictionary<string, string> options, string name) =>
     options.TryGetValue(name, out var value) && value.Length > 0 ? value : throw new ArgumentException("--" + name + " is required.");
 static string? Optional(Dictionary<string, string> options, string name) => options.GetValueOrDefault(name);

@@ -38,7 +38,10 @@ public sealed class OrderReplacementHttpTests(MongoFixture fixture)
         var shop = OrderReplacementTestData.Shop;
         var approver = await data.Base.AddActorAsync(790421, shop, Permissions.CaseRead, Permissions.OrderAccept);
         var reader = await data.Base.AddActorAsync(790422, shop, Permissions.CaseRead);
+        // The maker may approve replacements in general, so the refusal below is about independence and not a missing permission.
+        await data.Base.AddGrantAsync(flow.Maker, 790423, shop, [Permissions.OrderAccept]);
         await OrderReplacementTestData.SeedPeopleAsync(data, approver.UserId, reader.UserId);
+        await OrderReplacementTestData.ConvertSecondCartonAsync(data);
         using var keys = new IdentityRuntimeTests.RuntimeKeys(); var settings = IdentityRuntimeTests.Settings(keys);
         settings["Mongo:Database"] = data.Database.DatabaseNamespace.DatabaseName; settings["Release:Profile"] = "full";
         var sessions = new MongoIdentitySessionStore(data.Database, data.Unit, data.Clock, new("https://approved.example/", "fixture", "fixture"),

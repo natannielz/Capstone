@@ -75,6 +75,8 @@ public sealed partial class OrderSubmissionService
                 { "reason", metadata.Reason }, { "correlationId", metadata.CorrelationId }, { "auditId", auditId } };
             var next = row.DeepClone().AsBsonDocument; next["state"] = "confirmed"; next["confirmation"] = confirmation;
             confirmation.Add("confirmationHash", X.ConfirmationHash(next));
+            // The order row serializes this revision step with a concurrent decision, cancellation or other confirmation.
+            if ((await Rows(B.Orders).UpdateOneAsync(tx, order, Builders<BsonDocument>.Update.Inc("fence", 1L), cancellationToken: token)).ModifiedCount != 1) throw X.Changed();
             await store.ConfirmAsync(tx, row, next, token);
             reader.BindReplacement(tx, actor, allocations, returnId); reserved = allocations;
             for (var index = 0; index < allocations.Count; index++)

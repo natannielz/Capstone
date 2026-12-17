@@ -47,8 +47,10 @@ public sealed class OrderReplacementBrowserTests(MongoFixture fixture, ITestOutp
         var flow = await OrderReplacementTestData.SetupAsync(fixture, "replacement"); await using var data = flow.Data;
         var approver = await data.Base.AddActorAsync(790431, OrderReplacementTestData.Shop, Permissions.CaseRead, Permissions.CaseManage, Permissions.OrderAccept);
         await OrderReplacementTestData.SeedPeopleAsync(data, approver.UserId);
+        // Put finite stock on the shelf first; the buyer's confirmation reserves it.
+        await OrderReplacementTestData.ConvertSecondCartonAsync(data);
         data.Clock.UseSystemClock = true;
-        var sessions = new MongoIdentitySessionStore(data.Database, data.Unit, data.Clock, new("https://approved.example/", "fixture", "fixture"),
+        var sessions = new MongoIdentitySessionStore(data.Database, data.Unit, data.Clock, new("https://approved.example/", "fixture-connection", "fixture-policy"),
             SessionPayloadProtector.FromTestProvider(new EphemeralDataProtectionProvider()));
         var issued = new Dictionary<long, SessionIssue>();
         foreach (var person in new[] { approver, data.Buyer }) {

@@ -35,9 +35,8 @@ public sealed partial class AfterSalesCaseService
             var saved = await new OrderReplacementRecords(database, clock).ReadAsync(tx, returnId, token);
             var perPackage = context.Line["definition"]["baseUnitsPerPackage"].ToInt64();
             var others = new[] { context.Resolution["actorId"].AsInt64, context.Resolution["source"]["requestedBy"].AsInt64, context.Order["createdBy"].AsInt64 };
-            var proposer = others.Contains(actor.UserId); var allowed = false;
-            try { ScopePolicy.Authorize(actor, authority, Permissions.OrderAccept, context.Resource, clock.UtcNow, new ApprovalRequest(1, 1, RequestedBy: context.Order["createdBy"].AsInt64)); allowed = true; }
-            catch (AuthorizationDeniedException) { }
+            var proposer = others.Contains(actor.UserId);
+            var allowed = ScopePolicy.Authorize(actor, authority, Permissions.OrderAccept, context.Resource, clock.UtcNow, new ApprovalRequest(1, 1, RequestedBy: context.Order["createdBy"].AsInt64)).Allowed;
             var canApprove = saved is null && allowed && !proposer;
             await AuditReadAsync(actor, tx, "replacement.read", returnId, token); await FenceAsync(actor, authority, tx, context.Root, Permissions.CaseRead, token);
             return new AfterSalesReplacementView(new(caseId), new(returnId), saved?["state"].AsString ?? "awaiting", new(context.SkuId), perPackage,
