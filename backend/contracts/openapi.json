@@ -21277,6 +21277,294 @@
         ]
       }
     },
+    "/api/v1/reporting/receivables-aging/query": {
+      "post": {
+        "tags": [
+          "UnitToko.Api"
+        ],
+        "operationId": "ReadReceivablesAging",
+        "parameters": [
+          {
+            "name": "X-CSRF-Token",
+            "in": "header",
+            "description": "Fresh same-origin anti-forgery token from GET /api/v1/identity/csrf; the matching cookie and exact Origin are also required when identity is enabled.",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AgingReportQueryDto"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Service Unavailable",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReceivablesAgingReport"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "session": []
+          }
+        ]
+      }
+    },
+    "/api/v1/reporting/payables-aging/query": {
+      "post": {
+        "tags": [
+          "UnitToko.Api"
+        ],
+        "operationId": "ReadPayablesAging",
+        "parameters": [
+          {
+            "name": "X-CSRF-Token",
+            "in": "header",
+            "description": "Fresh same-origin anti-forgery token from GET /api/v1/identity/csrf; the matching cookie and exact Origin are also required when identity is enabled.",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AgingReportQueryDto"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Service Unavailable",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PayablesAgingReport"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "session": []
+          }
+        ]
+      }
+    },
+    "/api/v1/reporting/invoice-ready/query": {
+      "post": {
+        "tags": [
+          "UnitToko.Api"
+        ],
+        "operationId": "ReadInvoiceReady",
+        "parameters": [
+          {
+            "name": "X-CSRF-Token",
+            "in": "header",
+            "description": "Fresh same-origin anti-forgery token from GET /api/v1/identity/csrf; the matching cookie and exact Origin are also required when identity is enabled.",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AgingReportQueryDto"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Service Unavailable",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InvoiceReadyReport"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "session": []
+          }
+        ]
+      }
+    },
     "/api/v1/operations/anomalies/sources": {
       "get": {
         "tags": [
@@ -97045,6 +97333,47 @@
         },
         "additionalProperties": false
       },
+      "AgingBucketTotal": {
+        "required": [
+          "bucket",
+          "count",
+          "outstanding"
+        ],
+        "type": "object",
+        "properties": {
+          "bucket": {
+            "type": "string"
+          },
+          "count": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "outstanding": {
+            "$ref": "#/components/schemas/Money"
+          }
+        },
+        "additionalProperties": false
+      },
+      "AgingReportQueryDto": {
+        "required": [
+          "from",
+          "to"
+        ],
+        "type": "object",
+        "properties": {
+          "from": {
+            "type": "string"
+          },
+          "to": {
+            "type": "string"
+          }
+        },
+        "additionalProperties": false
+      },
       "AnomalyConfigureDto": {
         "required": [
           "sourceKind",
@@ -103842,6 +104171,88 @@
                 "$ref": "#/components/schemas/LongId"
               }
             ]
+          }
+        },
+        "additionalProperties": false
+      },
+      "InvoiceReadyReport": {
+        "required": [
+          "businessDate",
+          "from",
+          "to",
+          "rows",
+          "readyCount"
+        ],
+        "type": "object",
+        "properties": {
+          "businessDate": {
+            "type": "string"
+          },
+          "from": {
+            "type": "string"
+          },
+          "to": {
+            "type": "string"
+          },
+          "rows": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/InvoiceReadyRow"
+            }
+          },
+          "readyCount": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          }
+        },
+        "additionalProperties": false
+      },
+      "InvoiceReadyRow": {
+        "required": [
+          "shipmentId",
+          "receiptId",
+          "receivedDate",
+          "buyerName",
+          "acceptedLines",
+          "invoiced",
+          "daysSinceReceipt"
+        ],
+        "type": "object",
+        "properties": {
+          "shipmentId": {
+            "$ref": "#/components/schemas/LongId"
+          },
+          "receiptId": {
+            "$ref": "#/components/schemas/LongId"
+          },
+          "receivedDate": {
+            "type": "string"
+          },
+          "buyerName": {
+            "type": "string"
+          },
+          "acceptedLines": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "invoiced": {
+            "type": "boolean"
+          },
+          "daysSinceReceipt": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
           }
         },
         "additionalProperties": false
@@ -110986,6 +111397,104 @@
               false
             ],
             "type": "boolean"
+          }
+        },
+        "additionalProperties": false
+      },
+      "PayableAgingRow": {
+        "required": [
+          "payableId",
+          "supplierName",
+          "commercialReference",
+          "invoiceDocumentReference",
+          "recordedDate",
+          "dueDate",
+          "amount",
+          "applied",
+          "outstanding",
+          "daysOverdue",
+          "bucket"
+        ],
+        "type": "object",
+        "properties": {
+          "payableId": {
+            "$ref": "#/components/schemas/LongId"
+          },
+          "supplierName": {
+            "type": "string"
+          },
+          "commercialReference": {
+            "type": "string"
+          },
+          "invoiceDocumentReference": {
+            "type": "string"
+          },
+          "recordedDate": {
+            "type": "string"
+          },
+          "dueDate": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "amount": {
+            "$ref": "#/components/schemas/Money"
+          },
+          "applied": {
+            "$ref": "#/components/schemas/Money"
+          },
+          "outstanding": {
+            "$ref": "#/components/schemas/Money"
+          },
+          "daysOverdue": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "bucket": {
+            "type": "string"
+          }
+        },
+        "additionalProperties": false
+      },
+      "PayablesAgingReport": {
+        "required": [
+          "businessDate",
+          "from",
+          "to",
+          "rows",
+          "buckets",
+          "outstanding"
+        ],
+        "type": "object",
+        "properties": {
+          "businessDate": {
+            "type": "string"
+          },
+          "from": {
+            "type": "string"
+          },
+          "to": {
+            "type": "string"
+          },
+          "rows": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PayableAgingRow"
+            }
+          },
+          "buckets": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AgingBucketTotal"
+            }
+          },
+          "outstanding": {
+            "$ref": "#/components/schemas/Money"
           }
         },
         "additionalProperties": false
@@ -127444,6 +127953,105 @@
                 "$ref": "#/components/schemas/ReceiptDto"
               }
             ]
+          }
+        },
+        "additionalProperties": false
+      },
+      "ReceivableAgingRow": {
+        "required": [
+          "invoiceId",
+          "invoiceNumber",
+          "buyerName",
+          "issueDate",
+          "dueDate",
+          "total",
+          "allocatedPayment",
+          "approvedCredit",
+          "outstanding",
+          "paymentState",
+          "daysOverdue",
+          "bucket"
+        ],
+        "type": "object",
+        "properties": {
+          "invoiceId": {
+            "$ref": "#/components/schemas/LongId"
+          },
+          "invoiceNumber": {
+            "type": "string"
+          },
+          "buyerName": {
+            "type": "string"
+          },
+          "issueDate": {
+            "type": "string"
+          },
+          "dueDate": {
+            "type": "string"
+          },
+          "total": {
+            "$ref": "#/components/schemas/Money"
+          },
+          "allocatedPayment": {
+            "$ref": "#/components/schemas/Money"
+          },
+          "approvedCredit": {
+            "$ref": "#/components/schemas/Money"
+          },
+          "outstanding": {
+            "$ref": "#/components/schemas/Money"
+          },
+          "paymentState": {
+            "type": "string"
+          },
+          "daysOverdue": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "bucket": {
+            "type": "string"
+          }
+        },
+        "additionalProperties": false
+      },
+      "ReceivablesAgingReport": {
+        "required": [
+          "businessDate",
+          "from",
+          "to",
+          "rows",
+          "buckets",
+          "outstanding"
+        ],
+        "type": "object",
+        "properties": {
+          "businessDate": {
+            "type": "string"
+          },
+          "from": {
+            "type": "string"
+          },
+          "to": {
+            "type": "string"
+          },
+          "rows": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ReceivableAgingRow"
+            }
+          },
+          "buckets": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AgingBucketTotal"
+            }
+          },
+          "outstanding": {
+            "$ref": "#/components/schemas/Money"
           }
         },
         "additionalProperties": false

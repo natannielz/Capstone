@@ -11812,6 +11812,54 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/reporting/invoice-ready/query": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["ReadInvoiceReady"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/reporting/payables-aging/query": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["ReadPayablesAging"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/reporting/receivables-aging/query": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["ReadReceivablesAging"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/system/status": {
         parameters: {
             query?: never;
@@ -12533,6 +12581,16 @@ export interface components {
             shipmentId: components["schemas"]["LongId"];
             skuCode: string;
             skuId: components["schemas"]["LongId"];
+        };
+        AgingBucketTotal: {
+            bucket: string;
+            /** Format: int32 */
+            count: number | string;
+            outstanding: components["schemas"]["Money"];
+        };
+        AgingReportQueryDto: {
+            from: string;
+            to: string;
         };
         AnomalyConfigureDto: {
             expectedRevision: components["schemas"]["LongId"];
@@ -14161,6 +14219,25 @@ export interface components {
             beforeId: null | components["schemas"]["LongId"];
             purpose: string;
         };
+        InvoiceReadyReport: {
+            businessDate: string;
+            from: string;
+            /** Format: int32 */
+            readyCount: number | string;
+            rows: components["schemas"]["InvoiceReadyRow"][];
+            to: string;
+        };
+        InvoiceReadyRow: {
+            /** Format: int32 */
+            acceptedLines: number | string;
+            buyerName: string;
+            /** Format: int32 */
+            daysSinceReceipt: number | string;
+            invoiced: boolean;
+            receiptId: components["schemas"]["LongId"];
+            receivedDate: string;
+            shipmentId: components["schemas"]["LongId"];
+        };
         InvoiceReceiptDto: {
             receiptId: components["schemas"]["LongId"];
             shipmentId: components["schemas"]["LongId"];
@@ -15774,6 +15851,28 @@ export interface components {
             nextRuleId: null | components["schemas"]["LongId"];
             /** @enum {boolean} */
             physicalConversionAvailable: false;
+        };
+        PayableAgingRow: {
+            amount: components["schemas"]["Money"];
+            applied: components["schemas"]["Money"];
+            bucket: string;
+            commercialReference: string;
+            /** Format: int32 */
+            daysOverdue: number | string;
+            dueDate: null | string;
+            invoiceDocumentReference: string;
+            outstanding: components["schemas"]["Money"];
+            payableId: components["schemas"]["LongId"];
+            recordedDate: string;
+            supplierName: string;
+        };
+        PayablesAgingReport: {
+            buckets: components["schemas"]["AgingBucketTotal"][];
+            businessDate: string;
+            from: string;
+            outstanding: components["schemas"]["Money"];
+            rows: components["schemas"]["PayableAgingRow"][];
+            to: string;
         };
         PaymentAllocationCommandDto: {
             binding: string;
@@ -19526,6 +19625,29 @@ export interface components {
         ReceiptStateDto: {
             receipt: null | components["schemas"]["ReceiptDto"];
             status: string;
+        };
+        ReceivableAgingRow: {
+            allocatedPayment: components["schemas"]["Money"];
+            approvedCredit: components["schemas"]["Money"];
+            bucket: string;
+            buyerName: string;
+            /** Format: int32 */
+            daysOverdue: number | string;
+            dueDate: string;
+            invoiceId: components["schemas"]["LongId"];
+            invoiceNumber: string;
+            issueDate: string;
+            outstanding: components["schemas"]["Money"];
+            paymentState: string;
+            total: components["schemas"]["Money"];
+        };
+        ReceivablesAgingReport: {
+            buckets: components["schemas"]["AgingBucketTotal"][];
+            businessDate: string;
+            from: string;
+            outstanding: components["schemas"]["Money"];
+            rows: components["schemas"]["ReceivableAgingRow"][];
+            to: string;
         };
         ReceivingAccountDecisionDto: {
             decision: string;
@@ -84463,6 +84585,222 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ApiProblem"];
+                };
+            };
+        };
+    };
+    ReadInvoiceReady: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Fresh same-origin anti-forgery token from GET /api/v1/identity/csrf; the matching cookie and exact Origin are also required when identity is enabled. */
+                "X-CSRF-Token": string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AgingReportQueryDto"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InvoiceReadyReport"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ApiProblem"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ApiProblem"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ApiProblem"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ApiProblem"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ApiProblem"];
+                };
+            };
+        };
+    };
+    ReadPayablesAging: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Fresh same-origin anti-forgery token from GET /api/v1/identity/csrf; the matching cookie and exact Origin are also required when identity is enabled. */
+                "X-CSRF-Token": string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AgingReportQueryDto"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PayablesAgingReport"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ApiProblem"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ApiProblem"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ApiProblem"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ApiProblem"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ApiProblem"];
+                };
+            };
+        };
+    };
+    ReadReceivablesAging: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Fresh same-origin anti-forgery token from GET /api/v1/identity/csrf; the matching cookie and exact Origin are also required when identity is enabled. */
+                "X-CSRF-Token": string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AgingReportQueryDto"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReceivablesAgingReport"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ApiProblem"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ApiProblem"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ApiProblem"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ApiProblem"];
+                };
             };
             /** @description Service Unavailable */
             503: {

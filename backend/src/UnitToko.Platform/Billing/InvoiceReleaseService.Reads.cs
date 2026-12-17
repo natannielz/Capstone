@@ -9,6 +9,7 @@ using UnitToko.Modules.Contracts;
 using UnitToko.Modules.Identity;
 using UnitToko.Modules.Identity.Contracts;
 using UnitToko.Modules.Organizations;
+using UnitToko.Modules.Reporting;
 using UnitToko.Platform.Authorization;
 using UnitToko.Platform.Fulfillment;
 using UnitToko.Platform.Ordering;
@@ -96,18 +97,47 @@ public sealed partial class InvoiceReleaseService
         return await authorization.ReadAsync(actor, async (authority, tx, token) => {
             var shipmentIds = await receipts.InvoiceReleaseShipmentsAsync(actor, authority, tx, beforeShipmentId, token);
             var found = ImmutableArray.CreateBuilder<InvoiceCandidate>(); var allScopes = new List<ResourceScope>();
-            foreach (var shipmentId in shipmentIds.Take(25)) {
-                var source = await receipts.InvoiceSourceAsync(actor, authority, tx, shipmentId, Permissions.InvoiceRead, token); if (source is null) continue;
-                allScopes.Add(source.Resource); var accepted = source.Snapshot["receipt"]["lines"].AsBsonArray; if (accepted.Count == 0) continue;
-                var previous = await new InvoiceRecords(database, receipts).OrderAllocationsAsync(actor, tx, source.Snapshot["commercial"]["orderId"].AsInt64, token);
-                var billed = previous.Count(row => row["receiptId"] == source.Snapshot["receipt"]["id"]);
-                if (billed != 0 && billed != accepted.Count) throw B.Broken();
-                found.Add(new(new(shipmentId), new(source.Snapshot["receipt"]["id"].AsInt64), B.Time(source.Snapshot["receipt"]["recordedAt"]),
-                    source.Snapshot["commercial"]["terms"]["buyer"]["name"].AsString, accepted.Count, billed > 0));
-            }
+            foreach (var shipmentId in shipmentIds.Take(25))
+                if (await CandidateAsync(actor, authority, tx, shipmentId, allScopes, token) is { } candidate) found.Add(candidate);
             await receipts.InvoiceFenceAsync(actor, authority, tx, allScopes, Permissions.InvoiceRead, token);
             await FenceScopesAsync(actor, authority, tx, allScopes, B.ReadPermission, token);
             return new InvoiceCandidatePage(found.ToImmutable(), shipmentIds.Length > 25 ? new(shipmentIds[24]) : null);
+        }, ct);
+    }
+    private async Task<InvoiceCandidate?> CandidateAsync(ActorContext actor, AuthorizationSnapshot authority, IClientSessionHandle tx, long shipmentId,
+        List<ResourceScope> allScopes, CancellationToken ct) {
+        var source = await receipts.InvoiceSourceAsync(actor, authority, tx, shipmentId, Permissions.InvoiceRead, ct); if (source is null) return null;
+        allScopes.Add(source.Resource); var accepted = source.Snapshot["receipt"]["lines"].AsBsonArray; if (accepted.Count == 0) return null;
+        var previous = await new InvoiceRecords(database, receipts).OrderAllocationsAsync(actor, tx, source.Snapshot["commercial"]["orderId"].AsInt64, ct);
+        var billed = previous.Count(row => row["receiptId"] == source.Snapshot["receipt"]["id"]);
+        if (billed != 0 && billed != accepted.Count) throw B.Broken();
+        return new(new(shipmentId), new(source.Snapshot["receipt"]["id"].AsInt64), B.Time(source.Snapshot["receipt"]["recordedAt"]),
+            source.Snapshot["commercial"]["terms"]["buyer"]["name"].AsString, accepted.Count, billed > 0);
+    }
+    /// <summary>Every accepted receipt in scope received in the period, with whether it is already invoiced; the same facts as the candidate list.</summary>
+    public async Task<InvoiceReadyReport> ReadyAsync(ActorContext actor, string from, string to, CancellationToken ct = default) {
+        var period = AgingReportRules.Period(from, to); await StorageAsync(ct);
+        return await authorization.ReadAsync(actor, async (authority, tx, token) => {
+            var today = AccountingCalendar.BusinessDate(Now); var rows = new List<InvoiceReadyRow>();
+            var allScopes = new List<ResourceScope>(); long? before = null; var scanned = 0;
+            while (true) {
+                var shipmentIds = await receipts.InvoiceReleaseShipmentsAsync(actor, authority, tx, before, token);
+                foreach (var shipmentId in shipmentIds.Take(25)) {
+                    if (++scanned > AgingReportRules.MaximumRows) throw AgingReportRules.TooLarge();
+                    if (await CandidateAsync(actor, authority, tx, shipmentId, allScopes, token) is not { } candidate) continue;
+                    var received = AccountingCalendar.BusinessDate(candidate.ReceivedAt);
+                    if (!AgingReportRules.InPeriod(received, period.From, period.To)) continue;
+                    rows.Add(new(candidate.ShipmentId, candidate.ReceiptId, AgingReportRules.Date(received), candidate.BuyerName,
+                        candidate.AcceptedLines, candidate.Invoiced, Math.Max(0, today.DayNumber - received.DayNumber)));
+                }
+                if (shipmentIds.Length <= 25) break;
+                before = shipmentIds[24];
+            }
+            await receipts.InvoiceFenceAsync(actor, authority, tx, allScopes, Permissions.InvoiceRead, token);
+            await FenceScopesAsync(actor, authority, tx, allScopes, B.ReadPermission, token);
+            return new InvoiceReadyReport(AgingReportRules.Date(today),
+                AgingReportRules.Date(period.From), AgingReportRules.Date(period.To),
+                rows, rows.Count(row => !row.Invoiced));
         }, ct);
     }
     public async Task<InvoiceReleaseView> ReadAsync(ActorContext actor, long recordId, CancellationToken ct = default) {
