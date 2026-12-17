@@ -1,3 +1,5 @@
+using System.Security.Cryptography;
+using UnitToko.Platform.Integrity;
 using System.Collections.Concurrent;
 using System.Collections.Immutable;
 using System.Globalization;
@@ -33,6 +35,13 @@ internal static class OrderReplacementTestData
     internal sealed record Flow(GenuineFiniteDispatchTestData Data, AfterSalesCaseService Service, ActorContext Maker, long CaseId, long ReturnId, string ResolutionHash,
         InvoiceService Invoices, ActorContext Finance, ShipmentDocumentService Documents, ShipmentReceiptService Receipts);
     internal static readonly GrantScope Shop = CatalogAuthoringTestData.Shop;
+    /// <summary>Production-like: a deployed API refuses to start without a provenance seal ring, so dispatches and receipts are sealed
+    /// as they are written. Without it every read takes the full-proof fallback, which exceeds the 60 s transaction limit here.</summary>
+    internal sealed class Seals : IDisposable {
+        private readonly bool owns = ProvenanceSealRing.Current is null;
+        internal Seals() { if (owns) ProvenanceSealRing.Configure(SealKeyRing.ForKeys("j07", new Dictionary<string, byte[]> { ["j07"] = RandomNumberGenerator.GetBytes(32) })); }
+        public void Dispose() { if (owns) ProvenanceSealRing.Configure(null); }
+    }
     private static readonly string[] Business = ["orders", "orderSuborders", "reservations", "shipments", "shipmentReceipts", "stockBalances", "lots", "movements",
         "journalEntries", InvoiceBson.Invoices, InvoiceBson.Allocations, "paymentDrafts", "payments", OrderStockSourceRecords.Heads, OrderStockSourceRecords.Transitions];
 

@@ -6,6 +6,7 @@ using UnitToko.Modules.Identity;
 using UnitToko.Modules.Identity.Contracts;
 using UnitToko.Modules.Inventory;
 using UnitToko.Modules.Ordering;
+using UnitToko.Modules.Organizations;
 using UnitToko.Platform.Authorization;
 using UnitToko.Platform.Catalog;
 using UnitToko.Platform.Inventory;

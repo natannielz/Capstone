@@ -71,12 +71,11 @@ public sealed partial class OrderSubmissionService
         var members = number is null ? null : WithoutFences(await GraphMembersAsync(tx, id, ct));
         var orderKey = WithoutFence(order);
         if (number is { } attempt && members is not null && verifiedGraphs.TryGetValue(tx, out var verified)) lock (verified)
-            if (verified.TryGetValue(id, out var hit) && hit.Number == attempt && ReferenceEquals(hit.History, stockSourceHistory) &&
-                ReferenceEquals(hit.LiveRead, stockSourceLiveRead) && hit.Order == orderKey && hit.Members == members) return hit.Progress;
+            if (verified.TryGetValue((id, stockSourceHistory, stockSourceLiveRead), out var hit) && hit.Number == attempt && hit.Order == orderKey && hit.Members == members) return hit.Progress;
         var progress = await DecisionGraphCoreAsync(tx, order, ct);
         if (number is { } completed && members is not null && WithoutFences(await GraphMembersAsync(tx, id, ct)) == members) {
             var table = verifiedGraphs.GetValue(tx, _ => []);
-            lock (table) table[id] = new(completed, stockSourceHistory, stockSourceLiveRead, orderKey, members, progress);
+            lock (table) table[(id, stockSourceHistory, stockSourceLiveRead)] = new(completed, orderKey, members, progress);
         }
         return progress;
     }

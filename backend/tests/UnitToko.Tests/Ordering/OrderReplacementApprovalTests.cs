@@ -44,6 +44,7 @@ public sealed class OrderReplacementApprovalTests(MongoFixture fixture)
     // buyer could not report a problem on an order dispatched from genuinely finite stock.
     [WindowsStorageFact]
     public async Task Buyer_reports_a_problem_on_an_order_dispatched_from_finite_stock() {
+        using var seals = new OrderReplacementTestData.Seals();
         var flow = await OrderReplacementTestData.SetupAsync(fixture, null); await using var data = flow.Data;
         var view = await flow.Service.ReadAsync(data.Buyer, flow.CaseId);
         Assert.Equal(flow.CaseId, view.Id.Value); Assert.Equal("requested", view.State);
@@ -51,6 +52,7 @@ public sealed class OrderReplacementApprovalTests(MongoFixture fixture)
 
     [WindowsStorageFact]
     public async Task Independent_order_accept_holder_approves_once_without_stock_or_money_and_everyone_else_is_refused() {
+        using var seals = new OrderReplacementTestData.Seals();
         var flow = await OrderReplacementTestData.SetupAsync(fixture, "replacement"); await using var data = flow.Data; var service = flow.Service;
         var approver = await data.Base.AddActorAsync(790411, Shop, Permissions.CaseRead, Permissions.OrderAccept);
         var rival = await data.Base.AddActorAsync(790412, Shop, Permissions.CaseRead, Permissions.OrderAccept);
@@ -96,6 +98,7 @@ public sealed class OrderReplacementApprovalTests(MongoFixture fixture)
 
     [WindowsStorageFact]
     public async Task Non_replacement_resolution_is_refused_and_upgrade_from_the_previous_version_is_empty_and_keeps_existing_rows() {
+        using var seals = new OrderReplacementTestData.Seals();
         var flow = await OrderReplacementTestData.SetupAsync(fixture, "credit"); await using var data = flow.Data;
         var approver = await data.Base.AddActorAsync(790421, Shop, Permissions.CaseRead, Permissions.OrderAccept); await OrderReplacementTestData.SeedPeopleAsync(data, approver.UserId);
         await Assert.ThrowsAsync<AuthorizationDeniedException>(() => flow.Service.ApproveReplacementAsync(approver, flow.CaseId, flow.ReturnId, flow.ResolutionHash, 1,

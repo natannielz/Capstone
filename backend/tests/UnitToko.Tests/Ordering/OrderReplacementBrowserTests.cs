@@ -18,6 +18,7 @@ using UnitToko.Modules.Billing;
 using UnitToko.Modules.Identity;
 using UnitToko.Modules.Identity.Contracts;
 using UnitToko.Platform;
+using UnitToko.Platform.Billing;
 using UnitToko.Platform.Fulfillment;
 using UnitToko.Platform.Identity;
 using UnitToko.Platform.Mongo;
@@ -37,6 +38,7 @@ public sealed class OrderReplacementBrowserTests(MongoFixture fixture, ITestOutp
 {
     [LocalStockBrowserFact]
     public async Task Browser_store_approves_a_replacement_and_the_buyer_confirms_it_without_any_invoice_credit_or_payment() {
+        using var seals = new OrderReplacementTestData.Seals();
         var root = Root(); var node = Environment.GetEnvironmentVariable("UNITTOKO_BROWSER_NODE");
         var playwright = Environment.GetEnvironmentVariable("UNITTOKO_BROWSER_PLAYWRIGHT_PACKAGE");
         Assert.True(Path.IsPathFullyQualified(node ?? "") && File.Exists(node));

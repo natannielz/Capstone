@@ -33,6 +33,7 @@ public sealed class OrderReplacementHttpTests(MongoFixture fixture)
 
     [WindowsStorageFact]
     public async Task Replacement_endpoints_show_the_hash_only_to_an_independent_approver_and_bind_approval_and_buyer_confirmation_to_signed_keyed_commands() {
+        using var seals = new OrderReplacementTestData.Seals();
         var flow = await OrderReplacementTestData.SetupAsync(fixture, "replacement"); await using var data = flow.Data;
         var shop = OrderReplacementTestData.Shop;
         var approver = await data.Base.AddActorAsync(790421, shop, Permissions.CaseRead, Permissions.OrderAccept);

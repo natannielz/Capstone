@@ -8,12 +8,16 @@ using UnitToko.Modules.Contracts;
 using UnitToko.Modules.Fulfillment;
 using UnitToko.Modules.Identity;
 using UnitToko.Modules.Identity.Contracts;
+using UnitToko.Modules.Organizations;
 using UnitToko.Platform.Authorization;
 using UnitToko.Platform.Billing;
+using UnitToko.Platform.Fulfillment;
 using UnitToko.Platform.Mongo;
 using UnitToko.Platform.Mongo.Migrations;
 using UnitToko.Platform.Ordering;
+using UnitToko.Tests.Authorization;
 using UnitToko.Tests.Catalog;
+using UnitToko.Tests.Documents;
 using X = UnitToko.Platform.Ordering.OrderReplacementBson;
 
 namespace UnitToko.Tests.Ordering;
@@ -42,6 +46,7 @@ public sealed class OrderReplacementConfirmationTests(MongoFixture fixture)
 
     [WindowsStorageFact]
     public async Task Buyer_confirms_once_reserving_finite_stock_without_money_and_everyone_else_is_refused() {
+        using var seals = new OrderReplacementTestData.Seals();
         var (flow, hash) = await ApprovedAsync(fixture, stock: true); await using var data = flow.Data;
         var orders = data.Orders;
         Task<BsonDocument> Confirm(ActorContext actor, string key, string? recordHash = null) =>
@@ -96,6 +101,7 @@ public sealed class OrderReplacementConfirmationTests(MongoFixture fixture)
 
     [WindowsStorageFact]
     public async Task Insufficient_finite_stock_refuses_cleanly_and_changes_nothing() {
+        using var seals = new OrderReplacementTestData.Seals();
         var (flow, hash) = await ApprovedAsync(fixture, stock: false); await using var data = flow.Data;
         var before = await OrderReplacementTestData.SnapshotAsync(data);
         var approved = await data.Rows(OrderReplacementSchemas.Collection).Find(new BsonDocument("_id", flow.ReturnId)).SingleAsync();
@@ -109,6 +115,7 @@ public sealed class OrderReplacementConfirmationTests(MongoFixture fixture)
 
     [WindowsStorageFact]
     public async Task Replacement_shipment_is_never_invoiced_and_a_tampered_confirmation_is_refused() {
+        using var seals = new OrderReplacementTestData.Seals();
         var (flow, hash) = await ApprovedAsync(fixture, stock: true); await using var data = flow.Data;
         await data.Orders.ConfirmReplacementAsync(data.Buyer, flow.ReturnId, hash, GenuineFiniteDispatchTestData.Meta("j07c-confirm"));
         var row = await data.Rows(OrderReplacementSchemas.Collection).Find(new BsonDocument("_id", flow.ReturnId)).SingleAsync();
@@ -135,7 +142,7 @@ public sealed class OrderReplacementConfirmationTests(MongoFixture fixture)
 
         // Never an invoice source: not a candidate, refused when selected, and the original invoice budget is unchanged.
         Assert.DoesNotContain((await flow.Invoices.CandidatesAsync(flow.Finance)).Items, item => item.ShipmentId.Value == shipmentId);
-        await Assert.ThrowsAsync<AuthorizationDeniedException>(() => flow.Invoices.PreviewAsync(flow.Finance, [new InvoiceReceiptSelection(shipmentId, receipt.Id)]));
+        await Assert.ThrowsAsync<AuthorizationDeniedException>(() => flow.Invoices.PreviewAsync(flow.Finance, [new InvoiceReceiptSelection(receipt.ShipmentId, receipt.Id)]));
         Assert.Equal(budget, Only(await OrderReplacementTestData.SnapshotAsync(data), MoneyTables));
         _ = await data.Orders.ReadOwnAsync(data.Buyer, data.OrderId);
 
