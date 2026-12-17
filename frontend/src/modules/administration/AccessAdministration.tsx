@@ -379,7 +379,7 @@ export function AccessAdministration() {
               </li>)}</ul>
             </section>
             <section><h3>Izin yang tercatat</h3>{subject.grants.length === 0 && <p>Belum ada izin akses yang dapat ditampilkan.</p>}
-              <ul>{subject.grants.map(item => <li key={item.id}><div><strong>{grantProfileLabel(item.templateId, catalog.roles)}</strong><p>{item.templateId === "historical-read" ? historicalScopeLabel(item.scope) : item.scopeName ?? describeScope(item.scope)}</p><small>{accessStatusLabel(item.status)} · Izin {item.id}</small><Validity effectiveAt={item.effectiveAt} expiresAt={item.expiresAt} />
+              <ul>{subject.grants.map(item => <li key={item.id}><div><strong>{grantProfileLabel(item.templateId, catalog.roles)}</strong><p>{item.templateId === "historical-read" ? historicalScopeLabel(item.scope) : item.scopeName ?? describeScope(item.scope)}</p><small>{accessStatusLabel(item.status)}</small><Validity effectiveAt={item.effectiveAt} expiresAt={item.expiresAt} />
                 <details className={styles.recordedPermissions}><summary>Lihat izin dan wewenang</summary><PermissionList permissions={item.permissions} />{item.templateId === "historical-read" ? <HistoricalReadNotice scope={item.scope} /> : <><h3>Wewenang pemberian izin</h3><DelegationList permissions={item.delegablePermissions} /></>}</details></div>
                 {item.allowedActions.includes("revoke") && <Button variant="danger" disabled={locked} onClick={() => { setPendingAction({ action: "revokeGrant", id: item.id, version: item.version, label: `Cabut ${item.templateId === "historical-read" ? "akses baca riwayat" : "izin"} ${item.id}` }); setSelected(null); }}>Cabut izin</Button>}
               </li>)}</ul>

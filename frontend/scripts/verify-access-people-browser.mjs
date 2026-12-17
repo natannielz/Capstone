@@ -192,6 +192,18 @@ try {
   await admin.page.getByRole('button', {name: 'Tampilkan riwayat', exact: true}).click();
   await admin.page.getByRole('heading', {name: 'Keanggotaan dipindahkan', exact: true}).waitFor();
   await shot(admin.page, 'step5-history-desktop.png'); await shotJ11(admin.page, 'step3-people-history-names-desktop.png');
+  // The unit list narrows the history to one unit by its name; the unit is never typed.
+  await admin.page.getByRole('button', {name: 'Tampilkan semua orang dan unit', exact: true}).click();
+  const unitFilter = admin.page.getByLabel(/^Unit/);
+  const unitNames = await unitFilter.locator('option').allTextContents();
+  for (const name of ['Cabang Utara', 'Cabang Selatan']) assert.ok(unitNames.includes(name), name);
+  await unitFilter.selectOption({label: 'Cabang Selatan'});
+  await admin.page.getByText('Hanya riwayat', {exact: false}).waitFor();
+  await admin.page.getByRole('button', {name: 'Tampilkan riwayat', exact: true}).click();
+  await admin.page.getByRole('heading', {name: 'Hasil pemeriksaan', exact: true}).waitFor();
+  await shotJ11(admin.page, 'step3-history-unit-filter.png');
+  await admin.page.setViewportSize({width: 390, height: 844}); await shotJ11(admin.page, 'step3-history-unit-filter-390.png');
+  await admin.page.setViewportSize({width: 1280, height: 960});
   assert.deepEqual(errors, []);
   const proof = {syntheticLocal: true, join: true, move: true, leave: true, oldSessionDenied: after.status, selfApprovalHidden: true};
   writeFileSync(resolve(directory, 'proof.json'), JSON.stringify(proof, null, 2));

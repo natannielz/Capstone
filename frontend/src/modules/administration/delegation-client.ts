@@ -14,7 +14,8 @@ const request = z.object({sourceGrantId: id, sourceVersion: id, beneficiaryUserI
   effectiveAt: at, expiresAt: at}).strict().refine(v => Date.parse(v.expiresAt) > Date.parse(v.effectiveAt));
 const action = z.enum(['propose', 'approve', 'revoke', 'handover']);
 const item = z.object({id, revision: id, sourceUserId: id, approvedBy: id.nullable(), request, status: z.enum(['pending', 'active', 'revoked']),
-  sourceState: z.enum(['current', 'unavailable']), reason: text(1000), updatedAt: at, allowedActions: z.array(action).max(3), taskReassignmentState: z.enum(['unavailable', 'payment_review_only'])}).strict()
+  sourceState: z.enum(['current', 'unavailable']), reason: text(1000), updatedAt: at, allowedActions: z.array(action).max(3), taskReassignmentState: z.enum(['unavailable', 'payment_review_only']),
+  sourceUserName: text(200).nullish(), beneficiaryName: text(200).nullish(), approvedByName: text(200).nullish()}).strict()
   .refine(v => !v.allowedActions.includes('propose') && new Set(v.allowedActions).size === v.allowedActions.length &&
     (v.status !== 'pending' || v.approvedBy === null) && (v.status !== 'active' || v.approvedBy !== null));
 const source = z.object({id, version: id, scope, permissions, effectiveAt: at, expiresAt: at.nullable(), scopeName: text(500).nullable().optional()}).strict();
@@ -79,7 +80,7 @@ export function createDelegationGateway(fetcher: typeof globalThis.fetch = globa
     async list(context: Context, beforeId: string | null = null) {return parseDelegationPage(await call('/query', {purpose: 'delegation-review', beforeId}, context));},
     async detail(selected: string, context: Context) {
       parsed(id, selected);
-      const detail = parsed(z.object({item, history: z.array(z.object({id, revision: id, actorId: id, action, reason: text(1000), recordedAt: at}).strict()).min(1)}).strict(),
+      const detail = parsed(z.object({item, history: z.array(z.object({id, revision: id, actorId: id, action, reason: text(1000), recordedAt: at, actorName: text(200).nullish()}).strict()).min(1)}).strict(),
         await call('/' + selected + '/query', {purpose: 'delegation-review'}, context));
       if (detail.item.id !== selected || detail.history.length !== Number(detail.item.revision) ||
         detail.history.some((row, i) => BigInt(row.revision) !== BigInt(i + 1))) throw new AccessFailure(502, 'delegation_response_invalid'); return detail;

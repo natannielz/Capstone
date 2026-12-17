@@ -181,7 +181,7 @@ function Desk({account, refreshSession, header, alert}: {account: Account; refre
           error={readFailed ? { message: message(error), onRetry: () => {setBusy(true); setReload(x => x + 1);} } : undefined}
           empty={{ title: 'Belum ada catatan pada halaman ini.' }} selectedKey={detail?.item.id ?? null} onSelect={row => void select(row.id)}
           renderTitle={row => <>Delegasi {row.id}</>} renderBadge={row => <Badge status={states[row.status]} />}
-          renderMeta={row => <>Penerima {row.request.beneficiaryUserId} · {row.sourceState === 'current' ? 'sumber berlaku' : 'sumber tidak tersedia'}</>}
+          renderMeta={row => <>Penerima {row.beneficiaryName ?? 'Akun tanpa nama'} · {row.sourceState === 'current' ? 'sumber berlaku' : 'sumber tidak tersedia'}</>}
           pagination={{ start: (cursors.length - 1) * 25 + 1, end: (cursors.length - 1) * 25 + items.length, hasPrevious: cursors.length > 1, hasNext: next !== null, disabled: locked || review !== null,
             onPrevious: () => {setBusy(true); setDetail(null); setCursors(v => v.slice(0, -1));}, onNext: () => {setBusy(true); setDetail(null); setCursors(v => [...v, next]);} }} />
       </Section>
@@ -203,12 +203,12 @@ function Desk({account, refreshSession, header, alert}: {account: Account; refre
           </fieldset></div>
         </Section>}
         {detail && <Section title={'Delegasi ' + detail.item.id} label="Rincian delegasi" description={<>{states[detail.item.status]} · {detail.item.sourceState === 'current' ? 'Sumber masih berlaku' : 'Sumber tidak tersedia; akses turunan tidak diberikan'}</>}>
-          <p>{describeScope(detail.item.request.scope)}</p><p>Pemberi {detail.item.sourceUserId} · penerima {detail.item.request.beneficiaryUserId} · penyetuju {detail.item.approvedBy ?? 'belum ada'}</p>
+          <p>{describeScope(detail.item.request.scope)}</p><p>Pemberi {detail.item.sourceUserName ?? 'Akun tanpa nama'} · penerima {detail.item.beneficiaryName ?? 'Akun tanpa nama'} · penyetuju {detail.item.approvedBy === null ? 'belum ada' : detail.item.approvedByName ?? 'Akun tanpa nama'}</p>
           <p>{formatDateTime(detail.item.request.effectiveAt)} sampai {formatDateTime(detail.item.request.expiresAt)}</p>
           <ul>{detail.item.request.permissions.map(permission => <li key={permission}>{permissionLabel(permission)}</li>)}</ul><p className={styles.preserve}>{detail.item.reason}</p>
           <Field id="delegation-decision-reason" label="Alasan keputusan atau catatan serah-terima"><textarea disabled={locked || review !== null} value={reason} maxLength={1000} onChange={event => setReason(event.target.value)} /></Field>
           <div className="ui-actions">{detail.item.allowedActions.map(action => <Button key={action} type="button" variant="secondary" disabled={locked || review !== null} onClick={() => preview(action)}>Tinjau: {names[action]}</Button>)}</div>
-          <h3>Riwayat delegasi</h3><ol className={styles.historyList}>{detail.history.map(row => <li key={row.id}><strong>{names[row.action]}</strong><p>Akun {row.actorId} · revisi {row.revision}</p><p className={styles.preserve}>{row.reason}</p></li>)}</ol>
+          <h3>Riwayat delegasi</h3><ol className={styles.historyList}>{detail.history.map(row => <li key={row.id}><strong>{names[row.action]}</strong><p>{row.actorName ?? 'Akun tanpa nama'} · revisi {row.revision}</p><p className={styles.preserve}>{row.reason}</p></li>)}</ol>
         </Section>}
         {review && <section ref={confirmRegion} tabIndex={-1} className="ui-section" aria-label="Konfirmasi delegasi"><h2>{names[review.action]}</h2>
           {review.request ? <><p>Penerima {recipient?.displayName ?? recipient?.maskedEmail ?? 'yang dipilih'} · {recipient?.memberships.find(row => row.id === review.request?.beneficiaryMembershipId)?.scopeName ?? describeScope(review.request.scope)}</p><p>{describeScope(review.request.scope)}</p>

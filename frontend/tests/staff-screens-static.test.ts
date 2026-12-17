@@ -28,15 +28,8 @@ test("staff do not type internal ids to pick a record", () => {
 test("staff do not type the reference of a person, unit or internal record", () => {
   const internal = "akun|subjek|organisasi|cabang|divisi|toko|kanal|gudang|keanggotaan|izin|penerima|sumber stok|sumber semula|alokasi|pengajuan|penghentian";
   assert.deepEqual(found(new RegExp(`(?:<label[^>]*>|<span[^>]*>|label=\\{?["'\`])(?:Referensi|Nomor) (?:(?:${internal})\\b|\\$\\{)[^<"'\`]*`, "g")), [
-    // Known gaps, still open for J11 step 3: these screens need a stock source and proposal list to pick from.
-    "inventory/StockSourceActivationWorkspace.tsx: <label>Referensi pengajuan", "inventory/StockSourceActivationWorkspace.tsx: <label>Referensi sumber semula",
-    "inventory/StockSourceActivationWorkspace.tsx: <label>Referensi sumber stok", "inventory/StockSourceAliasWorkspace.tsx: <span id=\"alias-recovery-pool-label\">Referensi alokasi semula",
-    "inventory/StockSourcePolicyWorkspace.tsx: <label>Referensi alokasi", "inventory/StockSourcePolicyWorkspace.tsx: <label>Referensi alokasi semula",
-    "inventory/StockSourcePolicyWorkspace.tsx: <label>Referensi pengajuan", "inventory/StockSourceSuspensionWorkspace.tsx: <span id=\"suspension-pool-label\">Referensi alokasi",
-    "inventory/StockSourceSuspensionWorkspace.tsx: <span id=\"suspension-recovery-label\">Referensi alokasi semula",
-    // Known gap: organization records are still looked up by reference until the organization screen gets a unit list.
-    "organizations/OrganizationAdministration.tsx: label={`Referensi ${noun}",
-    "organizations/OrganizationAdministration.tsx: label={`Referensi ${organizationKinds[parentKinds[draft.kind]!]} induk",
+    // Typed fallback for accounts without access to the source and proposal lists (they type the number on the request); accounts with access only see the pickers.
+    "inventory/StockSourceChooser.tsx: <span id={uid + 'f'}>Referensi alokasi{suffix}", "inventory/StockSourceChooser.tsx: <span id={uid + 'f'}>Referensi pengajuan",
     // The supplier's account in the outside source system, copied from that system: an outside reference, not a record of ours.
     "procurement/SupplierWorkspace.tsx: label=\"Referensi akun sumber",
   ].sort());
