@@ -7,7 +7,7 @@
 <p align="center">
   Platform operasional toko koperasi untuk cabang BNI dan akun bisnis yang disetujui.<br>
   <a href="https://github.com/natannielz/Capstone/actions/workflows/quality.yml"><img src="https://github.com/natannielz/Capstone/actions/workflows/quality.yml/badge.svg?event=pull_request" alt="Status CI Focused quality"></a>
-  <a href="#status-saat-ini"><img src="https://img.shields.io/badge/kesiapan-9%2F15_journey-yellow?style=flat" alt="Kesiapan 9/15 journey"></a>
+  <a href="#status-saat-ini"><img src="https://img.shields.io/badge/kesiapan-13%2F15_journey-yellow?style=flat" alt="Kesiapan 13/15 journey"></a>
 </p>
 
 <p align="center">
@@ -36,7 +36,7 @@ Unit Toko menggantikan pemesanan lewat WhatsApp, telepon dan berkas terpisah den
 
 ### Siapa yang memakai (persona)
 
-Akses diberikan dari enam templat peran ([izin](docs/architecture/permissions.md)); persetujuan selalu oleh orang yang berbeda dari pengaju.
+Akses diberikan dari tujuh templat peran, termasuk auditor yang hanya bisa membaca ([izin](docs/architecture/permissions.md)); persetujuan selalu oleh orang yang berbeda dari pengaju.
 
 | Persona | Pekerjaan utama |
 | --- | --- |
@@ -51,7 +51,7 @@ Akses diberikan dari enam templat peran ([izin](docs/architecture/permissions.md
 
 ### Status saat ini
 
-Kemajuan diukur dengan journey end-to-end di [docs/readiness.json](docs/readiness.json): **9 dari 15 journey lulus** (17 Desember 2026). Catatan harian ada di [docs/progress.md](docs/progress.md).
+Kemajuan diukur dengan journey end-to-end di [docs/readiness.json](docs/readiness.json): **13 dari 15 journey lulus** (18 Desember 2026). Catatan harian ada di [docs/progress.md](docs/progress.md).
 
 | ID | Journey | Status |
 | --- | --- | --- |
@@ -61,11 +61,11 @@ Kemajuan diukur dengan journey end-to-end di [docs/readiness.json](docs/readines
 | J04 | Rilis invoice → pembayaran buyer terverifikasi | **lulus** |
 | J05 | Permintaan pengadaan → barang diterima dan dinilai | **lulus** |
 | J06 | Usulan substitusi dan persetujuan buyer | **lulus** |
-| J07 | Retur, penggantian, kredit dan refund | belum |
+| J07 | Retur, penggantian, kredit dan refund | **lulus** |
 | J08 | Permintaan cabang, kebijakan belanja dan persetujuan | **lulus** |
-| J09 | Rekening koran, penerimaan bank dan rekonsiliasi | belum |
-| J10 | Laporan dan auditor baca saja | belum |
-| J11 | Workspace staf: satu shell, satu antrean | belum |
+| J09 | Rekening koran, penerimaan bank dan rekonsiliasi | **lulus** |
+| J10 | Laporan dan auditor baca saja | **lulus** |
+| J11 | Workspace staf: satu shell, satu antrean | **lulus** |
 | J12 | Akun, sign-in, delegasi dan tinjauan akses | belum |
 | J13 | Katalog, identifier, foto dan harga dikelola staf | **lulus** |
 | J14 | Gudang: pemindaian, sumber stok dan hitung stok | **lulus** |

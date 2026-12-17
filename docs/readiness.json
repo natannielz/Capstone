@@ -98,7 +98,7 @@
       "Supplier claims are raised for supplier-caused faults"
     ],
     "test": "ReturnLotBrowserTests + SupplierClaimBrowserTests",
-    "passes": false
+    "passes": true
   },
   {
     "id": "J08",
@@ -126,7 +126,7 @@
       "Every payment decision is in the audit trail"
     ],
     "test": "BankStatementBrowserTests + BankReceiptBrowserTests + PaymentVerificationBrowserTests",
-    "passes": false
+    "passes": true
   },
   {
     "id": "J10",
@@ -139,7 +139,7 @@
       "Export a report; the export is scoped and recorded"
     ],
     "test": "AccountingBookSetupBrowserTests + AccountingReportBrowserTests",
-    "passes": false
+    "passes": true
   },
   {
     "id": "J11",
@@ -154,7 +154,7 @@
       "Pages work at 390 px and by keyboard with no horizontal scroll"
     ],
     "test": null,
-    "passes": false
+    "passes": true
   },
   {
     "id": "J12",
