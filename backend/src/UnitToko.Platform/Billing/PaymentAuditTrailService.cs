@@ -40,15 +40,16 @@ public sealed class PaymentAuditTrailService(IMongoDatabase database, MongoUnitO
         [ReturnFinancialApprovalBson.Operation] = (ReturnFinancialApprovalBson.Events, Permissions.PaymentReviewRead),
         [RefundPayoutBson.Operation] = (RefundPayoutBson.Payouts, Permissions.PaymentReviewRead),
         [RefundSettlementBson.Operation] = (RefundSettlementBson.Events, Permissions.PaymentReviewRead),
-        // Review rows store no scope of their own: they are scoped by their declaration (see DeclarationScoped).
         [PaymentReviewActionRecords.Operation] = (PaymentReviewActionRecords.Versions, Permissions.PaymentReviewRead),
         [PaymentManualReviewRecords.Operation] = (PaymentManualReviewRecords.Versions, Permissions.PaymentReviewRead),
         [PaymentCorrectionBson.Operation] = (PaymentCorrectionBson.Versions, Permissions.PaymentReviewRead),
     }.ToImmutableDictionary(StringComparer.Ordinal);
     // paymentReviewHandovers write no audit event of their own: a handover only annotates the review "claim" action that
     // carries it (a work transfer under a delegation), and that claim is listed through billing.payment.review.manage.
+    // These rows store no scope of their own: they are scoped by every shop of their payment declaration.
     private static readonly ImmutableHashSet<string> DeclarationScoped =
-        [PaymentReviewActionRecords.Operation, PaymentManualReviewRecords.Operation, PaymentCorrectionBson.Operation];
+        [PaymentReviewActionRecords.Operation, PaymentManualReviewRecords.Operation, PaymentCorrectionBson.Operation,
+         PaymentVerificationBson.Operation, PaymentAllocationBson.Operation, PaymentAllocationCorrectionBson.Operation];
     /// <summary>Billing audit kinds deliberately not in the trail, each with why; a guard test fails on any billing kind in neither list.</summary>
     internal static readonly ImmutableDictionary<string, string> Excluded = new Dictionary<string, string> {
         [PaymentDraftBson.Operation] = "a buyer saving a payment draft, not a decision",
@@ -97,9 +98,11 @@ public sealed class PaymentAuditTrailService(IMongoDatabase database, MongoUnitO
                     if (scopes is null) continue;
                     resources = scopes;
                 } else {
-                    if (source.Count != 1 || !source[0].Contains("scope"))
-                        throw new PersistenceConflictException("payment_audit_unavailable", "A recorded payment decision is incomplete");
-                    resources = [RA.Scope(source[0]["scope"])];
+                    // Refund decisions cover every shop of their invoice; bank and account decisions name one scope.
+                    var entry = source.Count == 1 ? source[0] : new BsonDocument();
+                    var shops = entry.Contains("scopes") ? entry["scopes"] : entry.GetValue("invoice", BsonNull.Value) is { IsBsonDocument: true } invoice ? invoice.AsBsonDocument.GetValue("scopes", BsonNull.Value) : BsonNull.Value;
+                    resources = shops.IsBsonArray ? PaymentDraftBson.Scopes(shops.AsBsonArray) : entry.Contains("scope") ? [RA.Scope(entry["scope"])] : [];
+                    if (resources.Length == 0) throw new PersistenceConflictException("payment_audit_unavailable", "A recorded payment decision is incomplete");
                 }
                 if (!resources.All(query.Matches)) continue;
                 var profile = await Rows("accountProfiles").Find(tx, new BsonDocument("_id", row["actorId"])).SingleOrDefaultAsync(token);

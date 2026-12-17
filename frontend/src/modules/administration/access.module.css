@@ -160,6 +160,8 @@
   .accessLists li { flex-wrap: wrap; }
   .page th:where(:not([data-kit], [data-kit] *)), .page td:where(:not([data-kit], [data-kit] *)) { padding: var(--space-2) var(--space-3); }
   .page :is(.primary, .secondary, .danger):not(td *, .pagination *) { width: 100%; }
+  /* A long action label wraps on a phone instead of pushing its card past the screen; a short one keeps 44 px. */
+  .page :is(.primary, .secondary, .danger):not(td *, .pagination *) { height: auto; min-height: var(--control-h); padding-block: var(--space-2); white-space: normal; }
   .actions { flex-direction: column; align-items: stretch; }
   .pagination button { flex: 1 1 0; }
 }

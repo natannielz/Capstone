@@ -194,7 +194,7 @@ try {
   await shot(admin.page, 'step5-history-desktop.png'); await shotJ11(admin.page, 'step3-people-history-names-desktop.png');
   // The unit list narrows the history to one unit by its name; the unit is never typed.
   await admin.page.getByRole('button', {name: 'Tampilkan semua orang dan unit', exact: true}).click();
-  const unitFilter = admin.page.getByLabel(/^Unit/);
+  const unitFilter = admin.page.getByLabel('Unit (opsional)');
   const unitNames = await unitFilter.locator('option').allTextContents();
   for (const name of ['Cabang Utara', 'Cabang Selatan']) assert.ok(unitNames.includes(name), name);
   await unitFilter.selectOption({label: 'Cabang Selatan'});

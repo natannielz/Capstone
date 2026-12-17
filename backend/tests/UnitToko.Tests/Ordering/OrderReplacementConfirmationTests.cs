@@ -63,6 +63,17 @@ public sealed class OrderReplacementConfirmationTests(MongoFixture fixture)
             (await Assert.ThrowsAsync<PersistenceConflictException>(() => Confirm(data.Buyer, "j07c-stale", new string('0', 64)))).Code);
         Assert.Equal(before, await OrderReplacementTestData.SnapshotAsync(data));
 
+        // The replacement stock and the sold stock were converted from one source lot: tampering with either conversion refuses the confirmation.
+        var conversions = data.Rows("packConversions"); var bypass = new ReplaceOptions { BypassDocumentValidation = true };
+        var siblings = await conversions.Find(new BsonDocument()).ToListAsync(); Assert.Equal(2, siblings.Count);
+        foreach (var sibling in siblings) {
+            var tampered = sibling.DeepClone().AsBsonDocument; tampered["bodyHash"] = new string('0', 64); var only = new BsonDocument("_id", sibling["_id"]);
+            await conversions.ReplaceOneAsync(only, tampered, bypass);
+            Assert.NotNull(await Record.ExceptionAsync(() => Confirm(data.Buyer, "j07c-tampered-" + sibling["_id"])));
+            await conversions.ReplaceOneAsync(only, sibling, bypass);
+        }
+        Assert.Equal(before, await OrderReplacementTestData.SnapshotAsync(data));
+
         // Two concurrent confirmations: exactly one effect.
         var attempts = await Task.WhenAll(Record.ExceptionAsync(() => Confirm(data.Buyer, "j07c-race-a")), Record.ExceptionAsync(() => Confirm(data.Buyer, "j07c-race-b")));
         Assert.Single(attempts, error => error is null);
@@ -95,7 +106,8 @@ public sealed class OrderReplacementConfirmationTests(MongoFixture fixture)
         var progressed = await orders.ReadOwnAsync(data.Buyer, data.OrderId);
         Assert.Equal(view.Progress.Revision + 1, progressed.Progress.Revision);
         Assert.Equal(view.Total, progressed.Total); Assert.Equal(view.Tax, progressed.Tax); 
-        Assert.Equal(view.Catalog.CatalogSubtotal, progressed.Catalog.CatalogSubtotal); Assert.Equal(view.Catalog.Lines.AsEnumerable(), progressed.Catalog.Lines);
+        // Compared as text: the quote holds immutable arrays, which compare by reference.
+        Assert.Equal(System.Text.Json.JsonSerializer.Serialize(view.Catalog), System.Text.Json.JsonSerializer.Serialize(progressed.Catalog));
         _ = await orders.ReadFulfillmentOrderAsync(data.Dispatcher, data.SuborderId);
         _ = await data.Unit.ExecuteAsync((tx, ct) => orders.ReadStockSourceGraphAsync(tx, data.OrderId, ct));
     }
