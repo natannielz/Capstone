@@ -41,7 +41,14 @@ public static class RoleTemplates
         ["procurement-officer"] = New("procurement-officer", Permissions.CatalogRead, Permissions.OrderRead, Permissions.StockRead, Permissions.ProcurementRead),
         ["procurement-approver"] = New("procurement-approver", Permissions.CatalogRead, Permissions.OrderRead, Permissions.StockRead, Permissions.ProcurementRead),
         ["warehouse-receiver"] = New("warehouse-receiver", Permissions.CatalogRead, Permissions.OrderRead, Permissions.StockRead, Permissions.StockCount,
-            Permissions.ProcurementRead)
+            Permissions.ProcurementRead),
+        // R14: a shop-scoped read-only auditor. Lists, records and reports only: no propose, approve, record or export-of-secrets
+        // permission, no detail or original-evidence read (S06), so bank details stay masked and originals stay behind their own grant.
+        ["auditor"] = New("auditor", Permissions.CatalogRead, Permissions.OrderRead, Permissions.BranchOrderRequestRead, Permissions.OrderCommercialPolicyRead,
+            Permissions.StockRead, Permissions.StockSourceRead, Permissions.StockSourceReconciliationRead, Permissions.ShipmentRead, Permissions.CaseRead,
+            Permissions.ProcurementRead, Permissions.ProcurementPayableRead, Permissions.ProcurementSettlementRead, Permissions.ProcurementStockValuationRead,
+            Permissions.ProcurementAdvanceReturnRead, Permissions.ProcurementQualityAcceptanceRead, Permissions.InvoiceRead, Permissions.InvoiceReleaseRead,
+            Permissions.AccountingBookRead, Permissions.ReportRead, Permissions.AnomalyRead)
     }.ToImmutableDictionary(StringComparer.Ordinal);
 
     public static ImmutableDictionary<string, ImmutableArray<string>> FinancePacks { get; } = new Dictionary<string, ImmutableArray<string>>(StringComparer.Ordinal)
@@ -99,7 +106,10 @@ public static class RoleTemplates
                 Permissions.ProcurementAdvanceReturnRead, Permissions.ProcurementAdvanceReturnDecide, Permissions.FundingRead, Permissions.SupplierBankRead,
                 Permissions.OrganizationAddressRead],
             ["warehouse-receiver"] = [Permissions.StockReceive, Permissions.ProcurementContainerReceive, Permissions.ProcurementInspect,
-                Permissions.ProcurementInspectionEvidenceRead, Permissions.StockConvert, Permissions.OrganizationAddressRead]
+                Permissions.ProcurementInspectionEvidenceRead, Permissions.StockConvert, Permissions.OrganizationAddressRead],
+            // Money-movement reads stay explicit, as for the finance jobs; each is a masked list read, never a details or evidence read.
+            ["auditor"] = [Permissions.SupplierBankRead, Permissions.ReceivingAccountRead, Permissions.BankReceiptRead, Permissions.FundingRead,
+                Permissions.ProcurementDisbursementRead]
         }.ToImmutableDictionary(StringComparer.Ordinal);
 
     public static RoleTemplateSnapshot Materialize(string templateId, IEnumerable<string> financePacks, IEnumerable<string> additionalPermissions)

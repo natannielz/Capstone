@@ -31,6 +31,7 @@ const pages: Record<string, string> = {
   "/operations/anomalies": "operations/AnomalyWorkspace.tsx",
   "/accounting/books": "accounting/AccountingBookWorkspace.tsx",
   "/reporting/accounts": "reporting/AccountingReportWorkspace.tsx",
+  "/reporting/aging": "reporting/AgingReportWorkspace.tsx",
 };
 /** The module stylesheets only these pages (and their own panels) compose. identity.module.css is shared with sign-in and "Akun saya". */
 const sheets = [

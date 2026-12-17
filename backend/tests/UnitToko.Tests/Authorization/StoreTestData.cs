@@ -79,7 +79,11 @@ internal sealed class StoreTestData : IAsyncDisposable
             }
         }
     }
-    public async Task<ActorContext> AddActorAsync(long id, GrantScope scope, params string[] permissions)
+    public Task<ActorContext> AddActorAsync(long id, GrantScope scope, params string[] permissions) => AddTemplateActorAsync(id, scope, "buyer", permissions);
+    /// <summary>An actor holding the read-only auditor role template (R14), with any of its suggested reads.</summary>
+    public Task<ActorContext> AddAuditorAsync(long id, GrantScope scope, params string[] suggestions) =>
+        AddTemplateActorAsync(id, scope, "auditor", [.. UnitToko.Modules.Identity.RoleTemplates.Materialize("auditor", [], suggestions).Permissions]);
+    public async Task<ActorContext> AddTemplateActorAsync(long id, GrantScope scope, string templateId, string[] permissions)
     {
         var actor = new ActorContext(id, "https://approved.example/", "subject-" + id, 1, Clock.UtcNow, FactorAssurance.MultiFactor);
         await Database.GetCollection<BsonDocument>("identities").InsertOneAsync(new BsonDocument
@@ -87,15 +91,15 @@ internal sealed class StoreTestData : IAsyncDisposable
             { "_id", id }, { "schemaVersion", 1 }, { "issuer", actor.ProviderIssuer }, { "subject", actor.ProviderSubject },
             { "status", "active" }, { "grantVersion", 1L }, { "fence", 0L }
         });
-        await AddGrantAsync(actor, id, scope, permissions);
+        await AddGrantAsync(actor, id, scope, permissions, templateId: templateId);
         return actor;
     }
     public async Task AddGrantAsync(ActorContext actor, long grantId, GrantScope scope, string[] permissions,
-        string[]? delegable = null)
+        string[]? delegable = null, string templateId = "buyer")
     {
         var membership = new Membership(grantId, actor.UserId, scope, AuthorizationStatus.Active, 999, Clock.UtcNow);
         await Database.GetCollection<BsonDocument>("memberships").InsertOneAsync(AuthorizationBson.Membership(membership));
-        var grant = new PermissionGrant(grantId, actor.UserId, grantId, "buyer", 1,
+        var grant = new PermissionGrant(grantId, actor.UserId, grantId, templateId, 1,
             permissions.ToImmutableArray(), scope, AuthorizationStatus.Active, 998, 999, "Synthetic reviewed assignment", Clock.UtcNow,
             DelegablePermissions: (delegable ?? []).ToImmutableArray());
         await Database.GetCollection<BsonDocument>("authorizationGrants").InsertOneAsync(AuthorizationBson.Grant(grant));

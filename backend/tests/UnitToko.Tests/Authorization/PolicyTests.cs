@@ -52,9 +52,9 @@ public sealed class PolicyTests
     }
 
     [Fact]
-    public void Fifteen_templates_and_four_finance_packs_have_no_wildcard_or_automatic_verifier()
+    public void Sixteen_templates_and_four_finance_packs_have_no_wildcard_or_automatic_verifier()
     {
-        Assert.Equal(15, RoleTemplates.Templates.Count);
+        Assert.Equal(16, RoleTemplates.Templates.Count);
         Assert.Equal(4, RoleTemplates.FinancePacks.Count);
         Assert.Empty(RoleTemplates.Templates["finance"].Permissions);
         Assert.Empty(RoleTemplates.Materialize("finance", [], []).Permissions);

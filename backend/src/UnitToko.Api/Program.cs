@@ -513,6 +513,7 @@ app.MapOrderSpendingPolicyEndpoints();
 app.MapOrderCommercialPolicyEndpoints();
 app.MapAccountingBookSetupEndpoints();
 app.MapAccountingReportEndpoints();
+app.MapAgingReportEndpoints();
 app.MapOperationalAnomalyEndpoints();
 app.MapProcurementRequestEndpoints();
 app.MapSupplierEndpoints();

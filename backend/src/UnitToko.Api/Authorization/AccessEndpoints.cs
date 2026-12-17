@@ -190,7 +190,7 @@ public static partial class AccessEndpoints
         "courier" => "Kurir", "finance" => "Keuangan", "system-admin" => "Administrator sistem",
         "branch-approver" => "Penyetuju belanja cabang", "catalog-officer" => "Petugas katalog", "catalog-reviewer" => "Peninjau harga dan katalog tamu",
         "dispatcher" => "Petugas pengiriman", "finance-maker" => "Keuangan penagihan", "finance-checker" => "Pemeriksa pembayaran",
-        "procurement-officer" => "Petugas pengadaan", "procurement-approver" => "Penyetuju pengadaan", "warehouse-receiver" => "Petugas penerimaan gudang", _ => id
+        "procurement-officer" => "Petugas pengadaan", "procurement-approver" => "Penyetuju pengadaan", "warehouse-receiver" => "Petugas penerimaan gudang", "auditor" => "Auditor (hanya baca)", _ => id
     };
     private static string PackLabel(string id) => id switch
     {
