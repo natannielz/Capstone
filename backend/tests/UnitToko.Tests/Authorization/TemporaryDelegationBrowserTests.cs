@@ -115,7 +115,7 @@ public sealed class TemporaryDelegationBrowserTests(MongoFixture fixture, ITestO
         var config = new {apiAddress, origin, pfx = Convert.ToBase64String(tls.Export(X509ContentType.Pfx, password)), password,
             playwrightPackage = playwright, buildId = (await File.ReadAllTextAsync(build)).Trim(), proofPrefix = prefix, temporaryDelegation = true,
             financeToken = tokens[giver.UserId], checkerToken = tokens[checker.UserId], deniedToken = tokens[outsider.UserId], deniedId = "5400",
-            sourceGrantId = "5101", recipientId = "5200", recipientMembershipId = "5200",
+            sourceGrantId = "5101", recipientEmail = "delegation-5200@example.invalid", recipientMembershipId = "5200",
             effectiveWib = nowWib.ToString("yyyy-MM-ddTHH:mm", CultureInfo.InvariantCulture),
             // The minute-precision form floors "now", so +3 minutes leaves 2-3 minutes for propose and approve before the real expiry.
             expiryWib = (expiry ? nowWib.AddMinutes(3) : nowWib.AddHours(1)).ToString("yyyy-MM-ddTHH:mm", CultureInfo.InvariantCulture),

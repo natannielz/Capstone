@@ -10,7 +10,7 @@ export async function verifyTemporaryDelegationBrowser({config, maker, user, ori
     await person.page.getByRole('region', {name: 'Daftar delegasi'}).waitFor(); return person;}
   async function proposal(page) {
     await page.getByRole('combobox', {name: 'Akses sumber', exact: true}).selectOption(config.sourceGrantId);
-    await page.getByLabel('Nomor akun penerima', {exact: true}).fill(config.recipientId);
+    await page.getByLabel('Email kerja penerima', {exact: true}).fill(config.recipientEmail);
     await page.getByRole('button', {name: 'Periksa penerima', exact: true}).click();
     await page.getByRole('combobox', {name: 'Keanggotaan penerima', exact: true}).selectOption(config.recipientMembershipId);
     const choices = page.getByRole('group', {name: 'Izin yang didelegasikan'}).getByRole('checkbox'); assert.equal(await choices.count(), 1); await choices.check();

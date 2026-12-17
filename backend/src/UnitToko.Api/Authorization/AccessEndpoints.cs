@@ -103,6 +103,24 @@ public static partial class AccessEndpoints
             return TypedResults.Ok(AccessResponses.From(result));
         }).WithName("ProposeMembership");
 
+        group.MapPost("/memberships/{id}/move/proposals", async (string id, MembershipMoveProposalDto request, HttpContext http,
+            AccessAdministrationService service, [FromHeader(Name = "Idempotency-Key")] string idempotencyKey,
+            [FromHeader(Name = "If-Match")] string expectedVersion, CancellationToken ct) =>
+        {
+            if (request.Scope is null || request.EffectiveAt == default)
+                throw new DomainValidationException("invalid_membership_move", "A target unit and start time are required");
+            var result = await service.ProposeMoveAsync(Actor(http), new(LongId.Parse(id).Value, AccessRequestMetadata.ExpectedVersion(http.Request),
+                request.Scope.ToDomain(), request.EffectiveAt),
+                Metadata(http, request.Reason), ct);
+            http.Response.Headers.ETag = AccessRequestMetadata.VersionTag(result.Version);
+            return TypedResults.Ok(AccessResponses.From(result));
+        }).WithName("ProposeMembershipMove");
+
+        group.MapGet("/scopes/choices", async (HttpContext http, AccessAdministrationService service, CancellationToken ct) =>
+            TypedResults.Ok((await service.ListScopeChoicesAsync(Actor(http), ct))
+                .Select(choice => new AccessScopeChoiceDto(new(choice.Id), choice.Kind, choice.ParentId.HasValue ? new LongId(choice.ParentId.Value) : null, choice.Name)).ToArray()))
+            .WithName("AccessScopeChoices");
+
         MapChange(group, "/grants/proposals/{id}/approve", "ApproveAccessGrant",
             (service, actor, id, version, metadata, ct) => service.ApproveGrantAsync(actor, id, version, metadata, ct));
         MapChange(group, "/memberships/proposals/{id}/approve", "ApproveMembership",

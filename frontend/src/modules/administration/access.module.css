@@ -171,3 +171,7 @@
 :global([data-workspace-frame]) .page { min-height: auto; margin: 0; }
 /* Storefront: the page shares the store frame's container, so brand, breadcrumb, h1 and content sit on one left edge (U-015, U-016). */
 :global([data-store-frame]) .page { min-height: auto; padding-inline: 0; max-width: none; width: min(var(--content-wide), 100% - 2 * var(--gutter)); margin-inline: auto; background: transparent; }
+.effectiveAccess { margin-top: var(--space-6); }
+.personResults { list-style: none; padding: 0; margin: 0 0 var(--space-4); max-width: 720px; }
+.personResults li { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: var(--space-3); padding: var(--space-3) 0; border-top: 1px solid var(--border); }
+.personResults small { color: var(--muted-foreground); font-size: 13px; }

@@ -3,7 +3,8 @@
 import { SessionAccessState } from '@/components/workspace-kit/session-access-state';
 import { useEffect, useState, type FormEvent } from "react";
 import type { components } from "../../api/generated/schema";
-import { describeScope, validReference } from "../organizations/access-scope";
+import { describeScope } from "../organizations/access-scope";
+import { PersonPicker } from "./AccessPickers";
 import { createAccessGateway } from "./access-client";
 import { AdministrationNavigation } from "./AdministrationNavigation";
 import { OperationRecovery, useOperationRecovery } from "./OperationRecovery";
@@ -25,7 +26,7 @@ export function AccessHistory() {
   const [current, setCurrent] = useState<Schemas["CurrentAccessDto"] | null>(null);
   const [page, setPage] = useState<Schemas["AccessHistoryPageDto"] | null>(null);
   const [purpose, setPurpose] = useState("access-review");
-  const [subjectId, setSubjectId] = useState("");
+  const [subject, setSubject] = useState<{ id: string; name: string } | null>(null);
   const [offset, setOffset] = useState(0);
   const [busy, setBusy] = useState(true);
   const [error, setError] = useState<unknown>(null);
@@ -40,9 +41,9 @@ export function AccessHistory() {
 
   async function read(nextOffset: number, event?: FormEvent) {
     event?.preventDefault();
-    if (!current || subjectId && !validReference(subjectId)) return;
+    if (!current) return;
     setBusy(true); setError(null); setPage(null);
-    try { setPage(await gateway.history({ purpose, offset: nextOffset, limit: 25, subjectId: subjectId || null }, current.userId)); setOffset(nextOffset); }
+    try { setPage(await gateway.history({ purpose, offset: nextOffset, limit: 25, subjectId: subject?.id ?? null }, current.userId)); setOffset(nextOffset); }
     catch (failure) { setError(failure); }
     finally { setBusy(false); }
   }
@@ -62,20 +63,21 @@ export function AccessHistory() {
             <option value="access-review">Tinjauan akses berkala</option>{current.allowedActions.includes("access.audit.read") && <>
               <option value="account-support">Bantuan akun</option><option value="security-investigation">Pemeriksaan keamanan</option></>}
           </select></Field>
-          <Field id="history-subject" label="Referensi subjek" optional><input inputMode="numeric" autoComplete="off" maxLength={19} value={subjectId} disabled={busy}
-            onChange={event => { setSubjectId(event.target.value); setPage(null); }} placeholder="Referensi akun atau unit terkait" /></Field>
         </div>
-        <Button variant="primary" type="submit" disabled={busy || !!subjectId && !validReference(subjectId)} busy={busy}>Tampilkan riwayat</Button>
+        <p>{subject ? <>Hanya riwayat <strong>{subject.name}</strong>. <Button variant="secondary" type="button" disabled={busy} onClick={() => { setSubject(null); setPage(null); }}>Tampilkan semua orang</Button></>
+          : "Semua orang dan unit dalam cakupan Anda. Pilih orang di bawah untuk mempersempit hasil."}</p>
+        <Button variant="primary" type="submit" disabled={busy} busy={busy}>Tampilkan riwayat</Button>
         </form>
+        <PersonPicker id="history-person" actorId={current.userId} disabled={busy} onPick={person => { setSubject({ id: person.userId, name: person.displayName ?? "Akun tanpa nama" }); setPage(null); }} />
       </Section>
       {busy && <StateView kind="loading" title="Memuat riwayat yang diizinkan…" />}
       {page && <Section title="Hasil pemeriksaan" id="history-results-heading" description={<>{page.total} catatan dalam cakupan dan pilihan ini.</>}>
         {page.items.length === 0 ? <StateView kind="empty" title="Tidak ada catatan yang dapat ditampilkan." /> : <ol className={styles.historyList}>
           {page.items.map(item => <li key={item.id}><div className={styles.historyHeading}><h3>{historyOperation(item.operation)}</h3><time dateTime={item.createdAt}>{formatDateTime(item.createdAt)}</time></div>
-            <p>{item.scope ? describeScope(item.scope) : "Cakupan riwayat lama tidak dapat dipastikan"}</p><Facts items={[
-              { term: "Pelaksana", value: <>Akun {item.actorId}</> }, { term: "Referensi subjek", value: item.subjectId },
-              { term: "Data terkait", value: item.resourceId ?? "—" }, { term: "Perubahan versi", value: <>{item.beforeVersion ?? "—"} → {item.afterVersion ?? "—"}</> }]} />
-            <p className={styles.preserve}>{item.reason}</p><small>Catatan {item.id}{item.status ? ` · ${accessStatusLabel(item.status)}` : ""}</small>
+            <p>{item.scopeName ?? (item.scope ? describeScope(item.scope) : "Cakupan riwayat lama tidak dapat dipastikan")}</p><Facts items={[
+              { term: "Pelaksana", value: item.actorName ?? "Akun tanpa nama" }, { term: "Untuk", value: item.subjectName ?? "Akun tanpa nama" },
+              { term: "Perubahan versi", value: <>{item.beforeVersion ?? "—"} → {item.afterVersion ?? "—"}</> }]} />
+            <p className={styles.preserve}>{item.reason}</p>{item.status && <small>{accessStatusLabel(item.status)}</small>}
           </li>)}
         </ol>}
         <Pagination label="Halaman riwayat" start={offset + 1} end={offset + page.items.length} total={Number(page.total)} disabled={busy}
@@ -89,7 +91,7 @@ export function AccessHistory() {
 function historyOperation(operation: string) {
   const translations: Record<string, string> = { "access.grant.proposed": "Izin akses diajukan", "access.grant.approved": "Izin akses disetujui",
     "access.grant.revoked": "Izin akses dicabut", "access.membership.proposed": "Keanggotaan diajukan", "access.membership.approved": "Keanggotaan disetujui",
-    "access.membership.suspended": "Keanggotaan ditangguhkan", "access.identity.suspended": "Akun ditangguhkan", "access.scope.suspended": "Unit ditangguhkan",
+    "access.membership.suspended": "Keanggotaan ditangguhkan", "access.membership.moved": "Keanggotaan dipindahkan", "access.membership.move.proposed": "Pemindahan keanggotaan diajukan", "access.identity.suspended": "Akun ditangguhkan", "access.scope.suspended": "Unit ditangguhkan",
     "access.proposal.rejected": "Pengajuan ditolak", "access.proposal.withdrawn": "Pengajuan ditarik", "access.operation.closed": "Permintaan ditutup setelah pemeriksaan",
     "organization.proposed": "Perubahan organisasi diajukan", "organization.approved": "Perubahan organisasi disetujui", "organization.rejected": "Perubahan organisasi ditolak", "organization.withdrawn": "Perubahan organisasi ditarik" };
   return translations[operation] ?? "Perubahan administrasi tercatat";

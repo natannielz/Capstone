@@ -11,7 +11,8 @@ public sealed partial class AccessAdministrationService
         { "organization.proposed", "organization.approved", "organization.rejected", "organization.withdrawn" };
     private static readonly HashSet<string> AccessScopeHistoryOperations = new(StringComparer.Ordinal)
         { "access.grant.proposed", "access.grant.approved", "access.grant.revoked", "access.membership.proposed",
-          "access.membership.approved", "access.membership.suspended", "access.proposal.rejected", "access.proposal.withdrawn" };
+          "access.membership.approved", "access.membership.suspended", "access.membership.move.proposed", "access.membership.moved",
+          "access.proposal.rejected", "access.proposal.withdrawn" };
 
     // An immutable legacy snapshot is data, not an authorization grant. Unknown or malformed
     // scope stays unknown for the global auditor; scoped readers are filtered before paging.

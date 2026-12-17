@@ -8,7 +8,7 @@ type Client = ReturnType<typeof createUnitTokoClient>;
 export type ChangeAction = "approveGrant" | "approveMembership" | "revokeGrant" | "suspendMembership" | "suspendIdentity" | "rejectProposal" | "withdrawProposal";
 export type AccessSubject = Schemas["AccessSubjectDto"] & { allowedActions: readonly "suspend"[] };
 export const commandOperations = {
-  "grant-proposal": "access.grant.propose", "historical-grant-proposal": "access.grant.propose", "membership-proposal": "access.membership.propose",
+  "grant-proposal": "access.grant.propose", "historical-grant-proposal": "access.grant.propose", "membership-proposal": "access.membership.propose", "membership-move": "access.membership.propose",
   approveGrant: "access.grant.approve", approveMembership: "access.membership.approve",
   revokeGrant: "access.grant.revoke", suspendMembership: "access.membership.suspend", suspendIdentity: "access.identity.suspend",
   rejectProposal: "access.proposal.reject", withdrawProposal: "access.proposal.withdraw",
@@ -18,14 +18,15 @@ export const commandOperations = {
 export function parseAccessSubject(input: unknown): AccessSubject {
   if (input === null || typeof input !== "object" || Array.isArray(input)) throw new AccessFailure(502, "access_subject_invalid");
   const row = input as Record<string, unknown>;
-  const keys = ["userId", "status", "grantVersion", "memberships", "grants", "allowedActions"];
-  if (Object.keys(row).length !== keys.length || keys.some(key => !Object.hasOwn(row, key)) ||
+  const keys = ["userId", "status", "grantVersion", "memberships", "grants", "allowedActions"], optional = ["displayName", "effective"];
+  if (keys.some(key => !Object.hasOwn(row, key)) || Object.keys(row).some(key => !keys.includes(key) && !optional.includes(key)) ||
     typeof row.userId !== "string" || !validReference(row.userId) || typeof row.grantVersion !== "string" || !validReference(row.grantVersion) ||
     typeof row.status !== "string" || !["pending", "active", "suspended", "revoked"].includes(row.status) ||
-    !Array.isArray(row.memberships) || !Array.isArray(row.grants) || !Array.isArray(row.allowedActions) ||
+    !Array.isArray(row.memberships) || !Array.isArray(row.grants) || !Array.isArray(row.allowedActions) || row.effective !== undefined && !Array.isArray(row.effective) ||
+    row.displayName != null && typeof row.displayName !== "string" ||
     row.allowedActions.length > 1 || row.allowedActions.some(action => action !== "suspend") ||
     row.status !== "active" && row.allowedActions.length !== 0) throw new AccessFailure(502, "access_subject_invalid");
-  return { ...row, allowedActions: Object.freeze([...row.allowedActions]) } as AccessSubject;
+  return { ...row, displayName: row.displayName ?? null, effective: row.effective ?? [], allowedActions: Object.freeze([...row.allowedActions]) } as AccessSubject;
 }
 
 export function identitySuspensionTarget(subject: AccessSubject | null, actorId: string) {
@@ -77,6 +78,10 @@ export function createAccessGateway(client: Client = createUnitTokoClient()) {
     },
     async proposeHistoricalGrant(body: Schemas["HistoricalGrantProposalDto"], key: string, actorId: string) {
       return value(await client.POST("/api/v1/access/historical-grants/proposals", { body, params: { header: { "Idempotency-Key": key, "X-Expected-Actor-Id": actorId } } }));
+    },
+    async scopeChoices(actorId: string) { return value(await client.GET("/api/v1/access/scopes/choices", { params: { header: { "X-Expected-Actor-Id": actorId } } })); },
+    async proposeMove(id: string, version: string, body: Schemas["MembershipMoveProposalDto"], key: string, actorId: string) {
+      return value(await client.POST("/api/v1/access/memberships/{id}/move/proposals", { body, params: { path: { id }, header: { "Idempotency-Key": key, "If-Match": `"${version}"`, "X-Expected-Actor-Id": actorId } } }));
     },
     async proposeMembership(body: Schemas["MembershipProposalDto"], key: string, actorId: string) {
       return value(await client.POST("/api/v1/access/memberships/proposals", { body, params: { header: { "Idempotency-Key": key, "X-Expected-Actor-Id": actorId } } }));

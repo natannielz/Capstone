@@ -18,7 +18,7 @@ public sealed record TemporaryDelegationSummary(long Id, long Revision, long Sou
 public sealed record TemporaryDelegationPage(ImmutableArray<TemporaryDelegationSummary> Items, long? NextId);
 public sealed record TemporaryDelegationEvent(long Id, long Revision, long ActorId, string Action, string Reason, DateTimeOffset RecordedAt);
 public sealed record TemporaryDelegationSource(long Id, long Version, GrantScope Scope, ImmutableArray<string> Permissions,
-    DateTimeOffset EffectiveAt, DateTimeOffset? ExpiresAt);
+    DateTimeOffset EffectiveAt, DateTimeOffset? ExpiresAt, string? ScopeName = null);
 
 public sealed class TemporaryDelegationService(IMongoDatabase database, MongoUnitOfWork unit, IdAllocator ids, IClock clock)
 {
@@ -243,6 +243,45 @@ public sealed class TemporaryDelegationService(IMongoDatabase database, MongoUni
         }, ct);
     }
 
+    /// <summary>Finds a recipient by the exact verified work email a sender already knows, never by listing people: delegation senders are
+    /// many, so "no such person", "inactive", "yourself" and "no membership inside the source unit" all give the same null answer.</summary>
+    public async Task<DelegationRecipient?> FindRecipientAsync(ActorContext actor, long sourceGrantId, string email, CancellationToken ct = default) {
+        await StorageAsync(ct);
+        string normalized;
+        try { normalized = OnboardingPolicy.NormalizeEmail(email); } catch (DomainValidationException) { return null; }
+        var readId = (await ids.NextAsync("authorizationReadEvents", ct)).Value;
+        return await authorization.ReadAsync(actor, async (snapshot, tx, token) => {
+            ProposeAuthority(actor, snapshot);
+            var result = await RecipientAsync(actor, snapshot, sourceGrantId, normalized, tx, token);
+            // Recorded as a subject read in the existing audit shape (no new audit operation without a schema change): who looked, and whom
+            // they found; a miss records no subject.
+            await authorization.RecordPrivilegedReadAsync(readId, actor, snapshot, "access.subject.read", new("access-review", "delegation-recipient"),
+                result is null ? new BsonDocument() : new BsonDocument("subjectId", result.UserId), result is null ? 0 : 1, [new(GrantScopeKind.System)], tx, token);
+            return result;
+        }, ct);
+    }
+    private async Task<DelegationRecipient?> RecipientAsync(ActorContext actor, AuthorizationSnapshot snapshot, long sourceGrantId, string email,
+        IClientSessionHandle tx, CancellationToken token) {
+        var source = snapshot.Grants.SingleOrDefault(g => g.Id == sourceGrantId && g.UserId == actor.UserId && g.TemplateId != TemporaryDelegationPolicy.TemplateId);
+        if (source is null) return null;
+        // shortcut: verifiedEmail has no index (adding one is a migration), so this scans profiles; add the index when accounts pass ~50k.
+        var profiles = await Rows("accountProfiles").Find(tx, F.Eq("verifiedEmail", email)).Limit(2).ToListAsync(token);
+        if (profiles.Count != 1) return null;
+        var userId = profiles[0]["_id"].AsInt64;
+        if (userId == actor.UserId || !await Rows("identities").Find(tx, F.Eq("_id", userId) & F.Eq("status", "active")).AnyAsync(token)) return null;
+        var now = clock.UtcNow;
+        var memberships = (await Rows("memberships").Find(tx, F.Eq("userId", userId)).ToListAsync(token)).Select(AuthorizationBson.Membership)
+            .Where(m => m.ApprovedBy > 0 && m.ApprovedBy != userId && ScopePolicy.IsEffective(m.Status, m.EffectiveAt, m.ExpiresAt, m.RevokedAt, now) &&
+                ScopePolicy.IsScopeActive(m.Scope, snapshot.Directory) && ScopePolicy.ContainsScope(m.Scope, source.Scope)).OrderBy(m => m.Id).ToArray();
+        if (memberships.Length == 0) return null;
+        var names = await AccessAdministrationService.ScopeNamesAsync(database, memberships.Select(m => m.Scope), tx, token);
+        var name = profiles[0].GetValue("displayName", BsonNull.Value);
+        return new(userId, name.IsString ? name.AsString : null, MaskEmail(email),
+            [.. memberships.Select(m => new MembershipSummary(m.Id, m.Scope, "active", m.Version, [], m.EffectiveAt, m.ExpiresAt, names(m.Scope)))]);
+    }
+    /// <summary>Shows enough to recognise the address the sender typed, without echoing it whole: a***@domain.</summary>
+    internal static string MaskEmail(string email) { var at = email.IndexOf('@'); return email[..1] + "***" + email[at..]; }
+
     public async Task<ImmutableArray<TemporaryDelegationSource>> SourcesAsync(ActorContext actor, CancellationToken ct = default) {
         await StorageAsync(ct);
         return await authorization.ReadAsync(actor, async (snapshot, tx, token) => {
@@ -256,7 +295,9 @@ public sealed class TemporaryDelegationService(IMongoDatabase database, MongoUni
                 var expiry = new[] { grant.ExpiresAt, membership.ExpiresAt }.Where(d => d is not null).Min();
                 result.Add(new(grant.Id, grant.Version, grant.Scope, permissions, grant.EffectiveAt > membership.EffectiveAt ? grant.EffectiveAt : membership.EffectiveAt, expiry));
             }
-            await authorization.FenceAsync(actor, [], tx, token); ProposeAuthority(actor, snapshot); return result.ToImmutable();
+            await authorization.FenceAsync(actor, [], tx, token); ProposeAuthority(actor, snapshot);
+            var names = await AccessAdministrationService.ScopeNamesAsync(database, result.Select(row => row.Scope), tx, token);
+            return result.Select(row => row with { ScopeName = names(row.Scope) }).ToImmutableArray();
         }, ct);
     }
     public async Task<TemporaryDelegationPage> ListAsync(ActorContext actor, long? beforeId = null, CancellationToken ct = default) {
