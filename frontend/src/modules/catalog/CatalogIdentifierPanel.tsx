@@ -2,6 +2,7 @@
 import {useCallback, useEffect, useRef, useState} from 'react';
 import {RequestNotSentError} from '../../api/client';
 import {AccessFailure} from '../administration/workflow';
+import {catalogMessage} from './catalog-editor-state';
 import {ownerKey, type CatalogSku} from './catalog-workflow';
 import {IdentifierJournal, createCatalogIdentifierGateway, identifierCommand, identifierJournalPrefix, identifierReference,
   type CatalogIdentifierView, type IdentifierCommand, type IdentifierReference, type IdentifierResult} from './catalog-identifier-client';
@@ -29,6 +30,7 @@ export type CatalogIdentifierRecovery = ReturnType<typeof useCatalogIdentifierRe
 function message(error: unknown) {
   if (error instanceof RequestNotSentError) return 'Permintaan belum dikirim. Periksa isian dan penyimpanan browser, lalu kirim lagi.';
   if (error instanceof AccessFailure && error.status === 403) return 'Izin pada cakupan ini perlu diperiksa kembali. Referensi hasil yang belum pasti tetap disimpan.';
+  if (error instanceof AccessFailure && error.code === 'catalog_identifier_conflict') return catalogMessage(error);
   if (error instanceof AccessFailure && error.status === 409) return 'Versi atau isi sumber berubah. Muat data terbaru; hasil permintaan asli yang belum pasti tetap perlu diperiksa.';
   return 'Hasil belum dapat dipastikan. Gunakan referensi asli pada bagian pemulihan kode; jangan membuat permintaan pengganti.';
 }
