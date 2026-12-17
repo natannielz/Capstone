@@ -6,7 +6,6 @@
 .tile[data-unavailable] { background: var(--muted); }
 .count { font-size: 28px; font-weight: 700; line-height: 32px; font-variant-numeric: tabular-nums; }
 .text { display: grid; gap: var(--space-1); min-width: 0; }
-.area { color: var(--muted-foreground); font-size: 13px; font-weight: 600; }
 .label { font-size: 16px; font-weight: 600; line-height: 24px; text-decoration: underline; text-decoration-color: transparent; text-underline-offset: 4px; }
 .tile:hover .label { text-decoration-color: currentColor; }
 .age { color: var(--muted-foreground); font-size: 13px; }

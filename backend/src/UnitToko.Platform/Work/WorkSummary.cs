@@ -5,11 +5,12 @@ using UnitToko.Platform.Authorization;
 namespace UnitToko.Platform.Work;
 
 /// <summary>What one owner queue reports from its first page. HasMore = more pages exist, so Count is a lower bound and OldestAt
-/// is "at least this old"; Count 0 with HasMore means nothing was waiting on page one but the rest is unchecked.</summary>
-public sealed record WorkCount(int Count, bool HasMore, DateTimeOffset? OldestAt);
+/// is "at least this old"; Count 0 with HasMore means nothing was waiting on page one but the rest is unchecked.
+/// DueOn is the earliest deadline already stored on the waiting records (null when the queue has none); with HasMore an unread page may hold an earlier one.</summary>
+public sealed record WorkCount(int Count, bool HasMore, DateTimeOffset? OldestAt, DateOnly? DueOn = null);
 
 /// <summary>One kind of waiting work for the actor, linked to the workspace that handles it. No business payload is exposed.</summary>
-public sealed record WorkItem(string Key, string Area, string Label, string Href, int Count, bool HasMore, DateTimeOffset? OldestAt, bool Unavailable = false);
+public sealed record WorkItem(string Key, string Area, string Label, string Href, int Count, bool HasMore, DateTimeOffset? OldestAt, bool Unavailable = false, DateOnly? DueOn = null);
 
 /// <summary>Owned by one domain; reads only through that domain's own authorised queue service.</summary>
 public interface IWorkSource
@@ -59,12 +60,12 @@ public sealed class WorkSummaryService(IEnumerable<IWorkSource> sources, IWorkPe
             ct.ThrowIfCancellationRequested();
             try {
                 if (await source.ReadAsync(actor, ct) is { } work && (work.Count > 0 || work.HasMore))
-                    items.Add(new(source.Key, source.Area, source.Label, source.Href, work.Count, work.HasMore, work.OldestAt));
+                    items.Add(new(source.Key, source.Area, source.Label, source.Href, work.Count, work.HasMore, work.OldestAt, DueOn: work.DueOn));
             }
             catch (AuthorizationDeniedException error) when (IsSessionDenial(error)) { throw; }
             catch (OperationCanceledException) when (ct.IsCancellationRequested) { throw; }
             catch (Exception) { items.Add(new(source.Key, source.Area, source.Label, source.Href, 0, false, null, Unavailable: true)); }
         }
-        return [.. items.OrderBy(item => item.Unavailable).ThenBy(item => item.OldestAt is null).ThenBy(item => item.OldestAt).ThenBy(item => item.Key, StringComparer.Ordinal)];
+        return [.. items.OrderBy(item => item.Unavailable).ThenBy(item => item.DueOn is null).ThenBy(item => item.DueOn).ThenBy(item => item.OldestAt is null).ThenBy(item => item.OldestAt).ThenBy(item => item.Key, StringComparer.Ordinal)];
     }
 }

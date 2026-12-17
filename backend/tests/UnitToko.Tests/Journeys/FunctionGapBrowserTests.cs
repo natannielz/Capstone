@@ -72,7 +72,7 @@ public sealed class FunctionGapBrowserTests(MongoFixture fixture, ITestOutputHel
             Assert.Equal(0L, UnitToko.Platform.Inventory.InventoryBson.ReadBalance(balance).Balance.Reserved);
         });
 
-    /// <summary>J11: every staff role template signs in to one shell. Its home and sidebar agree, waiting work is ordered by age,
+    /// <summary>J11: every staff role template signs in to one shell. Its home and sidebar agree, waiting work is ordered by deadline and then by age,
     /// a decision is confirmed in its review panel, and every page fits 390, 768 and 1280 px. The personas hold the template with
     /// its suggested grants, so a page a role is offered but cannot read fails here.</summary>
     [LocalStockBrowserFact]
@@ -89,8 +89,21 @@ public sealed class FunctionGapBrowserTests(MongoFixture fixture, ITestOutputHel
                 actors["staf-" + role] = await data.Base.AddActorAsync(id++, CatalogAuthoringTestData.Shop,
                     [.. RoleTemplates.Materialize(role, [], RoleTemplates.Suggestions[role]).Permissions]);
             await PersonTestData.SeedDistinctPeopleAsync(data.Database, data.Clock, [.. actors.Where(pair => pair.Key.StartsWith("staf-", StringComparison.Ordinal)).Select(pair => pair.Value.UserId)]);
-            return new(_ => { }, _ => Task.FromResult<object?>(null));
+            // Only the payment queue stores a deadline (its invoice due date) and this world has no invoice, so two probe queues stand in for
+            // it: the one due sooner has waited the shortest, the one due later the longest, both on pages the store head can open.
+            var today = UnitToko.Modules.Accounting.AccountingCalendar.BusinessDate(data.Clock.UtcNow);
+            return new(services => {
+                services.AddSingleton<UnitToko.Platform.Work.IWorkSource>(new DeadlineProbe("probe.due-later-waiting-longest", "Uji tenggat lebih lambat, menunggu paling lama", "/fulfillment/shipments", data.Clock.UtcNow.AddDays(-10), today.AddDays(9)));
+                services.AddSingleton<UnitToko.Platform.Work.IWorkSource>(new DeadlineProbe("probe.due-sooner-waiting-shortest", "Uji tenggat lebih cepat, menunggu paling singkat", "/catalog/prices", data.Clock.UtcNow.AddHours(-1), today.AddDays(-2)));
+            }, _ => Task.FromResult<object?>(null));
         });
+    }
+
+    private sealed class DeadlineProbe(string key, string label, string href, DateTimeOffset waitingSince, DateOnly dueOn) : UnitToko.Platform.Work.IWorkSource
+    {
+        public string Key => key; public string Area => "probe"; public string Label => label; public string Href => href;
+        public bool AvailableTo(Func<string, bool> allowed) => allowed(Permissions.StockAdjustApprove);
+        public Task<UnitToko.Platform.Work.WorkCount?> ReadAsync(ActorContext actor, CancellationToken ct) => Task.FromResult<UnitToko.Platform.Work.WorkCount?>(new(1, false, waitingSince, dueOn));
     }
 
     /// <summary>F-013: pemohon composes and sends a branch request (PT-); peninjau-toko accepts it; a second one is rejected and

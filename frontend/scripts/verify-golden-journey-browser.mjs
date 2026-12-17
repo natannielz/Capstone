@@ -831,15 +831,24 @@ async function staffWorkspaces() {
     await panel.getByRole('button', { name: 'Konfirmasi persetujuan belanja', exact: true }).click();
     await panel.getByText('Peninjauan selesai atau tidak ada cadangan yang dapat dibatalkan.', { exact: true }).waitFor();
   });
-  await step('W3', 'kepala toko', 'sees the order and the branch request in one queue, the longest waiting first', async () => {
+  await step('W3', 'kepala toko', 'sees the queues by earliest deadline first, then the longest waiting', async () => {
     const reading = kepala.page.waitForResponse(response => new URL(response.url()).pathname === '/api/v1/work/summary/query' && response.status() === 200);
     await home(kepala); const { items } = await (await reading).json();
-    const waiting = items.filter(item => !item.unavailable && item.oldestAt !== null).map(item => Date.parse(item.oldestAt));
+    const dated = items.filter(item => !item.unavailable && item.dueOn !== null), undated = items.filter(item => !item.unavailable && item.dueOn === null && item.oldestAt !== null);
     assert.deepEqual(items.filter(item => item.unavailable).map(item => item.key), [], 'Every visible queue answers');
-    assert.ok(waiting.length >= 2, 'Both the order and ' + request + ' wait: ' + JSON.stringify(items));
-    assert.deepEqual(waiting, [...waiting].sort((left, right) => left - right), 'The longest waiting work comes first');
+    assert.ok(dated.length >= 2 && undated.length >= 2, 'Two queues with a deadline, and the order and ' + request + ' without: ' + JSON.stringify(items));
+    // The queue due sooner has waited the shortest, so the order differs from waiting order: the deadline decides.
+    assert.ok(Date.parse(dated[0].oldestAt) > Date.parse(dated[1].oldestAt) && dated[0].dueOn < dated[1].dueOn, 'The deadline order differs from the waiting order');
+    assert.deepEqual(items.map(item => item.key), [...dated, ...undated].map(item => item.key), 'Queues with a deadline come first, the rest follow');
+    assert.deepEqual(dated.map(item => item.dueOn), dated.map(item => item.dueOn).sort(), 'The earliest deadline comes first');
+    const waiting = undated.map(item => Date.parse(item.oldestAt));
+    assert.deepEqual(waiting, [...waiting].sort((left, right) => left - right), 'Without a deadline the longest waiting work comes first');
     const shown = await queue(kepala).getByRole('link').evaluateAll(links => links.map(link => new URL(link.href).pathname));
-    assert.deepEqual(shown, items.map(item => item.href)); await capture(kepala.page, 'W3-queue');
+    assert.deepEqual(shown, items.map(item => item.href), 'The screen shows the queues in the same order');
+    const text = await queue(kepala).innerText();
+    assert.match(text, /Tenggat \d+ \w+ \d{4}, terlambat 2 hari/, 'Lateness is written in words'); assert.match(text, /Tenggat \d+ \w+ \d{4}, sisa 9 hari/); assert.doesNotMatch(text, /\b(orders|finance|fulfillment|probe)\b/, 'No English area names on the tiles');
+    await capture(kepala.page, 'W3-queue'); await kepala.page.setViewportSize({ width: 390, height: 844 }); await capture(kepala.page, 'W3-queue-phone');
+    await kepala.page.setViewportSize({ width: 1280, height: 900 });
   });
   await step('W4', 'kepala toko', 'opens the order from Pekerjaan saya, picks it by number and confirms inside the review panel', async () => {
     const reviews = queue(kepala).locator('a[href="/ordering/reviews"]'); await reviews.click(); await kepala.page.waitForURL(url => url.pathname === '/ordering/reviews');

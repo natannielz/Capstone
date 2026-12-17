@@ -23013,6 +23013,8 @@ export interface components {
             area: string;
             /** Format: int32 */
             count: number | string;
+            /** Format: date */
+            dueOn: null | string;
             hasMore: boolean;
             href: string;
             key: string;
