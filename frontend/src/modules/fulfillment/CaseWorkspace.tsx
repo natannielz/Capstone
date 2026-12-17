@@ -9,6 +9,7 @@ import { AccessFailure, MutationLedger, accessMessage } from '../administration/
 import { AdministrationNavigation } from '../administration/AdministrationNavigation';
 import { OperationRecovery, useOperationRecovery } from '../administration/OperationRecovery';
 import { submitTrackedRequest } from '../administration/operation-journal';
+import { createInvoiceGateway, invoiceNumber, type Invoice } from '../billing/invoice-client';
 import { createCaseGateway, prepareCase, type AfterSalesCase, type CaseResult, type CaseSource } from './case-client';
 import { CaseDecisionPanel } from './CaseDecisionPanel';
 import { CaseReturnPanel } from './CaseReturnPanel';
@@ -27,6 +28,8 @@ import common from '../administration/access.module.css';
 import local from './fulfillment.module.css';
 import { SessionAccessState } from "@/components/workspace-kit/session-access-state";
 import { recordNumber } from '@/lib/document-numbers';
+import { formatDate } from '@/lib/format';
+import { orderAmount } from '../ordering/order-quote-client';
 import { Button } from '@/components/workspace-kit/button';
 import { PageHeader } from '@/components/workspace-kit/page-header';
 import { StateView } from '@/components/workspace-kit/state-view';
@@ -77,6 +80,7 @@ function CaseDesk({ account, fresh, onDenied }: { account: Account; fresh: boole
   const [payouts] = useState(createRefundPayoutGateway), canRecordPayout = canRecordRefundPayout(account.actions);
   const [settlements] = useState(createRefundSettlementGateway), canVerifyPayout = canVerifyRefundSettlement(account.actions);
   const [page, setPage] = useState<{ items: AfterSalesCase[]; hasMore: boolean }>({ items: [], hasMore: false }), [before, setBefore] = useState<string | null>(null), [refresh, setRefresh] = useState(0);
+  const [invoices] = useState(createInvoiceGateway), [pickable, setPickable] = useState<{ items: readonly Invoice[]; hasMore: boolean } | null>(null), canPick = account.actions.includes('invoice.read');
   const [invoiceId, setInvoiceId] = useState(''), [source, setSource] = useState<CaseSource | null>(null), [quantities, setQuantities] = useState<Record<string, string>>({});
   const [issue, setIssue] = useState('damaged'), [reason, setReason] = useState(''), [review, setReview] = useState<ReturnType<typeof prepareCase> | null>(null), [consent, setConsent] = useState(false);
   const [selected, setSelected] = useState<AfterSalesCase | null>(null), [result, setResult] = useState<CaseResult | null>(null), [error, setError] = useState<unknown>(null);
@@ -93,6 +97,14 @@ function CaseDesk({ account, fresh, onDenied }: { account: Account; fresh: boole
     try { const value = await gateway.list(account.actorId, before, controller.signal); if (active && current()) setPage(value); }
     catch (failure) { if (active && current()) { setError(failure); onDenied(failure); } } finally { if (active) setBusy(false); }
   }); return () => { active = false; controller.abort(); }; }, [gateway, account.actorId, before, refresh, canRead, current, onDenied]);
+  // Staff pick the invoice by its number from the invoice list they already may read; an invoice opened from the billing page is kept in the list even when it is older than the first page.
+  useEffect(() => { if (!canRequest || !canPick) return; let active = true; void (async () => {
+    try {
+      const link = new URL(window.location.href).searchParams.get('invoice'), first = await invoices.list(account.actorId);
+      const linked = link && !first.items.some(item => item.id === link) ? await invoices.read(account.actorId, link).catch(() => null) : null;
+      if (active && current()) setPickable({ items: linked ? [linked, ...first.items] : first.items, hasMore: first.hasMore });
+    } catch (failure) { if (active && current()) { setError(failure); onDenied(failure); } }
+  })(); return () => { active = false; }; }, [invoices, account.actorId, canRequest, canPick, current, onDenied]);
   useEffect(() => { if (review || selected) heading.current?.focus(); }, [review, selected]);
   // The row button that started a read shows it is busy until the record arrives (§8).
   const [opening, setOpening] = useState<string | null>(null);
@@ -154,8 +166,11 @@ function CaseDesk({ account, fresh, onDenied }: { account: Account; fresh: boole
     {result && <p role="status">Pengajuan keluhan {recordNumber('case', result.caseId)} tercatat untuk invoice {result.invoiceId}. Buka rincian untuk memeriksa keputusan terbaru. Penyelesaian mengikuti pemeriksaan dan persetujuan yang berlaku.</p>}
     {canRequest && !source && !review && <Section title="Pilih penjualan" label="Sumber keluhan">
       {account.actions.includes('invoice.read') && <p>Buka invoice melalui <Link href="/billing/invoices">halaman tagihan</Link>, lalu pilih Laporkan masalah barang.</p>}
-      <form onSubmit={event => { event.preventDefault(); void load(); }}><label>Nomor ID invoice<input required inputMode="numeric" pattern="[1-9][0-9]*" maxLength={19} disabled={locked} value={invoiceId} onChange={event => setInvoiceId(event.target.value)} /></label>
-        <Button type="submit" variant="primary" disabled={locked}>Periksa barang pada invoice</Button></form></Section>}
+      <form onSubmit={event => { event.preventDefault(); void load(); }}>{canPick ? <><label>Invoice<select required disabled={locked} value={invoiceId} onChange={event => setInvoiceId(event.target.value)}><option value="">Pilih invoice</option>
+          {(pickable?.items ?? []).map(item => <option key={item.id} value={item.id}>{`${invoiceNumber(item)} · ${item.detail.buyerName} · terbit ${formatDate(item.detail.issueDate)} · ${orderAmount('IDR', item.detail.total)}`}</option>)}</select></label>
+          {pickable?.hasMore && <Button type="button" variant="secondary" disabled={locked} onClick={() => void perform(async () => { const next = await invoices.list(account.actorId, pickable.items.at(-1)!.id); if (current()) setPickable({ items: [...pickable.items, ...next.items], hasMore: next.hasMore }); })}>Muat invoice yang lebih lama</Button>}</>
+          : <p>Daftar invoice membutuhkan izin membaca invoice. Buka invoice dari halaman tagihan, lalu pilih Laporkan masalah barang.</p>}
+        <Button type="submit" variant="primary" disabled={locked || !invoiceId || canPick && !pickable?.items.some(item => item.id === invoiceId)}>Periksa barang pada invoice</Button></form></Section>}
     {source && !review && <Section title="Laporkan masalah barang" label="Pengajuan keluhan"><p>Invoice {source.number} · {source.buyerName} · {source.sellerName}</p>
       <form onSubmit={event => { event.preventDefault(); preview(); }}><label>Jenis masalah<select disabled={locked} value={issue} onChange={event => setIssue(event.target.value)}>{Object.entries(issues).map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></label>
         <MoreText>Isi jumlah satuan dasar hanya untuk barang yang bermasalah. Kosongkan barang lainnya. Jumlah tidak boleh melebihi penerimaan pada invoice ini.</MoreText>

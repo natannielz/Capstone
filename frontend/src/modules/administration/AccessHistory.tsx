@@ -7,7 +7,7 @@ import { describeScope, validReference } from "../organizations/access-scope";
 import { createAccessGateway } from "./access-client";
 import { AdministrationNavigation } from "./AdministrationNavigation";
 import { OperationRecovery, useOperationRecovery } from "./OperationRecovery";
-import { AccessFailure, accessMessage } from "./workflow";
+import { AccessFailure, accessMessage, accessStatusLabel } from "./workflow";
 import { canReadAccessHistory } from "../identity/identity-workflow";
 import styles from "./access.module.css";
 import { formatDateTime } from "@/lib/format";
@@ -75,7 +75,7 @@ export function AccessHistory() {
             <p>{item.scope ? describeScope(item.scope) : "Cakupan riwayat lama tidak dapat dipastikan"}</p><Facts items={[
               { term: "Pelaksana", value: <>Akun {item.actorId}</> }, { term: "Referensi subjek", value: item.subjectId },
               { term: "Data terkait", value: item.resourceId ?? "—" }, { term: "Perubahan versi", value: <>{item.beforeVersion ?? "—"} → {item.afterVersion ?? "—"}</> }]} />
-            <p className={styles.preserve}>{item.reason}</p><small>Catatan {item.id}{item.status ? ` · ${item.status}` : ""}</small>
+            <p className={styles.preserve}>{item.reason}</p><small>Catatan {item.id}{item.status ? ` · ${accessStatusLabel(item.status)}` : ""}</small>
           </li>)}
         </ol>}
         <Pagination label="Halaman riwayat" start={offset + 1} end={offset + page.items.length} total={Number(page.total)} disabled={busy}

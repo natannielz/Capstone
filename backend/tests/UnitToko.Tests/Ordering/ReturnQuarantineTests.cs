@@ -51,6 +51,21 @@ public sealed class ReturnQuarantineTests(MongoFixture fixture)
         foreach (var table in names) Assert.Equal(before[table], await Business(table));
     }
     [Fact]
+    public async Task Earlier_receipts_page_back_from_a_receipt_number_with_the_read_permission_and_stay_closed_to_another_owner() {
+        await using var data = await PaymentDraftData.CreateAsync(fixture); var (service, id, line) = await Setup(data); var reviewer = data.Invoice.Finance; var buyer = data.Invoice.Order.Buyer;
+        var input = new ReturnedStockInput("Satu barang diterima", [new(line.ReceiptId.Value, line.SkuId.Value, 1, "opened")]);
+        var first = await service.ReadReturnsAsync(reviewer, id, true); await service.ReceiveReturnAsync(reviewer, id, 0, first.Binding, input, CatalogPriceTestData.Meta("cr-earlier-1"));
+        var second = await service.ReadReturnsAsync(reviewer, id, true); await service.ReceiveReturnAsync(reviewer, id, 1, second.Binding, input, CatalogPriceTestData.Meta("cr-earlier-2"));
+        var recent = (await service.ReadReturnsAsync(buyer, id)).Recent; var page = await service.ReadEarlierReturnsAsync(buyer, id, 2);
+        Assert.Equal(1, Assert.Single(page.Items).Revision); Assert.Equal(recent[1].Id, page.Items[0].Id); Assert.False(page.HasEarlier);
+        Assert.Equal(2, (await service.ReadEarlierReturnsAsync(buyer, id, 3)).Items.Length);
+        await Assert.ThrowsAsync<UnitToko.Modules.Contracts.DomainValidationException>(() => service.ReadEarlierReturnsAsync(buyer, id, 1));
+        await Assert.ThrowsAsync<UnitToko.Modules.Contracts.DomainValidationException>(() => service.ReadEarlierReturnsAsync(buyer, id, 9));
+        var stranger = await data.Invoice.Order.Prices.Catalog.ActorAsync(99901, CatalogAuthoringTestData.OtherOwner, Permissions.CaseRead);
+        await Assert.ThrowsAsync<AuthorizationDeniedException>(() => service.ReadEarlierReturnsAsync(stranger, id, 2));
+        await Assert.ThrowsAsync<AuthorizationDeniedException>(() => service.ReadReturnsAsync(stranger, id));
+    }
+    [Fact]
     public async Task Concurrent_receipts_have_one_winner_and_missing_middle_history_cannot_be_recreated_or_reported_as_empty() {
         await using var data = await PaymentDraftData.CreateAsync(fixture); var (service, id, line) = await Setup(data); var actor = data.Invoice.Finance;
         var source = await service.ReadReturnsAsync(actor, id, true); var input = new ReturnedStockInput("Diterima untuk pemeriksaan", [new(line.ReceiptId.Value, line.SkuId.Value, 1, "uninspected")]);

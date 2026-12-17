@@ -833,6 +833,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/billing/cases/{id}/refund-payouts/query": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["ListRefundSettlementPayouts"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/billing/cases/{id}/returns/{returnId}/entitlement": {
         parameters: {
             query?: never;
@@ -4059,6 +4075,22 @@ export interface paths {
         get?: never;
         put?: never;
         post: operations["ReadAfterSalesResolutionRequest"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/fulfillment/cases/{id}/returns/earlier/query": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["ReadEarlierAfterSalesReturns"];
         delete?: never;
         options?: never;
         head?: never;
@@ -12436,6 +12468,14 @@ export interface components {
             recent: components["schemas"]["AfterSalesReturnReceiptDto"][];
             revision: string;
         };
+        AfterSalesReturnEarlierDto: {
+            hasMore: boolean;
+            items: components["schemas"]["AfterSalesReturnReceiptDto"][];
+        };
+        AfterSalesReturnEarlierRequestDto: {
+            beforeRevision: string;
+            purpose: string;
+        };
         AfterSalesReturnLimitDto: {
             authorizedBaseUnits: string;
             receiptId: components["schemas"]["LongId"];
@@ -19733,6 +19773,26 @@ export interface components {
             beneficiaryVerificationReference: string;
             transferVerificationReference: string;
         };
+        RefundSettlementPayoutItemDto: {
+            amount: string;
+            beneficiaryName: string;
+            payoutId: components["schemas"]["LongId"];
+            /** Format: date-time */
+            recordedAt: string;
+            returnId: components["schemas"]["LongId"];
+            /** Format: date */
+            transferDate: string;
+            transferReference: string;
+            verified: boolean;
+        };
+        RefundSettlementPayoutListDto: {
+            hasMore: boolean;
+            items: components["schemas"]["RefundSettlementPayoutItemDto"][];
+        };
+        RefundSettlementPayoutListRequestDto: {
+            beforeId: null | components["schemas"]["LongId"];
+            purpose: string;
+        };
         RefundSettlementPreviewDto: {
             binding: string;
             debit: components["schemas"]["RefundSettlementDebitDto"];
@@ -26997,6 +27057,82 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["StatementProfilesDto"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ApiProblem"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ApiProblem"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ApiProblem"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ApiProblem"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ApiProblem"];
+                };
+            };
+        };
+    };
+    ListRefundSettlementPayouts: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Fresh same-origin anti-forgery token from GET /api/v1/identity/csrf; the matching cookie and exact Origin are also required when identity is enabled. */
+                "X-CSRF-Token": string;
+                /** @description The account reference that reviewed this request. Compared with the verified session; never used to authenticate. */
+                "X-Expected-Actor-Id": string;
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RefundSettlementPayoutListRequestDto"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RefundSettlementPayoutListDto"];
                 };
             };
             /** @description Bad Request */
@@ -43586,6 +43722,82 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ReturnResolutionDto"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ApiProblem"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ApiProblem"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ApiProblem"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ApiProblem"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ApiProblem"];
+                };
+            };
+        };
+    };
+    ReadEarlierAfterSalesReturns: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Fresh same-origin anti-forgery token from GET /api/v1/identity/csrf; the matching cookie and exact Origin are also required when identity is enabled. */
+                "X-CSRF-Token": string;
+                /** @description The account reference that reviewed this request. Compared with the verified session; never used to authenticate. */
+                "X-Expected-Actor-Id": string;
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AfterSalesReturnEarlierRequestDto"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AfterSalesReturnEarlierDto"];
                 };
             };
             /** @description Bad Request */

@@ -6,7 +6,7 @@ import Link from "next/link";
 import type { components } from "../../api/generated/schema";
 import { describeScope, localDateTime, scopeKindLabels, toIsoDate, validReference, type ScopeKind } from "../organizations/access-scope";
 import { commandOperations, createAccessGateway, identitySuspensionReason, identitySuspensionTarget, type AccessSubject, type ChangeAction } from "./access-client";
-import { AccessFailure, accessMessage, MutationLedger, PreviewSession, stableContent, type GrantRequest, type Scope } from "./workflow";
+import { AccessFailure, accessMessage, accessStatusLabel, MutationLedger, PreviewSession, stableContent, type GrantRequest, type Scope } from "./workflow";
 import { submitTrackedRequest } from "./operation-journal";
 import { OperationRecovery, useOperationRecovery } from "./OperationRecovery";
 import { AdministrationNavigation } from "./AdministrationNavigation";
@@ -353,19 +353,19 @@ export function AccessAdministration() {
           <Button variant="secondary" type="submit" disabled={locked || suspensionPending || !validReference(subjectReference)}>Tampilkan akun</Button>
         </form>
         {subject && <div className={styles.subjectSummary}>
-          <p><strong>Akun {subject.userId}</strong> <Badge status={subject.status === "suspended" ? "Dinonaktifkan" : statusLabel(subject.status)} /></p>
+          <p><strong>Akun {subject.userId}</strong> <Badge status={subject.status === "suspended" ? "Dinonaktifkan" : accessStatusLabel(subject.status)} /></p>
           {subject.status === "suspended" && <p className={styles.help}>Akun ini tidak dapat masuk atau menggunakan izin di bawah. Keanggotaan dan izin tetap tercatat untuk peninjauan petugas.</p>}
           {suspensionTarget && <div className="ui-actions"><Button variant="danger" type="button" disabled={locked || suspensionPending} onClick={() => {
             setPendingAction({ ...suspensionTarget, label: `Nonaktifkan akun ${suspensionTarget.id}` }); setSelected(null); setDecisionReason(""); setSuspensionConfirmed(false); setError(null); setMessage("");
           }}>Nonaktifkan akun</Button></div>}
           <div className={styles.accessLists}>
             <section><h3>Keanggotaan</h3>{subject.memberships.length === 0 && <p>Belum ada keanggotaan yang dapat ditampilkan.</p>}
-              <ul>{subject.memberships.map(item => <li key={item.id}><div><strong>Keanggotaan {item.id}</strong><p>{describeScope(item.scope)}</p><small>{statusLabel(item.status)}</small><Validity effectiveAt={item.effectiveAt} expiresAt={item.expiresAt} /></div>
+              <ul>{subject.memberships.map(item => <li key={item.id}><div><strong>Keanggotaan {item.id}</strong><p>{describeScope(item.scope)}</p><small>{accessStatusLabel(item.status)}</small><Validity effectiveAt={item.effectiveAt} expiresAt={item.expiresAt} /></div>
                 {item.allowedActions.includes("suspend") && <Button variant="danger" disabled={locked} onClick={() => { setPendingAction({ action: "suspendMembership", id: item.id, version: item.version, label: `Tangguhkan keanggotaan ${item.id}` }); setSelected(null); }}>Tangguhkan</Button>}
               </li>)}</ul>
             </section>
             <section><h3>Izin yang tercatat</h3>{subject.grants.length === 0 && <p>Belum ada izin akses yang dapat ditampilkan.</p>}
-              <ul>{subject.grants.map(item => <li key={item.id}><div><strong>{grantProfileLabel(item.templateId, catalog.roles)}</strong><p>{item.templateId === "historical-read" ? historicalScopeLabel(item.scope) : describeScope(item.scope)}</p><small>{statusLabel(item.status)} · Izin {item.id}</small><Validity effectiveAt={item.effectiveAt} expiresAt={item.expiresAt} />
+              <ul>{subject.grants.map(item => <li key={item.id}><div><strong>{grantProfileLabel(item.templateId, catalog.roles)}</strong><p>{item.templateId === "historical-read" ? historicalScopeLabel(item.scope) : describeScope(item.scope)}</p><small>{accessStatusLabel(item.status)} · Izin {item.id}</small><Validity effectiveAt={item.effectiveAt} expiresAt={item.expiresAt} />
                 <details className={styles.recordedPermissions}><summary>Lihat izin dan wewenang</summary><PermissionList permissions={item.permissions} />{item.templateId === "historical-read" ? <HistoricalReadNotice scope={item.scope} /> : <><h3>Wewenang pemberian izin</h3><DelegationList permissions={item.delegablePermissions} /></>}</details></div>
                 {item.allowedActions.includes("revoke") && <Button variant="danger" disabled={locked} onClick={() => { setPendingAction({ action: "revokeGrant", id: item.id, version: item.version, label: `Cabut ${item.templateId === "historical-read" ? "akses baca riwayat" : "izin"} ${item.id}` }); setSelected(null); }}>Cabut izin</Button>}
               </li>)}</ul>
@@ -384,7 +384,7 @@ export function AccessAdministration() {
           <DataList label="Antrian pengajuan" items={proposals} getKey={item => item.id} disabled={locked} selectedKey={selected}
             empty={{ title: "Tidak ada pengajuan dalam cakupan Anda pada halaman ini." }} onSelect={item => { setSelected(item.id); setPendingAction(null); setError(null); }}
             renderTitle={item => <>{item.kind === "membership" ? "Keanggotaan" : item.templateId === "historical-read" ? historicalGrantLabel : "Izin akses"} untuk akun {item.subjectId}</>}
-            renderBadge={item => <Badge status={statusLabel(item.status)} />}
+            renderBadge={item => <Badge status={accessStatusLabel(item.status)} />}
             renderMeta={item => <>{item.templateId === "historical-read" ? historicalScopeLabel(item.scope) : describeScope(item.scope)} · Pengajuan {item.id}</>}
             pagination={{ label: "Halaman pengajuan", start: offset + 1, end: offset + proposals.length, hasPrevious: offset > 0, hasNext: proposals.length >= 25 && offset < 9975, disabled: locked,
               onPrevious: () => { setSelected(null); setPageState("loading"); setOffset(value => Math.max(0, value - 25)); },
@@ -476,7 +476,7 @@ export function AccessAdministration() {
 function ProposalDetails({ proposal, catalog, disabled, onApprove, onDecision }: { proposal: Proposal; catalog: Schemas["AccessCatalogDto"]; disabled: boolean; onApprove: () => void; onDecision: (action: "rejectProposal" | "withdrawProposal") => void }) {
   return <div className="ui-form"><h2>Pengajuan {proposal.id}</h2><Facts items={[
     { term: "Akun penerima", value: proposal.subjectId }, { term: "Diajukan oleh", value: <>Akun {proposal.requestedBy}</> },
-    { term: "Status", value: statusLabel(proposal.status) }, { term: "Diajukan pada", value: formatDateTime(proposal.createdAt) },
+    { term: "Status", value: accessStatusLabel(proposal.status) }, { term: "Diajukan pada", value: formatDateTime(proposal.createdAt) },
     ...(proposal.templateId ? [{ term: proposal.templateId === "historical-read" ? "Profil izin" : "Peran awal", value: grantProfileLabel(proposal.templateId, catalog.roles) }] : [])]} />
   <ProposalReview proposal={proposal} />
     {proposal.allowedActions.includes("approve") ? <><p className={styles.help}>Persetujuan hanya berlaku untuk cakupan dan izin pada pengajuan ini. Izin terbaru serta independensi akun diperiksa saat disimpan.</p><div className="ui-actions"><Button variant="primary" disabled={disabled} onClick={onApprove}>Tinjau dan setujui</Button></div></>
@@ -531,7 +531,6 @@ function ScopeFields({ value, onChange }: { value: Scope; onChange: (scope: Scop
 }
 
 function toggle(value: string, values: string[], update: (values: string[]) => void) { update(values.includes(value) ? values.filter(item => item !== value) : [...values, value]); }
-function statusLabel(value: string) { return ({ active: "Aktif", pending: "Menunggu persetujuan", approved: "Disetujui", suspended: "Ditangguhkan", revoked: "Dicabut", rejected: "Ditolak", withdrawn: "Ditarik pengaju" } as Record<string, string>)[value] ?? value; }
 
 function suspensionMessage(error: unknown): string {
   if (error instanceof AccessFailure) {

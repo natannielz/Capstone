@@ -9,6 +9,7 @@ import type { AfterSalesCase } from './case-client';
 import { createReturnGateway, type ReturnView } from './return-client';
 import { canRecordRefundPayout, createRefundPayoutGateway, prepareRefundPayoutDraft, prepareRefundPayoutRecord,
   type ApprovedRefundView, type RefundPayoutPreview, type RefundPayoutView } from './refund-payout-client';
+import { ReturnReceiptSelect, useEarlierReturns } from './ReturnReceiptSelect';
 import styles from '../administration/access.module.css';
 import { formatDateTime } from '@/lib/format';
 import { recordNumber } from '@/lib/document-numbers';
@@ -43,7 +44,7 @@ function PayoutStatus({ payout, settlement }: { payout: NonNullable<ApprovedRefu
 export function RefundPayoutPanel(props: Props) {
   const { actorId, owner, actions, locked, fresh, current, onBusyChange, onDenied, onSettled } = props;
   const [returns] = useState(createReturnGateway), [gateway] = useState(createRefundPayoutGateway);
-  const [physical, setPhysical] = useState<ReturnView | null>(null), [returnId, setReturnId] = useState(''), [olderId, setOlderId] = useState('');
+  const [physical, setPhysical] = useState<ReturnView | null>(null), [returnId, setReturnId] = useState(''), earlier = useEarlierReturns();
   const [opened, setOpened] = useState<ApprovedRefundView | null>(null), [error, setError] = useState<unknown>(null), [busy, setBusy] = useState(false);
   const alive = useRef(false), pending = useRef(false);
   useEffect(() => { alive.current = true; return () => { alive.current = false; onBusyChange(false); }; }, [onBusyChange]);
@@ -57,11 +58,11 @@ export function RefundPayoutPanel(props: Props) {
     <MoreText>Gunakan persetujuan refund yang sudah menyisihkan dana. Pencatatan ini menyimpan rincian dan bukti transfer untuk pemeriksaan bank independen; saldo dana tersedia tetap sama.</MoreText>
     {!fresh && <p role="status">Verifikasi dua langkah terbaru diperlukan. <Link href="/identity/account?operation=disbursement.record&returnPath=%2Ffulfillment%2Fcases">Verifikasi dua langkah untuk mencatat refund</Link></p>}
     {error !== null && <p role="alert">{message(error)}</p>}{busy && <p role="status">Memeriksa persetujuan refund…</p>}
-    <button className={styles.secondary} disabled={locked || busy || !fresh} onClick={() => void work(async () => { const value = await returns.read(actorId, owner); if (alive.current && current()) { setPhysical(value); setReturnId(value.recent[0]?.id ?? ''); setOlderId(''); setOpened(null); } })}>Muat retur untuk pencatatan refund</button>
-    {physical && <form onSubmit={event => { event.preventDefault(); const selected = olderId || returnId; if (selected && fresh) void work(async () => { setOpened(null); const value = await gateway.approved(actorId, owner, selected); if (alive.current && current()) setOpened(value); }); }}>
-      {physical.recent.length ? <label>Penerimaan barang retur untuk refund<select required value={returnId} disabled={locked || busy || !!olderId} onChange={event => { setReturnId(event.target.value); setOpened(null); }}>{physical.recent.map(row => <option key={row.id} value={row.id}>{row.id} · {formatDateTime(row.receivedAt)}</option>)}</select></label> : <p>Belum ada penerimaan retur.</p>}
-      {physical.hasEarlier && <label>ID penerimaan retur yang lebih lama untuk refund<input inputMode="numeric" pattern="[1-9][0-9]*" maxLength={19} value={olderId} disabled={locked || busy} onChange={event => { setOlderId(event.target.value); setOpened(null); }} /></label>}
-      <button className={styles.secondary} disabled={locked || busy || !fresh || !(olderId || returnId)}>Buka persetujuan refund</button></form>}
+    <button className={styles.secondary} disabled={locked || busy || !fresh} onClick={() => void work(async () => { const value = await returns.read(actorId, owner); if (alive.current && current()) { setPhysical(value); setReturnId(value.recent[0]?.id ?? ''); earlier.reset(value); setOpened(null); } })}>Muat retur untuk pencatatan refund</button>
+    {physical && <form onSubmit={event => { event.preventDefault(); const selected = returnId; if (selected && fresh) void work(async () => { setOpened(null); const value = await gateway.approved(actorId, owner, selected); if (alive.current && current()) setOpened(value); }); }}>
+      <ReturnReceiptSelect label="Penerimaan barang retur untuk refund" view={physical} earlier={earlier.items} hasEarlier={earlier.hasMore} value={returnId} disabled={locked || busy}
+        onChange={id => { setReturnId(id); setOpened(null); }} onLoadEarlier={() => void work(async () => { const before = earlier.oldest(physical); if (!before) return; const page = await returns.earlier(actorId, owner, before); if (alive.current && current()) earlier.append(page); })} />
+      <button className={styles.secondary} disabled={locked || busy || !fresh || !returnId}>Buka persetujuan refund</button></form>}
     {opened && (opened.approval === null ? <p role="status">Belum ada persetujuan refund untuk penerimaan ini.</p> : opened.payout ? <PayoutStatus payout={opened.payout} settlement={opened.settlement} /> : <PayoutDesk key={opened.approval.financialApprovalId} {...props} approved={opened} />)}
   </section>;
 }

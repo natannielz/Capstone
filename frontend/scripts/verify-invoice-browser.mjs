@@ -527,6 +527,12 @@ try {
   assert.equal(await buyer.page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true); await buyer.page.screenshot({ path: resolve(directory, 'invoice-buyer-mobile.png'), fullPage: true });
   if (config.afterSales) {
     await buyer.page.getByRole('link', { name: 'Laporkan masalah barang', exact: true }).click();
+    // J11 step 3: the invoice is chosen by its number from the invoice list; the one opened from the billing page is already selected and no id is typed.
+    const invoicePicker = buyer.page.getByRole('combobox', { name: /^Invoice/ }); await invoicePicker.waitFor();
+    await buyer.page.waitForFunction(() => /^\d+\/\d+\/\d{4}\/\d+ · /.test(document.querySelector('select option:checked')?.textContent ?? ''));
+    assert.equal(await buyer.page.getByLabel('Nomor ID invoice').count(), 0);
+    await buyer.page.waitForFunction(() => [...document.querySelectorAll('button')].some(button => button.textContent === 'Periksa barang pada invoice' && !button.disabled));
+    await buyer.page.screenshot({ path: resolve(directory, 'step3-case-invoice-picker.png'), fullPage: true });
     await buyer.page.getByRole('button', { name: 'Periksa barang pada invoice', exact: true }).click();
     const form = buyer.page.getByRole('region', { name: 'Pengajuan keluhan', exact: true }); await form.waitFor();
     await form.getByText(/Diterima: 6/).waitFor(); await form.getByLabel(/^Jumlah bermasalah/).fill('1');

@@ -19,6 +19,9 @@ public sealed record AfterSalesReturnLimitDto(LongId ReceiptId, LongId SkuId, Lo
 public sealed record AfterSalesReturnReceiptDto(LongId Id, string Revision, DateTimeOffset ReceivedAt, string PublicNote, ImmutableArray<ReturnedStockLineDto> Lines);
 public sealed record AfterSalesReturnDto(LongId CaseId, LongId InvoiceId, string Revision, string Binding, ImmutableArray<AfterSalesReturnLimitDto> Limits,
     ImmutableArray<AfterSalesReturnReceiptDto> Recent, bool HasEarlier);
+[JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
+public sealed record AfterSalesReturnEarlierRequestDto([property: JsonRequired] string Purpose, [property: JsonRequired] string BeforeRevision);
+public sealed record AfterSalesReturnEarlierDto(ImmutableArray<AfterSalesReturnReceiptDto> Items, bool HasMore);
 public sealed record AfterSalesReturnResultDto(LongId ReturnId, LongId CaseId, LongId InvoiceId, string Revision, DateTimeOffset ReceivedAt, string State, string Operation);
 public sealed record AfterSalesReturnRecoveryDto(string Status, AfterSalesReturnResultDto? Result);
 public static class AfterSalesReturnEndpoints
@@ -37,6 +40,11 @@ public static class AfterSalesReturnEndpoints
                 http.Response.Headers.ETag = "\"" + Number(view.Revision) + "\""; return TypedResults.Ok(View(view));
             }).WithName(receiving ? "PreviewAfterSalesReturnIntake" : "ReadAfterSalesReturns");
         }
+        group.MapPost("/earlier/query", async (string id, AfterSalesReturnEarlierRequestDto request, HttpContext http, AfterSalesCaseService service, CancellationToken ct) => {
+            Private(http); if (request.Purpose != "after-sales-return-earlier") throw ReturnedStockPolicy.Invalid();
+            var page = await service.ReadEarlierReturnsAsync(http.Features.Get<ResolvedActor>()!.Actor, LongId.Parse(id).Value, LongId.Parse(request.BeforeRevision).Value, ct);
+            return TypedResults.Ok(new AfterSalesReturnEarlierDto(Receipts(page.Items), page.HasEarlier));
+        }).WithName("ReadEarlierAfterSalesReturns");
         group.MapPost("", async (string id, AfterSalesReturnRequestDto request, HttpContext http, AfterSalesCaseService service,
             [FromHeader(Name = "Idempotency-Key")] string key, [FromHeader(Name = "If-Match")] string expected, CancellationToken ct) => {
             Private(http); if (request.Lines.IsDefaultOrEmpty || request.Lines.Length > 100 || request.Lines.Any(line => line is null)) throw ReturnedStockPolicy.Invalid();
@@ -52,8 +60,9 @@ public static class AfterSalesReturnEndpoints
     }
     private static AfterSalesReturnDto View(AfterSalesReturnView value) => new(value.CaseId, value.InvoiceId, Number(value.Revision), value.Binding,
         [.. value.Limits.Select(line => new AfterSalesReturnLimitDto(line.ReceiptId, line.SkuId, line.WarehouseId, Number(line.AuthorizedBaseUnits), Number(line.ReceivedBaseUnits)))],
-        [.. value.Recent.Select(row => new AfterSalesReturnReceiptDto(row.Id, Number(row.Revision), row.ReceivedAt, row.PublicNote,
-            [.. row.Lines.Select(line => new ReturnedStockLineDto(new(line.ReceiptId), new(line.SkuId), Number(line.ReceivedBaseUnits), line.ObservedCondition))]))], value.HasEarlier);
+        Receipts(value.Recent), value.HasEarlier);
+    private static ImmutableArray<AfterSalesReturnReceiptDto> Receipts(ImmutableArray<AfterSalesReturnReceipt> rows) => [.. rows.Select(row => new AfterSalesReturnReceiptDto(row.Id, Number(row.Revision), row.ReceivedAt, row.PublicNote,
+        [.. row.Lines.Select(line => new ReturnedStockLineDto(new(line.ReceiptId), new(line.SkuId), Number(line.ReceivedBaseUnits), line.ObservedCondition))]))];
     private static AfterSalesReturnResultDto Result(BsonDocument value) => new(new(value["returnId"].AsInt64), new(value["caseId"].AsInt64), new(value["invoiceId"].AsInt64), Number(value["revision"].AsInt64),
         new(value["receivedAt"].ToUniversalTime()), value["state"].AsString, value["operation"].AsString);
     private static string Number(long value) => value.ToString(System.Globalization.CultureInfo.InvariantCulture);
