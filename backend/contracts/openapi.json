@@ -102497,7 +102497,8 @@
           "actorId",
           "action",
           "reason",
-          "recordedAt"
+          "recordedAt",
+          "actorName"
         ],
         "type": "object",
         "properties": {
@@ -102519,6 +102520,12 @@
           "recordedAt": {
             "type": "string",
             "format": "date-time"
+          },
+          "actorName": {
+            "type": [
+              "null",
+              "string"
+            ]
           }
         },
         "additionalProperties": false
@@ -102795,7 +102802,10 @@
           "reason",
           "updatedAt",
           "allowedActions",
-          "taskReassignmentState"
+          "taskReassignmentState",
+          "sourceUserName",
+          "beneficiaryName",
+          "approvedByName"
         ],
         "type": "object",
         "properties": {
@@ -102842,6 +102852,24 @@
           },
           "taskReassignmentState": {
             "type": "string"
+          },
+          "sourceUserName": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "beneficiaryName": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "approvedByName": {
+            "type": [
+              "null",
+              "string"
+            ]
           }
         },
         "additionalProperties": false

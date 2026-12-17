@@ -13741,6 +13741,7 @@ export interface components {
         DelegationEventDto: {
             action: string;
             actorId: components["schemas"]["LongId"];
+            actorName: null | string;
             id: components["schemas"]["LongId"];
             reason: string;
             /** Format: date-time */
@@ -13810,12 +13811,15 @@ export interface components {
         DelegationSummaryDto: {
             allowedActions: string[];
             approvedBy: null | components["schemas"]["LongId"];
+            approvedByName: null | string;
+            beneficiaryName: null | string;
             id: components["schemas"]["LongId"];
             reason: string;
             request: components["schemas"]["DelegationRequestDto"];
             revision: string;
             sourceState: string;
             sourceUserId: components["schemas"]["LongId"];
+            sourceUserName: null | string;
             status: string;
             taskReassignmentState: string;
             /** Format: date-time */

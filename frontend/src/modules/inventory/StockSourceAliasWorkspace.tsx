@@ -16,6 +16,7 @@ import { createStockSourceRevisionGateway } from "./stock-source-revision-client
 import { StockSourceAliasEditor } from "./stock-source-alias-editor-state";
 import { createStockSourceAliasGateway } from "./stock-source-alias-client";
 import { sourceActor, sourceLocationKey, type SourcePurpose } from "./stock-source-workflow";
+import { StockSourceChooser } from "./StockSourceChooser";
 import { RevisionFacts } from "./StockSourceRevisionForms";
 import { AliasFacts, AliasDraftForm, AliasDecisionForm, AliasReview, aliasStatus, aliasAmount, bindingLabel } from "./StockSourceAliasForms";
 import type { StockWarehouse } from "./stock-count-workflow";
@@ -134,18 +135,17 @@ function AliasDesk({ loaded, onRefresh }: { loaded: Loaded; onRefresh: () => Pro
     {state.error !== null && <StateView kind="error" title={message(state.error)} />}
     {state.recoveryError !== null && <StateView kind="error" title={message(state.recoveryError)} />}
     {state.references.length > 0 && <Section title="Pilih konteks permintaan semula" id="alias-recovery-context">
-      <p>Masukkan referensi alokasi dan kanal tujuan yang dipakai saat mengirim. Pilihan ini hanya untuk memeriksa hasil; perubahan baru tetap ditahan.</p>
+      <p>Pilih alokasi dan kanal tujuan yang dipakai saat mengirim. Pilihan ini hanya untuk memeriksa hasil; perubahan baru tetap ditahan.</p>
       <div className={styles.formPair}>
-        <label><span id="alias-recovery-pool-label">Referensi alokasi semula</span><input aria-labelledby="alias-recovery-pool-label"
-          inputMode="numeric" maxLength={19} disabled={busy || state.review !== null} value={state.recoveryPoolId}
-          onChange={event => editor.setRecoveryContext(event.target.value, state.recoveryWarehouse?.location ?? null)} /></label>
+        <StockSourceChooser actorId={loaded.actorId} recovery disabled={busy || state.review !== null} value={state.recoveryPoolId}
+          onChange={poolId => editor.setRecoveryContext(poolId, state.recoveryWarehouse?.location ?? null)} />
         <label><span id="alias-recovery-channel-label">Kanal tujuan semula</span><select aria-labelledby="alias-recovery-channel-label"
           disabled={busy || state.review !== null || state.loadingWarehouses} value={state.recoveryWarehouse ? sourceLocationKey(state.recoveryWarehouse.location) : ""}
           onChange={event => editor.setRecoveryContext(state.recoveryPoolId, state.warehouses.find(item => sourceLocationKey(item.location) === event.target.value)?.location ?? null)}>
           <option value="">Pilih kanal tujuan semula</option>{state.warehouses.map(item => <option key={sourceLocationKey(item.location)}
             value={sourceLocationKey(item.location)}>{warehouseLabel(item)}</option>)}</select></label>
       </div>
-      {!editor.canRead && <p className={common.help}>Izin membaca pengaturan tidak diperlukan untuk memeriksa permintaan Anda sendiri. Gunakan referensi alokasi semula.</p>}
+      {!editor.canRead && <p className={common.help}>Izin membaca pengaturan tidak diperlukan untuk memeriksa permintaan Anda sendiri. Pilih alokasi semula.</p>}
     </Section>}
     <OperationRecovery entries={state.references} journal={editor.journal}
       disabled={state.sending || state.review !== null || !state.recoveryWarehouse || !/^[1-9][0-9]{0,18}$/.test(state.recoveryPoolId)}

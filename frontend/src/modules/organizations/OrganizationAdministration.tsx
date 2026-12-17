@@ -9,7 +9,6 @@ import { OperationRecovery, useOperationRecovery } from "../administration/Opera
 import { submitTrackedRequest } from "../administration/operation-journal";
 import { AccessFailure, MutationLedger } from "../administration/workflow";
 import { createOrganizationGateway, type OrganizationDecision } from "./organization-client";
-import { validReference } from "./access-scope";
 import { changeLabels, editOrganizationRequest, newOrganizationRequest, organizationKinds, organizationLabel,
   organizationMessage, parentKinds, statusLabel, validOrganizationDraft, type Organization, type OrganizationKind,
   type OrganizationProposal, type OrganizationRequest } from "./organization-workflow";
@@ -79,7 +78,7 @@ function OrganizationDesk({ current, revision, refreshing, refresh, header }: {
   const [review, setReview] = useState<{ request: OrganizationRequest; reason: string; parent: Organization | null } | null>(null);
   const [confirmation, setConfirmation] = useState<Confirmation | null>(null);
   const [decisionReason, setDecisionReason] = useState("");
-  const [lookup, setLookup] = useState("");
+  const [parents, setParents] = useState<Organization[] | null>(null);
   const [busy, setBusy] = useState(true);
   const [error, setError] = useState<unknown>(null);
   const [message, setMessage] = useState("");
@@ -108,6 +107,23 @@ function OrganizationDesk({ current, revision, refreshing, refresh, header }: {
     return () => window.removeEventListener("beforeunload", warn);
   }, [busy, recovery.entries.length]);
 
+  const choosingParent = draft?.changeKind === "create" && parentKinds[draft.kind] !== null;
+  useEffect(() => {
+    if (!choosingParent) return;
+    let live = true;
+    // shortcut: reads at most 10 pages (250 units) for the parent choices, upgrade to a search box when an organization has more.
+    void (async () => {
+      try {
+        const found: Organization[] = [];
+        for (let page = 0; page < 10; page++) {
+          const next = await gateway.list(current.userId, page * 25); found.push(...next.items);
+          if (next.items.length < 25) break;
+        }
+        if (live) setParents(found);
+      } catch (failure) { if (live) { setParents([]); setError(failure); } }
+    })();
+    return () => { live = false; setParents(null); };
+  }, [choosingParent, gateway, current.userId, revision]);
   function clearDetails() { setSelection(null); setDraft(null); setReview(null); setConfirmation(null); setReason(""); setDecisionReason(""); }
   async function select(id: string, kind: "unit" | "proposal") {
     const ticket = ++generation.current;
@@ -188,9 +204,6 @@ function OrganizationDesk({ current, revision, refreshing, refresh, header }: {
       <Section title="Daftar organisasi" id="organization-register-heading" description={<>{mode === "units" ? units.total : proposals.total} {noun}</>}>
         <Tabs label="Jenis daftar" current={mode} disabled={locked} onSelect={value => { setMode(value as "units" | "proposals"); setOffset(0); }}
           items={[{ label: "Unit", value: "units" }, { label: "Pengajuan", value: "proposals" }]} />
-        <form className="ui-form" onSubmit={event => { event.preventDefault(); if (validReference(lookup)) void select(lookup, mode === "units" ? "unit" : "proposal"); }}>
-          <Field id="organization-lookup" label={`Referensi ${noun}`} width="search"><input inputMode="numeric" maxLength={19} autoComplete="off" value={lookup} disabled={locked} onChange={event => setLookup(event.target.value)} /></Field>
-          <Button variant="secondary" type="submit" disabled={locked || !validReference(lookup)}>Cari</Button></form>
         {units.allowedActions.includes("propose") && <Button variant="primary" disabled={locked} onClick={() => { clearDetails(); edit(newOrganizationRequest()); }}>Tambah unit</Button>}
         {mode === "units"
           ? <DataList label="Unit organisasi" items={units.items} getKey={item => item.id} disabled={locked} selectedKey={selection?.kind === "unit" ? selection.value.id : null}
@@ -208,7 +221,9 @@ function OrganizationDesk({ current, revision, refreshing, refresh, header }: {
           <fieldset disabled={locked}>
             {draft.changeKind === "create" ? <><Field id="organization-kind" label="Jenis unit"><select value={draft.kind} onChange={event => changeDraft({ ...draft, kind: event.target.value as OrganizationKind, parentId: null })}>
               {Object.entries(organizationKinds).map(([kind, label]) => <option key={kind} value={kind}>{label}</option>)}</select></Field>
-              {parentKinds[draft.kind] !== null && <Field id="organization-parent" label={`Referensi ${organizationKinds[parentKinds[draft.kind]!]} induk`}><input inputMode="numeric" autoComplete="off" maxLength={19} required value={draft.parentId ?? ""} onChange={event => changeDraft({ ...draft, parentId: event.target.value || null })} /></Field>}</>
+              {parentKinds[draft.kind] !== null && <Field id="organization-parent" label={`${organizationKinds[parentKinds[draft.kind]!]} induk`}><select required value={draft.parentId ?? ""} onChange={event => changeDraft({ ...draft, parentId: event.target.value || null })}>
+                <option value="">{parents === null ? "Memuat unit…" : "Pilih unit induk"}</option>
+                {parents?.filter(unit => unit.kind === parentKinds[draft.kind] && unit.status === "active").map(unit => <option key={unit.id} value={unit.id}>{organizationLabel(unit)}</option>)}</select></Field>}</>
               : <Facts items={[{ term: "Unit", value: draft.scopeId }, { term: "Jenis dan induk tetap", value: <>{organizationKinds[draft.kind]} · {draft.parentId ?? "Tanpa induk"}</> },
                 { term: "Versi unit", value: draft.expectedScopeVersion }, { term: "Versi nama dan kode", value: draft.expectedProfileVersion }]} />}
             <div className={styles.twoFields}><Field id="organization-code" label="Kode unit"><input required maxLength={64} autoComplete="off" value={draft.code} onChange={event => changeDraft({ ...draft, code: event.target.value })} /></Field>

@@ -29,9 +29,10 @@ public sealed record DelegationChangeDto([property: JsonRequired] string Action,
 public sealed record DelegationReadDto([property: JsonRequired] string Purpose, LongId? BeforeId = null);
 public sealed record DelegationRecoveryDto([property: JsonRequired] string Purpose, [property: JsonRequired] string Key);
 public sealed record DelegationSummaryDto(LongId Id, string Revision, LongId SourceUserId, LongId? ApprovedBy, DelegationRequestDto Request,
-    string Status, string SourceState, string Reason, DateTimeOffset UpdatedAt, string[] AllowedActions, string TaskReassignmentState);
+    string Status, string SourceState, string Reason, DateTimeOffset UpdatedAt, string[] AllowedActions, string TaskReassignmentState,
+    string? SourceUserName, string? BeneficiaryName, string? ApprovedByName);
 public sealed record DelegationPageDto(DelegationSummaryDto[] Items, LongId? NextId);
-public sealed record DelegationEventDto(LongId Id, string Revision, LongId ActorId, string Action, string Reason, DateTimeOffset RecordedAt);
+public sealed record DelegationEventDto(LongId Id, string Revision, LongId ActorId, string Action, string Reason, DateTimeOffset RecordedAt, string? ActorName);
 public sealed record DelegationDetailDto(DelegationSummaryDto Item, DelegationEventDto[] History);
 public sealed record DelegationSourceDto(LongId Id, string Version, AccessScopeDto Scope, string[] Permissions, DateTimeOffset EffectiveAt, DateTimeOffset? ExpiresAt, string? ScopeName = null);
 public sealed record DelegationResultDto(LongId DelegationId, LongId EventId, string Revision, string Action, string Status, DateTimeOffset RecordedAt);
@@ -67,7 +68,7 @@ public static class TemporaryDelegationEndpoints
             Purpose(body.Purpose, "delegation-review"); if (body.BeforeId is not null) throw Invalid();
             var detail = await service.ReadAsync(Actor(http), LongId.Parse(id).Value, ct);
             return TypedResults.Ok(new DelegationDetailDto(Summary(detail.Item), detail.History.Select(row => new DelegationEventDto(new(row.Id),
-                DelegationRequestDto.V(row.Revision), new(row.ActorId), row.Action, row.Reason, row.RecordedAt)).ToArray()));
+                DelegationRequestDto.V(row.Revision), new(row.ActorId), row.Action, row.Reason, row.RecordedAt, row.ActorName)).ToArray()));
         }).WithName("TemporaryDelegationDetail");
         group.MapPost("/operations/query", async (DelegationRecoveryDto body, HttpContext http, TemporaryDelegationService service, CancellationToken ct) => {
             Purpose(body.Purpose, "operation-recovery"); var result = await service.RecoverAsync(Actor(http), body.Key, ct);
@@ -85,7 +86,7 @@ public static class TemporaryDelegationEndpoints
     private static DomainValidationException Invalid() => new("invalid_delegation", "Select a valid delegation operation");
     private static DelegationSummaryDto Summary(TemporaryDelegationSummary value) => new(new(value.Id), DelegationRequestDto.V(value.Revision),
         new(value.SourceUserId), value.ApprovedBy == 0 ? null : new(value.ApprovedBy), DelegationRequestDto.From(value.Request), value.Status, value.SourceState,
-        value.Reason, value.UpdatedAt, [.. value.AllowedActions], value.TaskReassignmentState);
+        value.Reason, value.UpdatedAt, [.. value.AllowedActions], value.TaskReassignmentState, value.SourceUserName, value.BeneficiaryName, value.ApprovedByName);
     private static DelegationResultDto Result(MongoDB.Bson.BsonDocument value) => new(new(value["delegationId"].AsInt64), new(value["eventId"].AsInt64),
         DelegationRequestDto.V(value["revision"].AsInt64), value["action"].AsString, value["status"].AsString, new(value["recordedAt"].ToUniversalTime(), TimeSpan.Zero));
 }

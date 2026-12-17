@@ -26,6 +26,7 @@ import { StateView } from '@/components/workspace-kit/state-view';
 import { DataList } from '@/components/workspace-kit/data-list';
 import { Facts } from '@/components/workspace-kit/facts';
 import { MoreText } from "@/components/workspace-kit/more-text";
+import { StockSourceChooser } from "./StockSourceChooser";
 
 const path = "/inventory/sources/suspensions";
 const factorHref = "/identity/account?operation=stock.source.suspend&returnPath=" + encodeURIComponent(path);
@@ -119,10 +120,9 @@ function SuspensionDesk({ loaded, onRefresh }: { loaded: Loaded; onRefresh: () =
     {state.error !== null && <StateView kind="error" title={message(state.error)} />}
     {state.recoveryError !== null && <StateView kind="error" title={message(state.recoveryError)} />}
     {state.references.length > 0 && <Section title="Periksa permintaan semula" id="suspension-recovery-context">
-      <p>Masukkan referensi alokasi yang digunakan saat mengirim penghentian. Pemeriksaan ini tidak mengirim penghentian baru.</p>
-      <label><span id="suspension-recovery-label">Referensi alokasi semula</span><input aria-labelledby="suspension-recovery-label"
-        inputMode="numeric" maxLength={19} value={state.recoveryPoolId} disabled={busy || state.review !== null}
-        onChange={event => editor.setRecoveryPool(event.target.value)} /></label>
+      <p>Pilih alokasi yang digunakan saat mengirim penghentian. Pemeriksaan ini tidak mengirim penghentian baru.</p>
+      <StockSourceChooser actorId={loaded.actorId} recovery value={state.recoveryPoolId} disabled={busy || state.review !== null}
+        onChange={poolId => editor.setRecoveryPool(poolId)} />
       {!editor.canSuspend && <p className={common.help}>Pemulihan penghentian memerlukan izin menghentikan sumber pada seluruh kanal terkait.</p>}
     </Section>}
     <OperationRecovery entries={state.references} journal={editor.journal}
@@ -134,10 +134,9 @@ function SuspensionDesk({ loaded, onRefresh }: { loaded: Loaded; onRefresh: () =
     {state.review && <div className={styles.review} ref={reviewFocus} tabIndex={-1}>
       <StopReview command={state.review} busy={busy} onSubmit={confirmed => void editor.submitReviewed(confirmed)} onCancel={() => editor.cancelReview()} />
     </div>}
-    <Section title="Pilih alokasi" id="suspension-pool-heading" busy={state.loadingPool} description="Gunakan referensi alokasi dari pengaturan sumber atau penugasan Anda.">
+    <Section title="Pilih alokasi" id="suspension-pool-heading" busy={state.loadingPool} description="Pilih alokasi dari pengaturan sumber atau penugasan Anda.">
       <form className={styles.selection} onSubmit={event => { event.preventDefault(); void editor.loadPool(); }}>
-        <label><span id="suspension-pool-label">Referensi alokasi</span><input aria-labelledby="suspension-pool-label" inputMode="numeric"
-          required maxLength={19} value={state.poolInput} disabled={locked} onChange={event => editor.changePool(event.target.value)} /></label>
+        <StockSourceChooser actorId={loaded.actorId} value={state.poolInput} disabled={locked} onChange={poolId => editor.changePool(poolId)} />
         <Button type="submit" variant="secondary" disabled={locked || state.loadingPool || !state.poolInput || !editor.canRead && !state.fresh}>Muat alokasi</Button>
       </form>
       {state.loadingPool && <p role="status">Memeriksa alokasi dan kanal…</p>}
@@ -149,7 +148,7 @@ function SuspensionDesk({ loaded, onRefresh }: { loaded: Loaded; onRefresh: () =
         </form>}
       </div>}
     </Section>
-    {editor.canRead && state.poolId && <Section title="Riwayat penghentian" busy={state.loadingHistory} description={<>{formatNumber(BigInt(state.history.total))} catatan pada alokasi {state.poolId}.</>}
+    {editor.canRead && state.poolId && <Section title="Riwayat penghentian" busy={state.loadingHistory} description={<>{formatNumber(BigInt(state.history.total))} catatan pada alokasi ini.</>}
       actions={<Button variant="secondary" disabled={locked || state.loadingPool || state.loadingHistory} onClick={() => void editor.loadHistory()}>Muat ulang riwayat</Button>}>
       <div className={styles.historyGrid}><div>
         <DataList label="Riwayat penghentian" items={state.loadingHistory ? [] : state.history.items} getKey={item => item.id} loading={state.loadingHistory}

@@ -138,6 +138,17 @@ async function logout(page, context) {
   await page.waitForURL(origin.origin + "/identity/login?loggedOut=1");
   assert.equal((await context.cookies(origin.origin)).some(cookie => cookie.name === "__Host-ut_session"), false);
 }
+// J11 step 3 evidence: with UNITTOKO_J11_EVIDENCE set, the screen with its pickers is captured once at desktop and 390 px (test data only).
+const shotted = new Set();
+async function shotJ11(page, name) {
+  const folder = process.env.UNITTOKO_J11_EVIDENCE; if (!folder || shotted.has(name)) return; shotted.add(name);
+  const { mkdir: makeFolder } = await import("node:fs/promises"); await makeFolder(folder, { recursive: true });
+  await page.waitForLoadState("networkidle").catch(() => {}); await page.waitForFunction(() => !document.querySelector('[aria-busy="true"]')).catch(() => {});
+  for (const [suffix, width, height] of [["", 1280, 960], ["-390", 390, 844]]) {
+    await page.setViewportSize({ width, height }); await page.screenshot({ path: folder.replace(/[\\/]+$/, "") + "/" + name.replace(".png", suffix + ".png"), fullPage: true });
+  }
+  await page.setViewportSize({ width: 1280, height: 960 });
+}
 async function recover(page, operation, before, commandOnly = false) {
   await page.getByRole("button", { name: "Periksa hasil", exact: true }).waitFor();
   await page.waitForFunction(() => Array.from(document.querySelectorAll("button")).some(item => item.textContent === "Periksa hasil" && !item.disabled));
@@ -149,7 +160,13 @@ async function recover(page, operation, before, commandOnly = false) {
   await page.reload(); await page.getByLabel("Akses lokasi", { exact: true }).waitFor();
   assert.equal(await page.getByRole("button", { name: "Periksa hasil", exact: true }).isDisabled(), true);
   if (commandOnly) await page.getByRole("heading", { name: "Akses pengaturan diperlukan", exact: true }).waitFor();
-  await page.getByLabel("Referensi alokasi semula", { exact: true }).fill(config.poolId);
+  // The warehouse list holds the one test warehouse; the source is picked by its stored value, which the page never shows.
+  // An account without access to the source list types the number on the request; others pick the source by name.
+  if (commandOnly) await page.getByLabel("Referensi alokasi semula", { exact: true }).fill(config.poolId);
+  else {
+    await page.getByLabel("Gudang dan kanal semula", { exact: true }).selectOption({ index: 1 });
+    await page.getByLabel("Sumber stok semula", { exact: true }).selectOption(config.poolId); await shotJ11(page, "step3-stock-alias.png");
+  }
   await page.getByLabel("Kanal tujuan semula", { exact: true }).selectOption({ label: requestedLabel });
   await page.getByRole("button", { name: "Periksa hasil", exact: true }).click();
   await page.getByText("Permintaan telah tersimpan", { exact: false }).waitFor();

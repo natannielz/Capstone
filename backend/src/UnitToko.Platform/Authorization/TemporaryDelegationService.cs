@@ -14,9 +14,9 @@ namespace UnitToko.Platform.Authorization;
 
 public sealed record TemporaryDelegationSummary(long Id, long Revision, long SourceUserId, long ApprovedBy,
     TemporaryDelegationRequest Request, string Status, string SourceState, string Reason, DateTimeOffset UpdatedAt,
-    ImmutableArray<string> AllowedActions, string TaskReassignmentState = "unavailable");
+    ImmutableArray<string> AllowedActions, string TaskReassignmentState = "unavailable", string? SourceUserName = null, string? BeneficiaryName = null, string? ApprovedByName = null);
 public sealed record TemporaryDelegationPage(ImmutableArray<TemporaryDelegationSummary> Items, long? NextId);
-public sealed record TemporaryDelegationEvent(long Id, long Revision, long ActorId, string Action, string Reason, DateTimeOffset RecordedAt);
+public sealed record TemporaryDelegationEvent(long Id, long Revision, long ActorId, string Action, string Reason, DateTimeOffset RecordedAt, string? ActorName = null);
 public sealed record TemporaryDelegationSource(long Id, long Version, GrantScope Scope, ImmutableArray<string> Permissions,
     DateTimeOffset EffectiveAt, DateTimeOffset? ExpiresAt, string? ScopeName = null);
 
@@ -321,7 +321,8 @@ public sealed class TemporaryDelegationService(IMongoDatabase database, MongoUni
             }
             await authorization.FenceAsync(actor, participant.SelectMany(c => c.RequiredNodes).Distinct(), tx, token);
             _ = ParticipantClauses(actor, snapshot); foreach (var head in captured) _ = RequireRead(actor, snapshot, head);
-            return new TemporaryDelegationPage(result.ToImmutable(), rows.Count > 25 ? rows[24]["_id"].AsInt64 : null);
+            var names = await PersonNamesAsync(result.SelectMany(item => new[] { item.SourceUserId, item.Request.BeneficiaryUserId, item.ApprovedBy }), tx, token);
+            return new TemporaryDelegationPage([.. result.Select(item => Named(item, names))], rows.Count > 25 ? rows[24]["_id"].AsInt64 : null);
         }, ct);
     }
     public async Task<(TemporaryDelegationSummary Item, ImmutableArray<TemporaryDelegationEvent> History)> ReadAsync(ActorContext actor, long id, CancellationToken ct = default) {
@@ -331,8 +332,18 @@ public sealed class TemporaryDelegationService(IMongoDatabase database, MongoUni
             var rows = await Rows(R.Events).Find(tx, F.Eq("delegationId", id)).Sort(new BsonDocument("revision", 1)).ToListAsync(token);
             var result = (await SummaryAsync(actor, snapshot, head, tx, token), rows.Select(row => new TemporaryDelegationEvent(row["_id"].AsInt64,
                 row["revision"].AsInt64, row["actorId"].AsInt64, row["action"].AsString, row["reason"].AsString, R.Time(row["recordedAt"]))).ToImmutableArray());
-            await dependencies.TouchAsync(head, tx, token); await RequireReadAsync(actor, snapshot, head, tx, token); return result;
+            await dependencies.TouchAsync(head, tx, token); await RequireReadAsync(actor, snapshot, head, tx, token);
+            var names = await PersonNamesAsync(new[] { result.Item1.SourceUserId, result.Item1.Request.BeneficiaryUserId, result.Item1.ApprovedBy }.Concat(result.Item2.Select(row => row.ActorId)), tx, token);
+            return (Named(result.Item1, names), result.Item2.Select(row => row with { ActorName = names.GetValueOrDefault(row.ActorId) }).ToImmutableArray());
         }, ct);
+    }
+    // Names only for the people already named by id in a row the actor may read: the giver, the recipient, the approver and the people who acted.
+    private static TemporaryDelegationSummary Named(TemporaryDelegationSummary item, Dictionary<long, string> names) => item with {
+        SourceUserName = names.GetValueOrDefault(item.SourceUserId), BeneficiaryName = names.GetValueOrDefault(item.Request.BeneficiaryUserId), ApprovedByName = names.GetValueOrDefault(item.ApprovedBy) };
+    private async Task<Dictionary<long, string>> PersonNamesAsync(IEnumerable<long> userIds, IClientSessionHandle tx, CancellationToken ct) {
+        var wanted = userIds.Where(id => id > 0).Distinct().ToArray(); if (wanted.Length == 0) return [];
+        var profiles = await Rows("accountProfiles").Find(tx, F.In("_id", wanted)).Project<BsonDocument>(new BsonDocument { { "_id", 1 }, { "displayName", 1 } }).ToListAsync(ct);
+        return profiles.Where(profile => profile.GetValue("displayName", BsonNull.Value).IsString).ToDictionary(profile => profile["_id"].AsInt64, profile => profile["displayName"].AsString);
     }
     private async Task<TemporaryDelegationSummary> SummaryAsync(ActorContext actor, AuthorizationSnapshot snapshot, BsonDocument head, IClientSessionHandle tx, CancellationToken ct) {
         _ = RequireRead(actor, snapshot, head); var request = R.Request(head["request"]);

@@ -4,7 +4,7 @@ import { SessionAccessState } from '@/components/workspace-kit/session-access-st
 import { useEffect, useState, type FormEvent } from "react";
 import type { components } from "../../api/generated/schema";
 import { describeScope } from "../organizations/access-scope";
-import { PersonPicker } from "./AccessPickers";
+import { PersonPicker, type ScopeChoice } from "./AccessPickers";
 import { createAccessGateway } from "./access-client";
 import { AdministrationNavigation } from "./AdministrationNavigation";
 import { OperationRecovery, useOperationRecovery } from "./OperationRecovery";
@@ -27,6 +27,7 @@ export function AccessHistory() {
   const [page, setPage] = useState<Schemas["AccessHistoryPageDto"] | null>(null);
   const [purpose, setPurpose] = useState("access-review");
   const [subject, setSubject] = useState<{ id: string; name: string } | null>(null);
+  const [units, setUnits] = useState<readonly ScopeChoice[]>([]);
   const [offset, setOffset] = useState(0);
   const [busy, setBusy] = useState(true);
   const [error, setError] = useState<unknown>(null);
@@ -38,6 +39,14 @@ export function AccessHistory() {
       .finally(() => { if (active) setBusy(false); });
     return () => { active = false; };
   }, [gateway]);
+
+  // Unit names come from the same scoped read the membership screens use; readers without that grant simply get no unit list.
+  useEffect(() => {
+    if (!current?.allowedActions.includes("membership.propose")) return;
+    let active = true;
+    void gateway.scopeChoices(current.userId).then(choices => { if (active) setUnits(choices); }, () => undefined);
+    return () => { active = false; };
+  }, [current, gateway]);
 
   async function read(nextOffset: number, event?: FormEvent) {
     event?.preventDefault();
@@ -64,8 +73,11 @@ export function AccessHistory() {
               <option value="account-support">Bantuan akun</option><option value="security-investigation">Pemeriksaan keamanan</option></>}
           </select></Field>
         </div>
-        <p>{subject ? <>Hanya riwayat <strong>{subject.name}</strong>. <Button variant="secondary" type="button" disabled={busy} onClick={() => { setSubject(null); setPage(null); }}>Tampilkan semua orang</Button></>
-          : "Semua orang dan unit dalam cakupan Anda. Pilih orang di bawah untuk mempersempit hasil."}</p>
+        <p>{subject ? <>Hanya riwayat <strong>{subject.name}</strong>. <Button variant="secondary" type="button" disabled={busy} onClick={() => { setSubject(null); setPage(null); }}>Tampilkan semua orang dan unit</Button></>
+          : "Semua orang dan unit dalam cakupan Anda. Pilih unit atau orang untuk mempersempit hasil."}</p>
+        {units.length > 0 && <Field id="history-unit" label="Unit" optional><select value={units.some(unit => unit.id === subject?.id) ? subject?.id : ""} disabled={busy}
+          onChange={event => { const unit = units.find(item => item.id === event.target.value); setSubject(unit ? { id: unit.id, name: unit.name } : null); setPage(null); }}>
+          <option value="">Semua unit</option>{units.map(unit => <option key={unit.id} value={unit.id}>{unit.name}</option>)}</select></Field>}
         <Button variant="primary" type="submit" disabled={busy} busy={busy}>Tampilkan riwayat</Button>
         </form>
         <PersonPicker id="history-person" actorId={current.userId} disabled={busy} onPick={person => { setSubject({ id: person.userId, name: person.displayName ?? "Akun tanpa nama" }); setPage(null); }} />
