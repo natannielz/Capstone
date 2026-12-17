@@ -8,6 +8,7 @@ import common from '../administration/access.module.css';
 import styles from './order-draft.module.css';
 import {formatDate, formatDateTime} from '@/lib/format';
 import { recordNumber } from '@/lib/document-numbers';
+import { OrderReplacementRow } from './OrderReplacementRow';
 import { MoreText } from "@/components/workspace-kit/more-text";
 
 type Context = {actorId: string; orderId: string; isCurrent: () => boolean; onFailure: (error: unknown) => void};
@@ -55,6 +56,8 @@ export function OrderTimelinePanel(props: Context & {actions: readonly string[]}
           <strong>Kasus {recordNumber('case', row.id)}</strong><p>{caseStatus[row.state]} · {date(row.requestedAt)} · Invoice {row.invoiceId}</p>
           <TimelineDetail {...props} recordId={row.id} label={'Periksa kasus ' + recordNumber('case', row.id)} load={gateway.case} render={outcome => <CaseOutcome row={outcome} />} />
         </>} />
+      <TimelineSection {...props} title="Penggantian barang" allowed={props.actions.includes('case.read')} load={gateway.replacements}
+        href="/fulfillment/cases" linkLabel="Buka kasus dan retur" render={row => <OrderReplacementRow actorId={props.actorId} item={row} canConfirm={props.actions.includes('order.submit')} />} />
     </div>
   </section>;
 }

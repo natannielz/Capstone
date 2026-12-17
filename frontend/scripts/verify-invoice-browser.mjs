@@ -10,6 +10,7 @@ import { resolve } from 'node:path';
 import next from 'next';
 import { verifyOrderSubstitutionBrowser } from './verify-order-substitution-browser.mjs';
 import { verifyReturnLotBrowser } from './verify-return-lot-browser.mjs';
+import { verifyReplacementBrowser } from './verify-replacement-browser.mjs';
 import { verifyCaseRejectionBrowser } from './verify-case-rejection-browser.mjs';
 import { verifyReturnFinancialApprovalBrowser } from './verify-return-financial-approval-browser.mjs';
 import { verifyRefundPayoutBrowser } from './verify-refund-payout-browser.mjs';
@@ -332,6 +333,9 @@ try {
     await verifyReturnLotBrowser({ config, actor: finance, user, origin, directory, returnLotWrites, returnLotRecoveries,
       dropNext: () => { dropNext = true; }, dropped: () => dropped });
     assert.equal(writes.length + caseWrites.length + decisionWrites.length + returnWrites.length + inspectionWrites.length + resolutionWrites.length + entitlementWrites.length + financialWrites.length + payoutWrites.length + draftWrites.length + settlementWrites.length + addressWrites.length + spendingWrites.length + bookWrites.length + procurementWrites.length + supplierWrites.length + purchaseOrderWrites.length + fundingWrites.length + supplierBankWrites.length + disbursementWrites.length + procurementSettlementWrites.length + receivingWrites.length + procurementInspectionWrites.length + documentWrites.length + claimWrites.length + stockReceiptWrites.length + valuationWrites.length + reconciliationWrites.length + payableWrites.length, 0);
+    assert.deepEqual(errors, []);
+  } else if (config.replacement) {
+    await verifyReplacementBrowser({ config, actor: finance, user, origin });
     assert.deepEqual(errors, []);
   } else if (config.procurementQualityAcceptance) {
     assert.equal(config.financeToken, config.makerToken);

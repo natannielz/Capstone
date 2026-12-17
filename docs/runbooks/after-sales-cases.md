@@ -104,3 +104,16 @@ Migration 56 installs durable canonical bank-transaction claims only after provi
 Live use requires actual approved scoped settlement policies, validity dates, operating owner and approval references; explicit bank-debit and beneficiary-verification procedures; reviewed paying-account/beneficiary authority; the real refund-liability and bank-cash mappings; an open accounting period; and named independent operators with reviewed people, scopes and grants. The bank operator must have authorized bank access and already-performed-transfer evidence. None of these inputs is supplied by synthetic fixtures or automatic grants. Real Auth0 step-up/session behavior, API/worker/Mongo/private-storage connections, deployment, retention, migration/restore and the one-writer branch pilot still require M6 acceptance. The website sends no money, initiates no provider bank mutation and supplies no permission to contact external recipients or cut over real data. Actual local owner/integrity, browser and forward-migration checks pass; load/timing and real deployment/operator acceptance remain release gates.
 
 The connected local harness uses actual Next.js, .NET and MongoDB with synthetic approved policies, people and sessions. It is not provider/business acceptance. M6 must validate real policies and role separation, migration/restore, retention, release load/accessibility, actual Vercel/API/worker/Mongo/Auth0/private storage and the approved one-writer branch pilot. Follow the single [progress ledger](../quality/production-progress.md).
+
+### Penggantian barang retur (persetujuan toko, konfirmasi pembeli)
+
+Alur: pembuat pengajuan (`case.manage`) memilih penyelesaian "Penggantian barang" setelah retur diperiksa. Petugas lain yang memegang `order.accept` untuk pesanan itu menyetujui jumlah kemasan penuh (tidak melebihi hasil pemeriksaan dan jumlah pesanan). Persetujuan tidak memesan stok dan tidak menagih. Stok baru dipesan ketika pembeli (pemegang `order.submit` untuk konteks pembelian pesanan) mengonfirmasi di riwayat pesanan; setelah itu pengiriman berjalan lewat persiapan, pengiriman dan penerimaan biasa. Tidak ada invoice, kredit atau pembayaran dari penggantian ini.
+
+Pengaju penyelesaian, pembuat keluhan dan pembeli tidak boleh menyetujui; layar menyatakan bahwa orang lain harus menyetujui. Tidak ada izin baru.
+
+Batas yang berlaku:
+- Persetujuan yang menunggu konfirmasi pembeli tidak dapat ditolak, kedaluwarsa atau dialihkan menjadi pengembalian dana. Keputusan penyelesaian tidak dapat diubah, jadi penggantian dan pengembalian dana saling meniadakan.
+- Jika pembeli tidak pernah mengonfirmasi, persetujuan tetap menunggu tanpa batas waktu dan tidak memesan stok.
+- Stok yang habis atau data yang berubah ditolak dengan pesan yang jelas tanpa mengubah apa pun; pembeli dapat mencoba lagi nanti.
+- Hanya barang dan kemasan yang sama dengan barang yang dikembalikan yang dapat diganti.
+- Jawaban yang hilang saat persetujuan atau konfirmasi dicoba ulang dengan kunci yang sama selama halaman tetap terbuka; setelah dimuat ulang, server menjawab "data berubah" dan layar menampilkan status terbaru.
