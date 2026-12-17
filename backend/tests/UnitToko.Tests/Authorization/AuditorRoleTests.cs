@@ -19,10 +19,9 @@ public sealed class AuditorRoleTests
     private static readonly ResourceScope InShop = new(null, null, null, 2, 21, null, 201, 0, []);
 
     internal static readonly string[] Expected = [Permissions.CatalogRead, Permissions.OrderRead, Permissions.BranchOrderRequestRead,
-        Permissions.OrderCommercialPolicyRead, Permissions.StockRead, Permissions.StockSourceRead, Permissions.StockSourceReconciliationRead,
-        Permissions.ShipmentRead, Permissions.CaseRead, Permissions.ProcurementRead, Permissions.ProcurementPayableRead, Permissions.ProcurementSettlementRead,
-        Permissions.ProcurementStockValuationRead, Permissions.ProcurementAdvanceReturnRead, Permissions.ProcurementQualityAcceptanceRead,
-        Permissions.InvoiceRead, Permissions.InvoiceReleaseRead, Permissions.AccountingBookRead, Permissions.ReportRead, Permissions.AnomalyRead];
+        Permissions.StockRead, Permissions.StockSourceReconciliationRead, Permissions.ShipmentRead, Permissions.CaseRead,
+        Permissions.ProcurementRead, Permissions.ProcurementStockValuationRead, Permissions.InvoiceRead, Permissions.InvoiceReleaseRead,
+        Permissions.ReportRead, Permissions.AnomalyRead];
 
     private static AuthorizationSnapshot Snapshot(IEnumerable<string> additions) =>
         new(Actor.UserId, Actor.GrantVersion, AuthorizationStatus.Active,

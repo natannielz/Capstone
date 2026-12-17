@@ -81,8 +81,9 @@ internal sealed class StoreTestData : IAsyncDisposable
     }
     public Task<ActorContext> AddActorAsync(long id, GrantScope scope, params string[] permissions) => AddTemplateActorAsync(id, scope, "buyer", permissions);
     /// <summary>An actor holding the read-only auditor role template (R14), with any of its suggested reads.</summary>
-    public Task<ActorContext> AddAuditorAsync(long id, GrantScope scope, params string[] suggestions) =>
-        AddTemplateActorAsync(id, scope, "auditor", [.. UnitToko.Modules.Identity.RoleTemplates.Materialize("auditor", [], suggestions).Permissions]);
+    /// <summary>An auditor granted the template and every read it offers, so a test covers each page an auditor can be given.</summary>
+    public Task<ActorContext> AddAuditorAsync(long id, GrantScope scope) =>
+        AddTemplateActorAsync(id, scope, "auditor", [.. UnitToko.Modules.Identity.RoleTemplates.Materialize("auditor", [], UnitToko.Modules.Identity.RoleTemplates.Suggestions["auditor"]).Permissions]);
     public async Task<ActorContext> AddTemplateActorAsync(long id, GrantScope scope, string templateId, string[] permissions)
     {
         var actor = new ActorContext(id, "https://approved.example/", "subject-" + id, 1, Clock.UtcNow, FactorAssurance.MultiFactor);

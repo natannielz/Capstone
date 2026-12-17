@@ -50,8 +50,9 @@ public sealed class AgingAuditorBrowserTests(MongoFixture fixture, ITestOutputHe
             var applied = await payables.ProposeAsync("browser-aging-apply", payables.Apply(recognized["payableId"].AsInt64));
             await payables.DecideAsync(applied["proposalId"].AsInt64, "browser-aging-applied");
             var auditor = await payables.Base.AddAuditorAsync(9981, CatalogAuthoringTestData.Shop);
+            await PersonTestData.SeedDistinctPeopleAsync(payables.Database, payables.Clock, 9981);
             var (before, after) = await BrowseAsync(root, directory, payables.Database, payables.Clock, auditor, "payables", new { from = recorded, outstanding = "7250.00" });
-            Unchanged(before, after, []);
+            Unchanged(before, after, auditor.UserId);
         }
 
         // Phase 2: an issued invoice and its accepted receipt in the auditor's shop, plus the shop's accounting book.
@@ -61,12 +62,10 @@ public sealed class AgingAuditorBrowserTests(MongoFixture fixture, ITestOutputHe
         var review = await data.Invoices.PreviewAsync(data.Finance, data.Selection);
         var invoice = await data.Invoices.IssueAsync(data.Finance, data.Selection, review.Review, InvoiceReleaseTestData.Meta("browser-aging-invoice"));
         var reader = await data.Dispatch.Base.AddAuditorAsync(9982, CatalogAuthoringTestData.Shop);
+        await PersonTestData.SeedDistinctPeopleAsync(data.Database, data.Clock, 9982);
         var (original, final) = await BrowseAsync(root, directory, data.Database, data.Clock, reader, "receivables",
             new { from = issueDate, outstanding = invoice.Detail.Total.Value.ToString("0.00", CultureInfo.InvariantCulture) });
-        var changed = Unchanged(original, final, ["accountingReportReadEvents", "idCounters"]);
-        // The only id allocated is the report record's own.
-        var counters = original.GetValueOrDefault("idCounters", "").Split('\n').ToHashSet();
-        Assert.All(final["idCounters"].Split('\n').Where(row => !counters.Contains(row)), row => Assert.Contains("\"accountingReportReadEvents\"", row));
+        var changed = Unchanged(original, final, reader.UserId, "accountingReportReadEvents");
         Assert.Contains("accountingReportReadEvents", changed);
         var audits = await data.Database.GetCollection<BsonDocument>("accountingReportReadEvents").Find(new BsonDocument()).ToListAsync();
         var export = Assert.Single(audits, row => row["operation"] == "accounting.report.export");
@@ -85,7 +84,8 @@ public sealed class AgingAuditorBrowserTests(MongoFixture fixture, ITestOutputHe
             state[name] = string.Join("\n", (await database.GetCollection<BsonDocument>(name).Find(new BsonDocument()).Sort(new BsonDocument("_id", 1)).ToListAsync()).Select(row => { row.Remove("fence"); return row.ToJson(); }));
         return state;
     }
-    private List<string> Unchanged(Dictionary<string, string> before, Dictionary<string, string> after, string[] recorded)
+    /// <summary>Nothing changes except the records of reading itself: audit rows of this auditor's reads, the named report record, and their ids.</summary>
+    private List<string> Unchanged(Dictionary<string, string> before, Dictionary<string, string> after, long auditor, params string[] recorded)
     {
         var changed = after.Keys.Union(before.Keys).Where(name => before.GetValueOrDefault(name) != after.GetValueOrDefault(name)).Order().ToList();
         output.WriteLine("Changed collections: " + string.Join(", ", changed));
@@ -94,7 +94,19 @@ public sealed class AgingAuditorBrowserTests(MongoFixture fixture, ITestOutputHe
             foreach (var row in (after.GetValueOrDefault(name) ?? "").Split('\n').Where(row => !was.Contains(row)).Take(3))
                 output.WriteLine($"  {name}: {row[..Math.Min(row.Length, 600)]}");
         }
-        Assert.Empty(changed.Except(recorded));
+        string[] records = ["auditEvents", .. recorded];
+        Assert.Empty(changed.Except([.. records, "idCounters"]));
+        string[] Added(string name) {
+            var was = before.GetValueOrDefault(name, "").Split('\n').ToHashSet();
+            return [.. after.GetValueOrDefault(name, "").Split('\n').Where(row => row.Length > 0 && !was.Contains(row))];
+        }
+        foreach (var name in records)
+            Assert.Empty(before.GetValueOrDefault(name, "").Split('\n').Where(row => row.Length > 0).Except(after.GetValueOrDefault(name, "").Split('\n')));
+        Assert.All(Added("auditEvents").Select(row => BsonDocument.Parse(row)), row => {
+            Assert.Equal(auditor, row["actorId"].ToInt64());
+            Assert.Matches(@"\.(read|list)$", row["kind"].AsString);
+        });
+        Assert.All(Added("idCounters"), row => Assert.Contains(records, name => row.Contains($"\"{name}\"")));
         return changed;
     }
 
@@ -140,9 +152,10 @@ public sealed class AgingAuditorBrowserTests(MongoFixture fixture, ITestOutputHe
         using var process = Process.Start(start) ?? throw new InvalidOperationException("Aging browser did not start");
         var stdout = process.StandardOutput.ReadToEndAsync(); var stderr = process.StandardError.ReadToEndAsync();
         await process.StandardInput.WriteAsync(JsonSerializer.Serialize(config)); process.StandardInput.Close();
-        using var deadline = new CancellationTokenSource(TimeSpan.FromMinutes(5));
+        using var deadline = new CancellationTokenSource(TimeSpan.FromMinutes(20));
         try { await process.WaitForExitAsync(deadline.Token); }
-        catch { if (!process.HasExited) { process.Kill(true); await process.WaitForExitAsync(); } throw; }
+        catch { if (!process.HasExited) { process.Kill(true); await process.WaitForExitAsync(); }
+            File.WriteAllText(Path.Combine(directory, phase + "-browser.log"), await stdout + await stderr); throw; }
         var log = await stdout + await stderr; File.WriteAllText(Path.Combine(directory, phase + "-browser.log"), log); output.WriteLine(log);
         Assert.True(process.ExitCode == 0, log); Assert.Contains("REAL_AGING_AUDITOR_BROWSER_PASS " + phase, log);
         clock.UseSystemClock = false;

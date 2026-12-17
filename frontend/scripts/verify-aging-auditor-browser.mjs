@@ -42,20 +42,33 @@ async function user(mobile = false) {
   const context = await browser.newContext({viewport: mobile ? {width: 390, height: 844} : {width: 1280, height: 960}, locale: 'id-ID', timezoneId: 'Asia/Jakarta', acceptDownloads: true});
   await context.addCookies([{name: '__Host-ut_session', value: config.token, domain: origin.hostname, path: '/', secure: true, httpOnly: true, sameSite: 'Lax'}]);
   const page = await context.newPage(); page.setDefaultTimeout(30000); page.on('pageerror', error => errors.push(error.message));
+  page.calls = new Set(); page.on('request', request => { if (request.url().includes('/api/v1/')) page.calls.add(request); });
+  page.on('response', async response => { if (response.status() >= 400 && response.url().includes('/api/v1/'))
+    console.log('API_REFUSED ' + new URL(response.url()).pathname + ' ' + response.status() + ' ' + (await response.text().catch(() => '')).slice(0, 300)); });
+  for (const event of ['requestfinished', 'requestfailed']) page.on(event, request => page.calls.delete(request));
   pages.push(page); return page;
 }
-// A page has finished its reads when no loading line ("Memeriksa …", "Memuat …") is left; slow verified reads get three minutes.
+// A page has finished its reads when no API call has been in flight for 1.5 s and no loading line ("Memeriksa …", "Memuat …")
+// is left; slow verified reads get three minutes.
 async function settled(page) {
   await page.waitForFunction(() => !/(^|\n)\s*(Memeriksa|Memuat)\b/u.test(document.querySelector('main')?.innerText ?? ''), null, {timeout: 180000});
-  await page.waitForTimeout(500);
+  const deadline = Date.now() + 180000;
+  for (let quiet = Date.now(); Date.now() - quiet < 1500; await page.waitForTimeout(100)) {
+    if (page.calls.size) quiet = Date.now();
+    assert.ok(Date.now() < deadline, 'the page never finished its reads');
+  }
+  await page.waitForFunction(() => !/(^|\n)\s*(Memeriksa|Memuat)\b/u.test(document.querySelector('main')?.innerText ?? ''), null, {timeout: 180000});
 }
-async function readOnly(page, path, heading) {
-  await page.goto(new URL(path, origin).href);
-  await page.getByRole('heading', {level: 1, name: heading, exact: true}).waitFor();
+async function readOnly(page, path) {
+  // Calls the previous page left behind are aborted by the navigation without always reporting it.
+  await page.goto(new URL(path, origin).href, {waitUntil: 'commit'}); page.calls.clear();
+  await page.locator('main h1').first().waitFor();
   await settled(page);
   const offered = await page.locator('main button:not([disabled])').evaluateAll(buttons => buttons.map(button => button.textContent.trim()));
   assert.deepEqual(offered.filter(text => writeVerbs.test(text)), [], `${path} offers a write control to the auditor`);
-  assert.equal(await page.getByText('tidak memiliki akses', {exact: false}).count(), 0, `${path} must open for the auditor`);
+  await page.screenshot({path: resolve(directory, 'page' + path.replaceAll('/', '-') + '.png'), fullPage: true});
+  const problems = await page.locator('main #workspace-access-state, main [role="alert"]').allInnerTexts();
+  assert.deepEqual(problems.filter(text => text.trim()), [], `${path} must open for the auditor`);
   console.log('AUDITOR_READ_ONLY ' + path + ' ' + JSON.stringify(offered));
 }
 async function aging(page) {
@@ -105,8 +118,15 @@ try {
     await page.getByRole('region', {name: 'Penerimaan siap ditagih', exact: true}).getByText('Sudah ditagih', {exact: true}).first().waitFor();
     await page.screenshot({path: resolve(directory, 'step2-receivable-aging.png'), fullPage: true});
     // Step 3: every list and report the auditor reaches opens read-only.
-    for (const [path, heading] of [['/billing/invoices', 'Tagihan'], ['/billing/invoice-releases', 'Persetujuan penerbitan invoice'], ['/accounting/books', 'Buku akuntansi'],
-      ['/reporting/accounts', 'Laporan akun dan jurnal'], ['/reporting/aging', 'Umur piutang dan utang']]) await readOnly(page, path, heading);
+    await page.goto(new URL('/workspace', origin).href);
+    const menu = page.getByRole('navigation', {name: 'Ruang kerja akun', exact: true}); await menu.waitFor();
+    const paths = [...new Set(await menu.locator('a[href^="/"]').evaluateAll(links => links.map(link => link.getAttribute('href'))))];
+    for (const path of ['/billing/invoices', '/billing/invoice-releases', '/accounting/books', '/reporting/accounts', '/reporting/aging', '/procurement/supplier-payables'])
+      assert.ok(paths.includes(path), `${path} must be on the auditor's menu`);
+    console.log('AUDITOR_MENU ' + paths.length + ' ' + paths.join(' '));
+    const failures = [];
+    for (const path of paths) try { await readOnly(page, path); } catch (error) { failures.push(path + ': ' + error.message.slice(0, 400)); console.log('AUDITOR_FAILURE ' + failures.at(-1).replaceAll('\n', ' ')); }
+    assert.deepEqual(failures, [], 'every page on the auditor menu opens read-only');
     await page.goto(new URL('/billing/invoices', origin).href);
     await page.getByRole('heading', {level: 1, name: 'Tagihan', exact: true}).waitFor(); await settled(page);
     await page.getByRole('heading', {name: 'Invoice terbit', exact: true}).waitFor();
