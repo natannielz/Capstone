@@ -40,6 +40,15 @@ public sealed class OrderReplacementApprovalTests(MongoFixture fixture)
         Assert.False(X.Fits(0, 12, 12, 8));
     }
 
+    // Regression: the stock-source proof memo reused a child capture across history owners with different clocks, so a
+    // buyer could not report a problem on an order dispatched from genuinely finite stock.
+    [WindowsStorageFact]
+    public async Task Buyer_reports_a_problem_on_an_order_dispatched_from_finite_stock() {
+        var flow = await OrderReplacementTestData.SetupAsync(fixture, null); await using var data = flow.Data;
+        var view = await flow.Service.ReadAsync(data.Buyer, flow.CaseId);
+        Assert.Equal(flow.CaseId, view.Id.Value); Assert.Equal("requested", view.State);
+    }
+
     [WindowsStorageFact]
     public async Task Independent_order_accept_holder_approves_once_without_stock_or_money_and_everyone_else_is_refused() {
         var flow = await OrderReplacementTestData.SetupAsync(fixture, "replacement"); await using var data = flow.Data; var service = flow.Service;

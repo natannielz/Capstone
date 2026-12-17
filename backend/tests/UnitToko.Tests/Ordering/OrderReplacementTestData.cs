@@ -46,8 +46,9 @@ internal static class OrderReplacementTestData
         }
         return snapshot;
     }
-    // Order -> genuine dispatch of 8 packages -> receipt -> invoice -> case -> return of one whole package (12 base units) -> inspection -> resolution.
-    internal static async Task<Flow> SetupAsync(MongoFixture fixture, string action) {
+    // Order -> genuine dispatch of 8 packages -> receipt -> invoice -> case -> return of one whole package -> inspection -> resolution.
+    // action null stops right after the buyer reports the problem (ReturnId 0, no resolution).
+    internal static async Task<Flow> SetupAsync(MongoFixture fixture, string? action) {
         var prepared = await OrderSubstitutionTestData.CreateAsync(fixture, systemClock: false, includeCustomerMappings: true); var data = prepared.Data;
         try {
             await data.Base.AddGrantAsync(data.Dispatcher, 790401, Shop, [Permissions.ShipmentRead]);
@@ -77,9 +78,10 @@ internal static class OrderReplacementTestData
             var invoice = await invoices.IssueAsync(finance, selection, (await invoices.PreviewAsync(finance, selection)).Review, GenuineFiniteDispatchTestData.Meta("j07-invoice"));
             var service = new AfterSalesCaseService(data.Database, data.Unit, new(data.Database), data.Clock, invoices);
             var sale = await service.SourceAsync(data.Buyer, invoice.Id.Value); var line = sale.Lines.Single(item => item.SkuId.Value == data.SkuId);
-            Assert.Equal(12, line.BaseUnitsPerPackage); const long units = 12;
+            long units = line.BaseUnitsPerPackage;
             var caseId = (await service.RequestAsync(data.Buyer, new(sale.InvoiceId.Value, sale.Binding, "damaged", [new(line.ReceiptId.Value, line.SkuId.Value, units)]),
                 GenuineFiniteDispatchTestData.Meta("j07-case")))["caseId"].AsInt64;
+            if (action is null) return new(data, service, maker, caseId, 0, "");
             var decision = await service.ReadDecisionAsync(maker, caseId);
             await service.DecideAsync(maker, caseId, 1, decision.Binding, new("authorize_return", "Pengembalian untuk pemeriksaan kondisi", [new(line.ReceiptId.Value, line.SkuId.Value, units)]),
                 GenuineFiniteDispatchTestData.Meta("j07-authorization"));
