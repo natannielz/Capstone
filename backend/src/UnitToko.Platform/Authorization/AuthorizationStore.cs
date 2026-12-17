@@ -45,13 +45,29 @@ public sealed class AuthorizationStore(IMongoDatabase database, MongoUnitOfWork 
                 .Find(session, SessionPersistence.LiveFilter(reference, actor.UserId, actor.ProviderIssuer,
                     actor.ProviderSubject, actor.GrantVersion, clock.UtcNow)).AnyAsync(token))
             throw new AuthorizationDeniedException("stale_or_inactive_session");
-        var grants = await database.GetCollection<BsonDocument>("authorizationGrants").Find(session, F.Eq("userId", actor.UserId)).ToListAsync(token);
-        var memberships = await database.GetCollection<BsonDocument>("memberships").Find(session, F.Eq("userId", actor.UserId)).ToListAsync(token);
+        return await BuildSnapshotAsync(actor.UserId, actor.GrantVersion, AuthorizationStatus.Active, session, token);
+    }
+
+    /// <summary>Another person's stored authority, built exactly as their own sign-in builds it, for the read-only access review.
+    /// Never pass it to a command: it carries no session and no factor.</summary>
+    internal async Task<AuthorizationSnapshot> LoadSubjectAsync(long userId, IClientSessionHandle session, CancellationToken token)
+    {
+        var identity = await database.GetCollection<BsonDocument>("identities").Find(session, F.Eq("_id", userId)).FirstOrDefaultAsync(token)
+            ?? throw new AuthorizationDeniedException("resource_unavailable");
+        return await BuildSnapshotAsync(userId, identity["grantVersion"].AsInt64,
+            identity["status"] == "active" ? AuthorizationStatus.Active : AuthorizationStatus.Suspended, session, token);
+    }
+
+    private async Task<AuthorizationSnapshot> BuildSnapshotAsync(long userId, long grantVersion, AuthorizationStatus status,
+        IClientSessionHandle session, CancellationToken token)
+    {
+        var grants = await database.GetCollection<BsonDocument>("authorizationGrants").Find(session, F.Eq("userId", userId)).ToListAsync(token);
+        var memberships = await database.GetCollection<BsonDocument>("memberships").Find(session, F.Eq("userId", userId)).ToListAsync(token);
         var nodes = await database.GetCollection<BsonDocument>("authorizationScopes").Find(session, F.Empty).ToListAsync(token);
         var directory = new ScopeDirectory(nodes.Select(AuthorizationBson.Node).ToImmutableArray());
         var resolved = await new TemporaryDelegationAuthorityReader(database, clock).ResolveAsync(
             grants.Select(AuthorizationBson.Grant).ToImmutableArray(), directory, session, token);
-        return new(actor.UserId, actor.GrantVersion, AuthorizationStatus.Active, resolved,
+        return new(userId, grantVersion, status, resolved,
             memberships.Select(AuthorizationBson.Membership).ToImmutableArray(), directory);
     }
 

@@ -17,12 +17,16 @@ const item = z.object({id, revision: id, sourceUserId: id, approvedBy: id.nullab
   sourceState: z.enum(['current', 'unavailable']), reason: text(1000), updatedAt: at, allowedActions: z.array(action).max(3), taskReassignmentState: z.enum(['unavailable', 'payment_review_only'])}).strict()
   .refine(v => !v.allowedActions.includes('propose') && new Set(v.allowedActions).size === v.allowedActions.length &&
     (v.status !== 'pending' || v.approvedBy === null) && (v.status !== 'active' || v.approvedBy !== null));
-const source = z.object({id, version: id, scope, permissions, effectiveAt: at, expiresAt: at.nullable()}).strict();
+const source = z.object({id, version: id, scope, permissions, effectiveAt: at, expiresAt: at.nullable(), scopeName: text(500).nullable().optional()}).strict();
 const result = z.object({delegationId: id, eventId: id, revision: id, action, status: z.enum(['pending', 'active', 'revoked']), recordedAt: at}).strict()
   .refine(v => v.action !== 'propose' || v.status === 'pending' && v.revision === '1').refine(v => v.action !== 'approve' || v.status === 'active')
   .refine(v => v.action !== 'revoke' || v.status === 'revoked');
 const command = z.object({action, id: id.nullable(), request: request.nullable(), reason: text(1000), revision: z.union([id, z.literal('0')])}).strict()
   .refine(v => v.action === 'propose' ? v.id === null && v.request !== null && v.revision === '0' : v.id !== null && v.request === null && v.revision !== '0');
+const membership = z.object({id, scope, status: z.enum(['pending', 'active', 'suspended', 'revoked']), version: id, allowedActions: z.array(z.string().max(32)).max(4),
+  effectiveAt: at, expiresAt: at.nullable(), scopeName: text(500).nullable().optional()}).strict();
+const recipient = z.object({userId: id, displayName: text(200).nullable(), maskedEmail: text(260), memberships: z.array(membership).min(1).max(100)}).strict();
+export type DelegationRecipient = z.infer<typeof recipient>;
 export type DelegationRequest = z.infer<typeof request>;
 export type DelegationItem = z.infer<typeof item>;
 export type DelegationSource = z.infer<typeof source>;
@@ -67,6 +71,11 @@ export function createDelegationGateway(fetcher: typeof globalThis.fetch = globa
   }
   return {
     async sources(context: Context) {return parsed(z.array(source).max(1000), await call('/sources/query', {purpose: 'delegation-review'}, context));},
+    /** Exact work email only; "not found" and "not allowed" are the same answer (null), so the lookup cannot list people. */
+    async recipient(sourceGrantId: string, email: string, context: Context) {
+      try {return parsed(recipient, await call('/recipients/query', {purpose: 'delegation-review', sourceGrantId, email}, context));}
+      catch (failure) {if (failure instanceof AccessFailure && failure.code === 'recipient_unavailable') return null; throw failure;}
+    },
     async list(context: Context, beforeId: string | null = null) {return parseDelegationPage(await call('/query', {purpose: 'delegation-review', beforeId}, context));},
     async detail(selected: string, context: Context) {
       parsed(id, selected);

@@ -97,6 +97,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/access/delegations/recipients/query": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["TemporaryDelegationRecipient"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/access/delegations/sources/query": {
         parameters: {
             query?: never;
@@ -241,6 +257,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/access/memberships/{id}/move/proposals": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["ProposeMembershipMove"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/access/memberships/{id}/suspend": {
         parameters: {
             query?: never;
@@ -379,6 +411,22 @@ export interface paths {
         get?: never;
         put?: never;
         post: operations["SuspendAccessScope"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/access/scopes/choices": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["AccessScopeChoices"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -11989,6 +12037,15 @@ export interface components {
             subjectId: components["schemas"]["LongId"];
             version: string;
         };
+        AccessEffectiveDto: {
+            /** Format: date-time */
+            endsAt: null | string;
+            permissions: string[];
+            scope: components["schemas"]["AccessScopeDto"];
+            scopeName: string;
+            source: string;
+            templateId: null | string;
+        };
         AccessGrantDto: {
             allowedActions: string[];
             delegablePermissions: string[];
@@ -12000,6 +12057,7 @@ export interface components {
             membershipId: components["schemas"]["LongId"];
             permissions: string[];
             scope: components["schemas"]["AccessScopeDto"];
+            scopeName?: null | string;
             status: string;
             templateId: string;
             /** Format: int32 */
@@ -12008,6 +12066,7 @@ export interface components {
         };
         AccessHistoryEntryDto: {
             actorId: components["schemas"]["LongId"];
+            actorName: null | string;
             afterVersion: null | string;
             beforeVersion: null | string;
             /** Format: date-time */
@@ -12017,8 +12076,10 @@ export interface components {
             reason: string;
             resourceId: null | components["schemas"]["LongId"];
             scope: null | components["schemas"]["AccessScopeDto"];
+            scopeName: null | string;
             status: null | string;
             subjectId: components["schemas"]["LongId"];
+            subjectName: null | string;
         };
         AccessHistoryPageDto: {
             items: components["schemas"]["AccessHistoryEntryDto"][];
@@ -12047,6 +12108,7 @@ export interface components {
             expiresAt: null | string;
             id: components["schemas"]["LongId"];
             scope: components["schemas"]["AccessScopeDto"];
+            scopeName?: null | string;
             status: string;
             version: string;
         };
@@ -12096,12 +12158,17 @@ export interface components {
             id: components["schemas"]["LongId"];
             kind: string;
             membershipId: null | components["schemas"]["LongId"];
+            movedFrom: null | components["schemas"]["AccessScopeDto"];
+            movedFromName: null | string;
             permissions: string[];
             reason: string;
             requestedBy: components["schemas"]["LongId"];
+            requesterName: null | string;
             scope: components["schemas"]["AccessScopeDto"];
+            scopeName: null | string;
             status: string;
             subjectId: components["schemas"]["LongId"];
+            subjectName: null | string;
             templateId: null | string;
             /** Format: int32 */
             templateVersion: null | number | string;
@@ -12125,6 +12192,12 @@ export interface components {
             /** Format: int32 */
             version: number | string;
         };
+        AccessScopeChoiceDto: {
+            id: components["schemas"]["LongId"];
+            kind: components["schemas"]["ScopeNodeKind"];
+            name: string;
+            parentId: null | components["schemas"]["LongId"];
+        };
         AccessScopeDto: {
             /** @description Positive decimal Int64 string, from 1 through 9223372036854775807. JSON numbers are invalid. */
             branchId?: null | string;
@@ -12142,6 +12215,8 @@ export interface components {
         };
         AccessSubjectDto: {
             allowedActions: string[];
+            displayName: null | string;
+            effective: components["schemas"]["AccessEffectiveDto"][];
             grants: components["schemas"]["AccessGrantDto"][];
             grantVersion: string;
             memberships: components["schemas"]["AccessMembershipDto"][];
@@ -13649,6 +13724,17 @@ export interface components {
             beforeId?: null | string;
             purpose: string;
         };
+        DelegationRecipientDto: {
+            displayName: null | string;
+            maskedEmail: string;
+            memberships: components["schemas"]["AccessMembershipDto"][];
+            userId: components["schemas"]["LongId"];
+        };
+        DelegationRecipientQueryDto: {
+            email: string;
+            purpose: string;
+            sourceGrantId: components["schemas"]["LongId"];
+        };
         DelegationRecoveryDto: {
             key: string;
             purpose: string;
@@ -13686,6 +13772,7 @@ export interface components {
             id: components["schemas"]["LongId"];
             permissions: string[];
             scope: components["schemas"]["AccessScopeDto"];
+            scopeName?: null | string;
             version: string;
         };
         DelegationSummaryDto: {
@@ -14401,6 +14488,12 @@ export interface components {
         };
         /** @description Positive decimal Int64 string, from 1 through 9223372036854775807. JSON numbers are invalid. */
         LongId: string;
+        MembershipMoveProposalDto: {
+            /** Format: date-time */
+            effectiveAt: string;
+            reason: string;
+            scope: components["schemas"]["AccessScopeDto"];
+        };
         MembershipProposalDto: {
             membership: components["schemas"]["MembershipRequestDto"];
             reason: string;
@@ -23657,6 +23750,80 @@ export interface operations {
             };
         };
     };
+    TemporaryDelegationRecipient: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Fresh same-origin anti-forgery token from GET /api/v1/identity/csrf; the matching cookie and exact Origin are also required when identity is enabled. */
+                "X-CSRF-Token": string;
+                /** @description The account reference that reviewed this request. Compared with the verified session; never used to authenticate. */
+                "X-Expected-Actor-Id"?: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DelegationRecipientQueryDto"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DelegationRecipientDto"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ApiProblem"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ApiProblem"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ApiProblem"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ApiProblem"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ApiProblem"];
+                };
+            };
+        };
+    };
     TemporaryDelegationSources: {
         parameters: {
             query?: never;
@@ -24290,6 +24457,86 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["AccessHistoryPageDto"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ApiProblem"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ApiProblem"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ApiProblem"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ApiProblem"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ApiProblem"];
+                };
+            };
+        };
+    };
+    ProposeMembershipMove: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Reuse this key only for an unchanged logical command, including after an uncertain response. */
+                "Idempotency-Key": string;
+                /** @description One quoted nonnegative Int64 resource version from the latest response; never a JavaScript number. */
+                "If-Match": string;
+                /** @description Fresh same-origin anti-forgery token from GET /api/v1/identity/csrf; the matching cookie and exact Origin are also required when identity is enabled. */
+                "X-CSRF-Token": string;
+                /** @description The account reference that reviewed this request. Compared with the verified session; never used to authenticate. */
+                "X-Expected-Actor-Id": string;
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MembershipMoveProposalDto"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AccessProposalResultDto"];
                 };
             };
             /** @description Bad Request */
@@ -24987,6 +25234,74 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["AccessChangeDto"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ApiProblem"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ApiProblem"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ApiProblem"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ApiProblem"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ApiProblem"];
+                };
+            };
+        };
+    };
+    AccessScopeChoices: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description The account reference that reviewed this request. Compared with the verified session; never used to authenticate. */
+                "X-Expected-Actor-Id"?: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AccessScopeChoiceDto"][];
                 };
             };
             /** @description Bad Request */

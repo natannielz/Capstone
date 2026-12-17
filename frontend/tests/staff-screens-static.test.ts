@@ -22,6 +22,32 @@ test("staff do not type internal ids to pick a record", () => {
   assert.deepEqual(found(/<label[^>]*>[^<{]*\b(?:ID|Id|Nomor ID)\b[^<{]*</g), []);
 });
 
+// Step 3: people, units and internal records are picked from a list by name. Typing their stored reference is what this catches:
+// a label that asks for the reference of an account, unit or internal record, or an input shaped like a stored 19-digit id.
+// Outside references (bank, transfer, supplier document numbers, invitation codes) are typed on purpose and do not match.
+test("staff do not type the reference of a person, unit or internal record", () => {
+  const internal = "akun|subjek|organisasi|cabang|divisi|toko|kanal|gudang|keanggotaan|izin|penerima|sumber stok|sumber semula|alokasi|pengajuan|penghentian";
+  assert.deepEqual(found(new RegExp(`(?:<label[^>]*>|<span[^>]*>|label=\\{?["'\`])(?:Referensi|Nomor) (?:(?:${internal})\\b|\\$\\{)[^<"'\`]*`, "g")), [
+    // Known gaps, still open for J11 step 3: these screens need a stock source and proposal list to pick from.
+    "inventory/StockSourceActivationWorkspace.tsx: <label>Referensi pengajuan", "inventory/StockSourceActivationWorkspace.tsx: <label>Referensi sumber semula",
+    "inventory/StockSourceActivationWorkspace.tsx: <label>Referensi sumber stok", "inventory/StockSourceAliasWorkspace.tsx: <span id=\"alias-recovery-pool-label\">Referensi alokasi semula",
+    "inventory/StockSourcePolicyWorkspace.tsx: <label>Referensi alokasi", "inventory/StockSourcePolicyWorkspace.tsx: <label>Referensi alokasi semula",
+    "inventory/StockSourcePolicyWorkspace.tsx: <label>Referensi pengajuan", "inventory/StockSourceSuspensionWorkspace.tsx: <span id=\"suspension-pool-label\">Referensi alokasi",
+    "inventory/StockSourceSuspensionWorkspace.tsx: <span id=\"suspension-recovery-label\">Referensi alokasi semula",
+    // Known gap: organization records are still looked up by reference until the organization screen gets a unit list.
+    "organizations/OrganizationAdministration.tsx: label={`Referensi ${noun}",
+    "organizations/OrganizationAdministration.tsx: label={`Referensi ${organizationKinds[parentKinds[draft.kind]!]} induk",
+    // The supplier's account in the outside source system, copied from that system: an outside reference, not a record of ours.
+    "procurement/SupplierWorkspace.tsx: label=\"Referensi akun sumber",
+  ].sort());
+});
+
+test("access screens pick people and units by name", () => {
+  const access = modules.filter(({ path }) => /administration\/(?:AccessAdministration|AccessHistory|TemporaryDelegation)\.tsx$/.test(path));
+  assert.equal(access.length, 3);
+  for (const { path, text } of access) assert.doesNotMatch(text, /inputMode="numeric"|maxLength=\{19\}|validReference\(/, path);
+});
+
 // Step 5: a status shown to people goes through the shared status labels, never the stored code.
 test("no screen prints a stored status code as text", () => {
   assert.deepEqual(found(/\$\{item\.status\}|>\{\w+\.(?:status|state)\}</g), []);

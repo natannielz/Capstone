@@ -33,9 +33,12 @@ public sealed record DelegationSummaryDto(LongId Id, string Revision, LongId Sou
 public sealed record DelegationPageDto(DelegationSummaryDto[] Items, LongId? NextId);
 public sealed record DelegationEventDto(LongId Id, string Revision, LongId ActorId, string Action, string Reason, DateTimeOffset RecordedAt);
 public sealed record DelegationDetailDto(DelegationSummaryDto Item, DelegationEventDto[] History);
-public sealed record DelegationSourceDto(LongId Id, string Version, AccessScopeDto Scope, string[] Permissions, DateTimeOffset EffectiveAt, DateTimeOffset? ExpiresAt);
+public sealed record DelegationSourceDto(LongId Id, string Version, AccessScopeDto Scope, string[] Permissions, DateTimeOffset EffectiveAt, DateTimeOffset? ExpiresAt, string? ScopeName = null);
 public sealed record DelegationResultDto(LongId DelegationId, LongId EventId, string Revision, string Action, string Status, DateTimeOffset RecordedAt);
 public sealed record DelegationRecoveryResultDto(string State, DelegationResultDto? Result);
+public sealed record DelegationRecipientQueryDto([property: JsonRequired] string Purpose, [property: JsonRequired] LongId SourceGrantId,
+    [property: JsonRequired] string Email);
+public sealed record DelegationRecipientDto(LongId UserId, string? DisplayName, string MaskedEmail, AccessMembershipDto[] Memberships);
 
 public static class TemporaryDelegationEndpoints
 {
@@ -46,8 +49,16 @@ public static class TemporaryDelegationEndpoints
         group.MapPost("/sources/query", async (DelegationReadDto body, HttpContext http, TemporaryDelegationService service, CancellationToken ct) => {
             Purpose(body.Purpose, "delegation-review"); if (body.BeforeId is not null) throw Invalid();
             return TypedResults.Ok((await service.SourcesAsync(Actor(http), ct)).Select(source => new DelegationSourceDto(new(source.Id),
-                DelegationRequestDto.V(source.Version), AccessScopeDto.From(source.Scope), [.. source.Permissions], source.EffectiveAt, source.ExpiresAt)).ToArray());
+                DelegationRequestDto.V(source.Version), AccessScopeDto.From(source.Scope), [.. source.Permissions], source.EffectiveAt, source.ExpiresAt, source.ScopeName)).ToArray());
         }).WithName("TemporaryDelegationSources");
+        group.MapPost("/recipients/query", async (DelegationRecipientQueryDto body, HttpContext http, TemporaryDelegationService service, CancellationToken ct) => {
+            Purpose(body.Purpose, "delegation-review"); if (body.Email is null || body.Email.Length > 254) throw Invalid();
+            // One answer for "no such person" and "not allowed", so the lookup cannot be used to list people.
+            var found = await service.FindRecipientAsync(Actor(http), body.SourceGrantId.Value, body.Email, ct)
+                ?? throw new AuthorizationDeniedException("recipient_unavailable");
+            return TypedResults.Ok(new DelegationRecipientDto(new(found.UserId), found.DisplayName, found.MaskedEmail,
+                found.Memberships.Select(AccessResponses.From).ToArray()));
+        }).WithName("TemporaryDelegationRecipient");
         group.MapPost("/query", async (DelegationReadDto body, HttpContext http, TemporaryDelegationService service, CancellationToken ct) => {
             Purpose(body.Purpose, "delegation-review"); var page = await service.ListAsync(Actor(http), body.BeforeId?.Value, ct);
             return TypedResults.Ok(new DelegationPageDto(page.Items.Select(Summary).ToArray(), page.NextId is { } id ? new LongId(id) : null));
