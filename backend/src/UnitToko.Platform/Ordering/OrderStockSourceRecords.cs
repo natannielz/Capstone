@@ -85,13 +85,13 @@ internal sealed class OrderStockSourceRecords(IMongoDatabase database)
         new InventoryRepository(database).RequireSession(tx);
         var transactionNumber = tx.WrappedCoreSession.CurrentTransaction.TransactionNumber;
         var head = await Rows(Heads).Find(tx, F.Eq("_id", poolId)).SingleOrDefaultAsync(ct) ?? throw Unavailable();
-        if (!await Rows(Heads).Find(tx, F.Eq("_id", poolId) & OrderSubstitutionSchemas.StockSourceValidator(Heads)).AnyAsync(ct)) throw Unavailable();
+        if (!await Rows(Heads).Find(tx, F.Eq("_id", poolId) & OrderReplacementSchemas.StockSourceValidator(Heads)).AnyAsync(ct)) throw Unavailable();
         var history = await Rows(Transitions).Find(tx, F.Eq("poolId", poolId)).Sort(new BsonDocument("revision", 1)).Limit(MaximumRows + 1).ToListAsync(ct);
         if (history.Count is < 1 or > MaximumRows || head["revision"].AsInt64 != history.Count) throw Unavailable();
         var state = new Dictionary<long, BsonDocument>(); BsonDocument? previous = null; BsonValue? setupLocation = null;
         var events = new HashSet<string>();
         foreach (var row in history) {
-            if (!await Rows(Transitions).Find(tx, F.Eq("_id", row["_id"]) & OrderSubstitutionSchemas.StockSourceValidator(Transitions)).AnyAsync(ct) ||
+            if (!await Rows(Transitions).Find(tx, F.Eq("_id", row["_id"]) & OrderReplacementSchemas.StockSourceValidator(Transitions)).AnyAsync(ct) ||
                 row["revision"].AsInt64 != (previous is null ? 1L : previous["revision"].AsInt64 + 1) ||
                 row["previousId"] != (previous is null ? BsonNull.Value : previous["_id"]) ||
                 row["previousHash"] != (previous is null ? BsonNull.Value : previous["transitionHash"]) || row["transitionHash"] != Hash(row) ||
