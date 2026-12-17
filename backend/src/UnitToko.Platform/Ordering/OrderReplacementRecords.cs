@@ -6,16 +6,34 @@ using UnitToko.Platform.Authorization;
 using UnitToko.Platform.Billing;
 using UnitToko.Platform.Catalog;
 using UnitToko.Platform.Fulfillment;
+using UnitToko.Platform.Mongo;
 
 namespace UnitToko.Platform.Ordering;
 
 internal static class OrderReplacementBson
 {
     internal const string Kind = "ordering.replacement.decision", Operation = "ordering.replacement.approve";
+    internal const string ConfirmOperation = "ordering.replacement.confirm", Namespace = "ordering.replacement";
     internal static AuthorizationDeniedException Unavailable() => new("order_replacement_unavailable");
+    internal static PersistenceConflictException Changed() => new("order_replacement_changed", "The approved replacement changed; reload it before confirming");
     internal static object Body(long caseId, long returnId, string resolutionHash, long packages) => new { caseId, returnId, resolutionHash, packages };
-    // The buyer's later confirmation is outside the approval hash, so it never rewrites what was approved.
-    internal static string Hash(BsonDocument row) => CatalogRepository.Digest(new BsonDocument(row.Where(field => field.Name is not ("recordHash" or "confirmation"))));
+    internal static object ConfirmBody(long returnId, string recordHash) => new { returnId, recordHash };
+    // The buyer's later confirmation (and the state it sets, which the validator ties to it) is outside the approval hash,
+    // so it never rewrites what was approved.
+    internal static string Hash(BsonDocument row) => CatalogRepository.Digest(new BsonDocument(row.Where(field => field.Name is not ("recordHash" or "confirmation" or "state"))));
+    internal static string ConfirmationHash(BsonDocument row) => CatalogRepository.Digest(new BsonDocument { { "recordHash", row["recordHash"] },
+        { "confirmation", new BsonDocument(row["confirmation"].AsBsonDocument.Where(field => field.Name != "confirmationHash")) } });
+    internal static BsonDocument ConfirmResult(BsonDocument row) => new() { { "returnId", row["_id"] }, { "caseId", row["source"]["caseId"] },
+        { "orderId", row["orderId"] }, { "suborderId", row["suborderId"] }, { "skuId", row["skuId"] }, { "packages", row["packages"] },
+        { "state", "confirmed" }, { "stockReserved", true }, { "confirmedAt", row["confirmation"]["confirmedAt"] }, { "operation", ConfirmOperation } };
+    internal static BsonDocument ConfirmAudit(BsonDocument row) { var c = row["confirmation"]; return new() { { "_id", c["auditId"] }, { "schemaVersion", 1 },
+        { "kind", ConfirmOperation }, { "operation", ConfirmOperation }, { "actorId", c["actorId"] }, { "actorGrantVersion", c["actorGrantVersion"] },
+        { "bodyHash", c["bodyHash"] }, { "snapshotHash", c["confirmationHash"] }, { "reason", c["reason"] }, { "requestKey", c["requestKey"] },
+        { "correlationId", c["correlationId"] }, { "createdAt", c["confirmedAt"] }, { "result", ConfirmResult(row) } }; }
+    internal static BsonDocument ConfirmOutbox(BsonDocument row) { var c = row["confirmation"]; return new() { { "_id", ObjectId.GenerateNewId() },
+        { "schemaVersion", 1 }, { "kind", ConfirmOperation }, { "sourceKey", ConfirmOperation + ":" + row["_id"] }, { "actorId", c["actorId"] },
+        { "requestKey", c["requestKey"] }, { "payload", ConfirmResult(row) }, { "createdAt", c["confirmedAt"] }, { "dueAt", c["confirmedAt"] },
+        { "status", "pending" }, { "attempts", 0 } }; }
     // Whole packages only: never more than the inspected base units of this return, nor than the order line's packages.
     internal static bool Fits(long packages, long inspectedBaseUnits, long baseUnitsPerPackage, long orderedPackages) =>
         packages is >= 1 and <= 1000000 && baseUnitsPerPackage > 0 && packages <= orderedPackages &&
@@ -40,7 +58,8 @@ internal static class OrderReplacementBson
 internal sealed class OrderReplacementRecords(IMongoDatabase database, IClock clock)
 {
     private IMongoCollection<BsonDocument> Rows(string name) => database.GetCollection<BsonDocument>(name);
-    internal async Task<BsonDocument?> ReadAsync(IClientSessionHandle tx, long returnId, CancellationToken ct) {
+    // requireReceipt false only inside the confirming transaction itself, whose receipt result is filled after the write.
+    internal async Task<BsonDocument?> ReadAsync(IClientSessionHandle tx, long returnId, CancellationToken ct, bool requireReceipt = true) {
         if (!tx.IsInTransaction || !ReferenceEquals(tx.Client, database.Client)) throw OrderReplacementBson.Unavailable();
         var row = await Rows(OrderReplacementSchemas.Collection).Find(tx, new BsonDocument("_id", returnId)).SingleOrDefaultAsync(ct);
         foreach (var (table, field) in new[] { ("idempotencyRecords", "result.returnId"), ("auditEvents", "result.returnId"), ("outboxEvents", "payload.returnId") })
@@ -82,7 +101,47 @@ internal sealed class OrderReplacementRecords(IMongoDatabase database, IClock cl
             receipt is null || receipt.GetValue("bodyHash", BsonNull.Value) != row["bodyHash"] || receipt.Contains(PersonApprovalReceipt.Field) ||
             !InvoiceRecords.Equal(receipt.GetValue("result", BsonNull.Value), OrderReplacementBson.Result(row)) ||
             !receipt["createdAt"].IsBsonDateTime || receipt["createdAt"].ToUniversalTime() > row["approvedAt"].ToUniversalTime()) throw OrderReplacementBson.Unavailable();
+        await RequireConfirmationAsync(tx, row, requireReceipt, ct);
         return row;
+    }
+    // The buyer's confirmation: its own hash over the approval, command body, audit, effect and receipt; a missing or extra one is refused.
+    private async Task RequireConfirmationAsync(IClientSessionHandle tx, BsonDocument row, bool requireReceipt, CancellationToken ct) {
+        var returnId = row["_id"].AsInt64; var confirmed = row["confirmation"].IsBsonDocument;
+        var counted = new List<(string, string)> { ("auditEvents", "result.returnId"), ("outboxEvents", "payload.returnId") };
+        if (requireReceipt) counted.Add(("idempotencyRecords", "result.returnId"));
+        foreach (var (table, field) in counted)
+            if (await Rows(table).CountDocumentsAsync(tx, new BsonDocument { { table == "idempotencyRecords" ? "operation" : "kind", OrderReplacementBson.ConfirmOperation },
+                { field, returnId } }, cancellationToken: ct) != (confirmed ? 1 : 0)) throw OrderReplacementBson.Unavailable();
+        if (!confirmed) { if (row["state"] != "approved") throw OrderReplacementBson.Unavailable(); return; }
+        var c = row["confirmation"].AsBsonDocument; var allocations = c["allocations"].AsBsonArray; var at = c["confirmedAt"].ToUniversalTime();
+        if (row["state"] != "confirmed" || c["confirmationHash"] != OrderReplacementBson.ConfirmationHash(row) || c["actorId"] != row["createdBy"] ||
+            at < row["approvedAt"].ToUniversalTime() || at > clock.UtcNow.UtcDateTime || c["revision"].AsInt64 != c["expectedRevision"].AsInt64 + 1 ||
+            c["bodyHash"] != AuthorizationStore.CommandHash(OrderReplacementBson.ConfirmBody(returnId, row["recordHash"].AsString), c["reason"].AsString) ||
+            allocations.Count != c["reservationIds"].AsBsonArray.Count || allocations.Sum(value => value["packages"].AsInt64) != row["packages"].AsInt64 ||
+            allocations.Any(value => value["skuId"] != row["skuId"] || value["definitionId"] != row["definitionId"] || OrderLineBson.Revision(value) != row["lineRevision"].AsInt64))
+            throw OrderReplacementBson.Unavailable();
+        foreach (var field in new[] { "requestKey", "reason", "correlationId" })
+            if (!ReceivingAccountPolicy.Text(c[field].AsString, field == "reason" ? 1000 : 128)) throw OrderReplacementBson.Unavailable();
+        var audit = await Rows("auditEvents").Find(tx, new BsonDocument("_id", c["auditId"])).SingleOrDefaultAsync(ct);
+        var effect = await Rows("outboxEvents").Find(tx, new BsonDocument("sourceKey", OrderReplacementBson.ConfirmOperation + ":" + returnId)).SingleOrDefaultAsync(ct);
+        var receipt = await Rows("idempotencyRecords").Find(tx, new BsonDocument { { "actorId", c["actorId"] }, { "operation", OrderReplacementBson.ConfirmOperation },
+            { "key", c["requestKey"] } }).SingleOrDefaultAsync(ct);
+        var result = receipt?.GetValue("result", BsonNull.Value);
+        if (audit is null || !InvoiceRecords.Equal(audit, OrderReplacementBson.ConfirmAudit(row)) || effect is null || effect["kind"] != OrderReplacementBson.ConfirmOperation ||
+            effect["actorId"] != c["actorId"] || effect["requestKey"] != c["requestKey"] || effect["createdAt"] != c["confirmedAt"] ||
+            !InvoiceRecords.Equal(effect["payload"], OrderReplacementBson.ConfirmResult(row)) ||
+            receipt is null || receipt.GetValue("bodyHash", BsonNull.Value) != c["bodyHash"] || receipt.Contains(PersonApprovalReceipt.Field) ||
+            !(InvoiceRecords.Equal(result!, OrderReplacementBson.ConfirmResult(row)) || !requireReceipt && result == new BsonDocument()) ||
+            !receipt["createdAt"].IsBsonDateTime || receipt["createdAt"].ToUniversalTime() > at) throw OrderReplacementBson.Unavailable();
+    }
+    // The buyer's confirmation replaces exactly the approved row it was reviewed against; anything else is a stale confirmation.
+    internal async Task ConfirmAsync(IClientSessionHandle tx, BsonDocument approved, BsonDocument confirmed, CancellationToken ct) {
+        if (!tx.IsInTransaction || !ReferenceEquals(tx.Client, database.Client) || confirmed["recordHash"] != approved["recordHash"] ||
+            confirmed["recordHash"] != OrderReplacementBson.Hash(confirmed) || confirmed["confirmation"]["confirmationHash"] != OrderReplacementBson.ConfirmationHash(confirmed))
+            throw OrderReplacementBson.Unavailable();
+        if ((await Rows(OrderReplacementSchemas.Collection).ReplaceOneAsync(tx, approved, confirmed, cancellationToken: ct)).ModifiedCount != 1) throw OrderReplacementBson.Changed();
+        await Rows("auditEvents").InsertOneAsync(tx, OrderReplacementBson.ConfirmAudit(confirmed), cancellationToken: ct);
+        await Rows("outboxEvents").InsertOneAsync(tx, OrderReplacementBson.ConfirmOutbox(confirmed), cancellationToken: ct);
     }
     internal async Task RecordAsync(IClientSessionHandle tx, BsonDocument row, CancellationToken ct) {
         if (!tx.IsInTransaction || !ReferenceEquals(tx.Client, database.Client) || row["recordHash"] != OrderReplacementBson.Hash(row)) throw OrderReplacementBson.Unavailable();

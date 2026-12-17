@@ -116,7 +116,10 @@ public sealed partial class OrderSubmissionService
         if (await Rows(Decisions).Find(tx, F.Eq("orderId", order["_id"]) & new BsonDocument("$nor", new BsonArray { OrderLineageSchemas.OrderValidator(Decisions) })).AnyAsync(ct)) throw Invalid();
         var all = await Rows(Decisions).Find(tx, F.Eq("orderId", order["_id"])).Sort(new BsonDocument("revision", 1)).Limit(103).ToListAsync(ct);
         var substitutions = await Rows(OrderSubstitutionBson.Decisions).Find(tx, F.Eq("orderId", order["_id"])).Limit(103).ToListAsync(ct);
-        all.AddRange(substitutions); all = all.OrderBy(row => row["revision"].AsInt64).ToList();
+        // A confirmed after-sales replacement is a revision step too; an approved one has not touched the order yet.
+        var replacements = await Rows(OrderReplacementSchemas.Collection).Find(tx, F.Eq("orderId", order["_id"]) & F.Ne("confirmation", BsonNull.Value)).Limit(103).ToListAsync(ct);
+        static long Step(BsonDocument row) => (row["kind"] == OrderReplacementBson.Kind ? row["confirmation"]["revision"] : row["revision"]).AsInt64;
+        all.AddRange(substitutions); all.AddRange(replacements); all = all.OrderBy(Step).ToList();
         if (all.Count > 102) throw Invalid();
         var actual = await Rows(B.Reservations).Find(tx, F.Eq("orderId", order["_id"])).Limit(OrderReservationHistoryLimits.MaximumRetained + 1).ToListAsync(ct);
         OrderReservationHistoryLimits.Require(actual);
@@ -126,7 +129,7 @@ public sealed partial class OrderSubmissionService
         var s = checkpoint is null ? ReplayState.Fresh(order, actual) : ReplayState.FromFacts(checkpoint);
         if (checkpoint is null) Interlocked.Increment(ref OrderProgressSeals.FullReplays); else Interlocked.Increment(ref OrderProgressSeals.IncrementalReplays);
         var (sealedRevision, sealedSequence) = (s.Revision, s.DispatchSequence);
-        var rows = checkpoint is null ? all : all.Where(row => row["revision"].AsInt64 > s.Revision).ToList();
+        var rows = checkpoint is null ? all : all.Where(row => Step(row) > s.Revision).ToList();
         var reservations = s.Reservations;
         await using var shipments = new ShipmentDispatchRecords(database, clock, stockSourceHistory, stockSourceLiveRead)
             .ReadOrderAsync(tx, order["_id"].AsInt64, ct, checkpoint is null ? 0 : s.DispatchSequence).GetAsyncEnumerator(ct);
@@ -142,6 +145,10 @@ public sealed partial class OrderSubmissionService
         }
         foreach (var row in rows) {
             await ApplyDispatches();
+            if (row["kind"] == OrderReplacementBson.Kind) {
+                await VerifyReplacementHistoryAsync(tx, order, row, s, actual, ct);
+                s.LastAt = OrderDraftBson.Time(row["confirmation"]["confirmedAt"]); s.Revision++; continue;
+            }
             if (row["kind"] == "ordering.substitution.decision") {
                 var change = await VerifySubstitutionHistoryAsync(tx, order, row, reservations, actual, s.Catalog, s.Terms,
                     s.State, s.Cancelled, [.. s.Rejected], s.Revision, s.DispatchSequence, s.LastAt, ct);

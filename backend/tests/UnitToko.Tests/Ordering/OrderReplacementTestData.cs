@@ -11,14 +11,17 @@ using UnitToko.Modules.Contracts;
 using UnitToko.Modules.Fulfillment;
 using UnitToko.Modules.Identity;
 using UnitToko.Modules.Identity.Contracts;
+using UnitToko.Modules.Inventory;
 using UnitToko.Modules.Ordering;
 using UnitToko.Modules.Organizations;
 using UnitToko.Platform.Billing;
 using UnitToko.Platform.Catalog;
 using UnitToko.Platform.Fulfillment;
+using UnitToko.Platform.Inventory;
 using UnitToko.Platform.Ordering;
 using UnitToko.Tests.Authorization;
 using UnitToko.Tests.Catalog;
+using UnitToko.Tests.Procurement;
 
 namespace UnitToko.Tests.Ordering;
 
@@ -27,7 +30,8 @@ namespace UnitToko.Tests.Ordering;
 [SupportedOSPlatform("windows")]
 internal static class OrderReplacementTestData
 {
-    internal sealed record Flow(GenuineFiniteDispatchTestData Data, AfterSalesCaseService Service, ActorContext Maker, long CaseId, long ReturnId, string ResolutionHash);
+    internal sealed record Flow(GenuineFiniteDispatchTestData Data, AfterSalesCaseService Service, ActorContext Maker, long CaseId, long ReturnId, string ResolutionHash,
+        InvoiceService Invoices, ActorContext Finance, ShipmentDocumentService Documents, ShipmentReceiptService Receipts);
     internal static readonly GrantScope Shop = CatalogAuthoringTestData.Shop;
     private static readonly string[] Business = ["orders", "orderSuborders", "reservations", "shipments", "shipmentReceipts", "stockBalances", "lots", "movements",
         "journalEntries", InvoiceBson.Invoices, InvoiceBson.Allocations, "paymentDrafts", "payments", OrderStockSourceRecords.Heads, OrderStockSourceRecords.Transitions];
@@ -81,7 +85,7 @@ internal static class OrderReplacementTestData
             long units = line.BaseUnitsPerPackage;
             var caseId = (await service.RequestAsync(data.Buyer, new(sale.InvoiceId.Value, sale.Binding, "damaged", [new(line.ReceiptId.Value, line.SkuId.Value, units)]),
                 GenuineFiniteDispatchTestData.Meta("j07-case")))["caseId"].AsInt64;
-            if (action is null) return new(data, service, maker, caseId, 0, "");
+            if (action is null) return new(data, service, maker, caseId, 0, "", invoices, finance, documents, receipts);
             var decision = await service.ReadDecisionAsync(maker, caseId);
             await service.DecideAsync(maker, caseId, 1, decision.Binding, new("authorize_return", "Pengembalian untuk pemeriksaan kondisi", [new(line.ReceiptId.Value, line.SkuId.Value, units)]),
                 GenuineFiniteDispatchTestData.Meta("j07-authorization"));
@@ -94,8 +98,22 @@ internal static class OrderReplacementTestData
             var resolution = await service.ReadResolutionAsync(maker, caseId, returnId, action);
             await service.RequestResolutionAsync(maker, caseId, returnId, 0, resolution.Binding, new(action, "Penyelesaian barang yang diperiksa"), GenuineFiniteDispatchTestData.Meta("j07-resolution"));
             var hash = (await data.Rows(ReturnResolutionRecords.Collection).Find(new BsonDocument("_id", returnId)).SingleAsync())["snapshotHash"].AsString;
-            return new(data, service, maker, caseId, returnId, hash);
+            return new(data, service, maker, caseId, returnId, hash, invoices, finance, documents, receipts);
         } catch { await data.DisposeAsync(); throw; }
+    }
+
+    // The order holds every converted package; converting the released second carton through the real conversion owner gives
+    // the replacement finite stock to reserve.
+    internal static async Task ConvertSecondCartonAsync(GenuineFiniteDispatchTestData data) {
+        var first = await data.Rows(PackConversionBson.Conversions).Find(new BsonDocument()).SingleAsync();
+        var input = PackConversionBson.Input(first["input"]) with { Steps = 1 };
+        var maker = await data.Base.AddActorAsync(790451, ProcurementRequestTestData.Scope, Permissions.StockConvert); await SeedPeopleAsync(data, maker.UserId);
+        var valuation = data.Stock.Valuation; var procurement = valuation.Inspection.Receiving.Procurement;
+        var service = new PackConversionService(data.Database, data.Unit, new(data.Database), data.Clock, procurement.Catalog,
+            valuation.Inspection.Receiving.Orders.Service, valuation.Sources, valuation.Service, data.Stock.NewService());
+        var preview = await service.PreviewAsync(maker, input);
+        await service.ExecuteAsync(maker, input, PackConversionBson.Expected(preview["expected"]), preview["binding"].AsString,
+            GenuineFiniteDispatchTestData.Meta("j07-second-conversion"));
     }
 
     // Copy of the private OrderSubstitutionInvoiceTests.SyntheticInvoicePolicy: synthetic invoice admission only.

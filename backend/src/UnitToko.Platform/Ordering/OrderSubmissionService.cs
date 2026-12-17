@@ -278,7 +278,8 @@ public sealed partial class OrderSubmissionService
     private static readonly System.Runtime.CompilerServices.ConditionalWeakTable<IClientSessionHandle, Dictionary<long, VerifiedGraph>> verifiedGraphs = new();
     private async Task<BsonArray> GraphMembersAsync(IClientSessionHandle tx, long id, CancellationToken ct) {
         var members = new BsonArray(); var byId = new BsonDocument("_id", 1);
-        foreach (var name in new[] { B.Suborders, B.Reservations, Decisions, OrderSubstitutionBson.Proposals, OrderSubstitutionBson.Decisions, ShipmentDispatchBson.Collection })
+        foreach (var name in new[] { B.Suborders, B.Reservations, Decisions, OrderSubstitutionBson.Proposals, OrderSubstitutionBson.Decisions, OrderReplacementSchemas.Collection,
+            ShipmentDispatchBson.Collection })
             members.Add(new BsonArray(await Rows(name).Find(tx, F.Eq("orderId", id)).Sort(byId).ToListAsync(ct)));
         return members;
     }

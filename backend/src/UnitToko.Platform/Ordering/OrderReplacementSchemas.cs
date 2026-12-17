@@ -32,7 +32,9 @@ internal static class OrderReplacementSchemas
         // Filled only by the buyer's confirmation (slice 2); the approval hash never covers it.
         var confirmation = S.Object(new() { { "actorId", S.Number(1) }, { "actorGrantVersion", S.Number(1) }, { "confirmedAt", date },
             { "requestKey", S.Text(128) }, { "bodyHash", hash }, { "expectedRevision", S.Number(1, 102) }, { "revision", S.Number(2, 103) },
-            { "dispatchSequence", S.Number(0) }, { "reservationIds", Ids(100) }, { "reason", S.Text(1000) }, { "correlationId", S.Text(128) },
+            { "dispatchSequence", S.Number(0) }, { "reservationIds", Ids(100) },
+            { "allocations", new BsonDocument { { "bsonType", "array" }, { "minItems", 1 }, { "maxItems", 100 },
+                { "items", OrderLineageSchemas.Expand(OrderSubmissionSchemas.Allocation()) } } }, { "reason", S.Text(1000) }, { "correlationId", S.Text(128) },
             { "auditId", S.Number(1) }, { "confirmationHash", hash } });
         var fields = new BsonDocument { { "_id", S.Number(1) }, { "schemaVersion", new BsonDocument { { "bsonType", "int" }, { "enum", new BsonArray { 1 } } } },
             { "kind", S.Choice(OrderReplacementBson.Kind) }, { "state", S.Choice("approved", "confirmed") }, { "source", source },

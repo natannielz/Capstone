@@ -29,7 +29,7 @@ public sealed partial class OrderSubmissionService
         row = await new OrderSubstitutionRecords(database, clock).ReadAsync(tx, S.Decisions, id, order, ct, requireReceipt);
         var origins = await SubstitutionOriginsAsync(database, tx, order, clock, ct, row["revision"].AsInt64, requireReceipt ? null : id);
         var allocations = order["allocations"].AsBsonArray.Concat(origins.Where(value => value["revision"].AsInt64 <= row["revision"].AsInt64)
-            .SelectMany(value => value["allocations"].AsBsonArray)).ToArray();
+            .SelectMany(value => value["allocations"].AsBsonArray)).Concat(ReplacementAllocations(await ReplacementOriginsAsync(database, tx, order, row["revision"].AsInt64, ct))).ToArray();
         var pools = allocations.Select(value => value["poolId"].AsInt64).Distinct().Order().ToArray();
         var effects = new BsonArray();
         if (row["decision"] == "Decline") {

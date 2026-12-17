@@ -11,7 +11,8 @@ internal static class OrderProgressSealSchemas
 {
     internal const string Collection = "orderProgressSeals", Kind = "ordering.orderProgress";
     // Bump when replay semantics change: older facts are then treated as absent (full replay, re-seal), never trusted.
-    internal const int FactsVersion = 1;
+    // 2: confirmed after-sales replacements are revision steps of the prefix.
+    internal const int FactsVersion = 2;
 
     internal static BsonDocument Validator() => ProvenanceSealSchemas.Validator(Kind, facts: true);
 
