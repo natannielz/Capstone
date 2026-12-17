@@ -37,6 +37,7 @@ import { verifyStockSourceReconciliationBrowser } from './verify-stock-source-re
 import { verifyProcurementInspectionBrowser } from './verify-procurement-inspection-browser.mjs';
 import { verifyProcurementSettlementBrowser } from './verify-procurement-settlement-browser.mjs';
 import { verifyOperationalAnomaliesBrowser } from './verify-operational-anomalies-browser.mjs';
+import { verifyOperatorHealthBrowser } from './verify-operator-health-browser.mjs';
 import { verifyReplenishmentBrowser } from './verify-replenishment-browser.mjs';
 import { verifyPaymentHandoverBrowser } from './verify-payment-handover-browser.mjs';
 import { verifyOrderTimelineBrowser } from './verify-order-timeline-browser.mjs';
@@ -316,6 +317,9 @@ try {
       browser = await chromium.launch({ ...(channel === 'msedge' ? { channel: 'msedge' } : {}), headless: true, proxy: { server: 'http://127.0.0.1:' + proxyPort } });
       return user(token, storageState);
     }});
+    assert.deepEqual(errors, []);
+  } else if (config.operatorHealth) {
+    await verifyOperatorHealthBrowser({config, operator: finance, user, origin, directory});
     assert.deepEqual(errors, []);
   } else if (config.operationalAnomalies) {
     await verifyOperationalAnomaliesBrowser({config, maker: finance, user, origin, directory, restartUser: async (token, storageState) => {

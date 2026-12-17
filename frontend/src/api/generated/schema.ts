@@ -13689,6 +13689,12 @@ export interface components {
             attempt: null | components["schemas"]["DeliveryAttemptDto"];
             status: string;
         };
+        DependencyHealth: {
+            /** Format: date-time */
+            checkedAt: string;
+            name: string;
+            state: string;
+        };
         DispatchCommandDto: {
             reason: string;
             review: string;
@@ -14372,6 +14378,7 @@ export interface components {
         };
         OperatorHealthReport: {
             databaseWritable: boolean;
+            dependencies: components["schemas"]["DependencyHealth"][];
             /** Format: date-time */
             lastDraftPurgeAt: null | string;
             /** Format: date-time */

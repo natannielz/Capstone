@@ -234,6 +234,8 @@ builder.Services.AddSingleton(sp => {
         sp.GetRequiredService<IClock>(), sp.GetRequiredService<ProcurementDisbursementService>(), storage);
 });
 var identityEnabled = builder.Services.AddUnitTokoIdentityRuntime(builder.Configuration);
+builder.Services.AddSingleton(sp => new OperatorDependencyChecks(sp.GetRequiredService<IConfiguration>(), sp.GetRequiredService<IClock>(),
+    OperatorHealthIdentityChecks.SignInProvider(sp, identityEnabled), OperatorHealthIdentityChecks.IdentityKeys(sp, identityEnabled)));
 builder.Services.PostConfigure<Auth0Options>(options => {
     if (ReleaseProfile.IsPilot(builder.Configuration))
         options.AllowedReturnPaths = options.AllowedReturnPaths.Intersect(ReleaseProfile.PilotReturnPaths, StringComparer.Ordinal).ToArray();
