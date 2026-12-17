@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { parseOperatorHealth, type OperatorHealth } from "../src/modules/operations/health-client";
-import { healthFindings, overallTone } from "../src/modules/operations/health-findings";
+import { dependencyAdvice, healthFindings, overallTone } from "../src/modules/operations/health-findings";
 import { HealthReportView } from "../src/modules/operations/HealthReportView";
 import { destinationLabel, identityDestinations, identityReturnPath } from "../src/modules/identity/identity-workflow";
 
@@ -48,4 +48,43 @@ test("operators with technical configuration reach the health page from their ac
   assert.equal(identityDestinations(["operations.anomaly.read", "access.audit.read"]).some(item => item.href === "/operations/health"), false);
   assert.equal(destinationLabel("/operations/health"), "Kesehatan sistem");
   assert.equal(identityReturnPath("/operations/health"), "/operations/health");
+});
+
+// J15: every runtime dependency reads as working, failing, not configured or unknown, with its check time and what to do.
+const checkedAt = "2026-10-20T09:59:58Z";
+const dependencies = [
+  { name: "signInProvider", state: "working", checkedAt }, { name: "identityKeys", state: "working", checkedAt },
+  { name: "provenanceSeals", state: "working", checkedAt }, { name: "evidenceStorage", state: "working", checkedAt },
+  { name: "videoStorage", state: "working", checkedAt }, { name: "virusScanner", state: "working", checkedAt },
+  { name: "ocrRuntime", state: "working", checkedAt }, { name: "worker", state: "working", checkedAt },
+] as const;
+const withDependencies: OperatorHealth = { ...healthy, dependencies: dependencies.map(item => ({ ...item })) };
+const set = (name: string, state: "working" | "failing" | "notConfigured" | "unknown"): OperatorHealth =>
+  ({ ...healthy, dependencies: dependencies.map(item => item.name === name ? { ...item, state } : { ...item }) });
+
+test("dependencies are parsed strictly: known names and states, no reasons", () => {
+  assert.deepEqual(parseOperatorHealth(withDependencies), withDependencies);
+  assert.throws(() => parseOperatorHealth({ ...healthy, dependencies: [{ name: "virusScanner", state: "failing", checkedAt, reason: "C:\\clamd" }] }));
+  assert.throws(() => parseOperatorHealth({ ...healthy, dependencies: [{ name: "mongoUri", state: "working", checkedAt }] }));
+  assert.throws(() => parseOperatorHealth({ ...healthy, dependencies: [{ name: "worker", state: "ok", checkedAt }] }));
+});
+
+test("a failing dependency needs action, not configured never reads as normal, an unknown worker is a note", () => {
+  assert.equal(overallTone(healthFindings(withDependencies)), "success");
+  assert.equal(overallTone(healthFindings(set("virusScanner", "failing"))), "danger");
+  assert.equal(overallTone(healthFindings(set("ocrRuntime", "notConfigured"))), "warning");
+  const unknown = healthFindings(set("worker", "unknown"));
+  assert.ok(unknown.some(finding => finding.tone === "neutral" && /Proses worker/.test(finding.text)));
+  assert.ok(healthFindings(healthy).some(finding => finding.tone === "neutral" && /layanan pendukung/.test(finding.text)), "an older API says nothing about dependencies");
+  for (const item of dependencies) for (const state of ["failing", "notConfigured", "unknown"] as const)
+    assert.match(dependencyAdvice({ ...item, state }), /^[A-Z][^\n]+\.$/, `${item.name} ${state} has one sentence`);
+});
+
+test("the report view lists each dependency with its state, check time and what to do", () => {
+  const html = renderToStaticMarkup(createElement(HealthReportView, { report: set("evidenceStorage", "failing") }));
+  assert.match(html, /<caption[^>]*>Keadaan setiap layanan pendukung<\/caption>/);
+  assert.match(html, /<th scope="row"[^>]*>Penyimpanan foto dan dokumen<\/th>/);
+  assert.match(html, /Gagal/);
+  assert.match(html, /periksa folder, disk NTFS dan izin aksesnya/);
+  assert.doesNotMatch(renderToStaticMarkup(createElement(HealthReportView, { report: healthy })), /Keadaan setiap layanan pendukung/);
 });

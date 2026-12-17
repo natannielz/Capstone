@@ -103025,6 +103025,27 @@
         },
         "additionalProperties": false
       },
+      "DependencyHealth": {
+        "required": [
+          "name",
+          "state",
+          "checkedAt"
+        ],
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "state": {
+            "type": "string"
+          },
+          "checkedAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "additionalProperties": false
+      },
       "DispatchCommandDto": {
         "required": [
           "selection",
@@ -106019,7 +106040,8 @@
           "schemaVersion",
           "targetSchemaVersion",
           "databaseWritable",
-          "replicationLagSeconds"
+          "replicationLagSeconds",
+          "dependencies"
         ],
         "type": "object",
         "properties": {
@@ -106075,6 +106097,12 @@
               "string"
             ],
             "format": "double"
+          },
+          "dependencies": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/DependencyHealth"
+            }
           }
         },
         "additionalProperties": false

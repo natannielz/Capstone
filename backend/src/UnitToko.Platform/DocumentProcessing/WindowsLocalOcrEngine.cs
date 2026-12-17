@@ -131,6 +131,13 @@ internal sealed class WindowsLocalOcrEngine : ILocalOcrEngine
         expected.Add(Path.Combine(options.ModelRoot, "eng.traineddata")); expected.Add(Path.Combine(options.ModelRoot, "ind.traineddata"));
         if (!expected.SetEquals(options.Files.Select(f => f.Path))) throw new InvalidDataException();
     }
+    // Operator health probe: the pinned runtime is complete and every pinned file is present. Hashes stay with each job
+    // (hashing the models on every page read is not cheap); nothing is started or written.
+    internal bool IsInstalled() {
+        if (!OperatingSystem.IsWindows() || RuntimeInformation.ProcessArchitecture != Architecture.X64) return false;
+        try { ValidateConfiguration(); foreach (var pin in options.Files) LocalPath(pin.Path); return true; }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or InvalidDataException or ArgumentException) { return false; }
+    }
     private static void LocalPath(string path) {
         if (!Path.IsPathFullyQualified(path) || path.StartsWith(@"\\", StringComparison.Ordinal) || Path.GetFullPath(path) != path) throw new InvalidDataException();
         FileSystemInfo? item = Directory.Exists(path) ? new DirectoryInfo(path) : new FileInfo(path);
