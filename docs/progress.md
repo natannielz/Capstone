@@ -2,7 +2,7 @@
 
 - **Done:** 18 Dec on feat/finish-journeys-ui: J07, J09, J10 and J11 pass on the merged code (13/15). J07 replacement delivery is merged (migration 125). The merged test round found and fixed: stock from a second carton of one source lot could not be ordered; any case reader was shown the replacement approval hash; the payment audit trail refused to load once a payment was allocated or refunded; a long action label pushed its card off a phone screen.
 - **Next:** (1) owner review of PR 10 into staging; dispatch Focused quality on the branch for the Mongo authority regression before merging. (2) J12 steps 1 and 3 need the Auth0 tenant. (3) J15 needs a hosting choice, a hosted run and named responders.
-- **Blockers:** Phase F (D01–D08) needs owner inputs: hosting, Auth0 tenant, named responders. The host must run .NET runtime 10.0.16 or later (CVE-2026-128145); the pinned SDK 10.0.401 still brings 10.0.12. Owner's OK needed to edit two old tests that fail without J09 too (BankTransactionClaimTests.Required_claim_write_failure, ProcurementAdvanceReturnTests.Whole_credit_cannot_mix) and frontend/tests/procurement-settlement.test.ts:103. Open review notes: aging reports have no read audit of their own; the payment audit trail leaves out procurement settlement, disbursement and supplier-bank decisions.
+- **Blockers:** Phase F (D01–D08) needs owner inputs: hosting, Auth0 tenant, named responders. The host must run .NET runtime 10.0.16 or later (CVE-2026-128145); the pinned SDK 10.0.401 still brings 10.0.12. Open review notes: aging reports have no read audit of their own; the payment audit trail leaves out procurement settlement, disbursement and supplier-bank decisions.
 
 ## 13/15 passing
 

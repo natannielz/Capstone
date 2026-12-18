@@ -103,7 +103,7 @@ public sealed class BankTransactionClaimTests(MongoFixture fixture)
     [Fact]
     public async Task Required_claim_write_failure_rolls_back_cash_and_effects_and_original_key_can_retry_once() {
         await using var data = await BankReceiptTestData.CreateAsync(fixture); var preview = await data.PreviewAsync();
-        var required = BankTransactionClaimSchemas.Validator(); var db = data.Statements.Accounts.Catalog.Database;
+        var required = ProcurementBankClaimSchemas.Validator(); var db = data.Statements.Accounts.Catalog.Database;
         await db.RunCommandAsync<BsonDocument>(new BsonDocument { { "collMod", C.Collection },
             { "validator", new BsonDocument("$and", new BsonArray { required, new BsonDocument("direction", new BsonDocument("$ne", "credit")) }) },
             { "validationLevel", "strict" }, { "validationAction", "error" } });
