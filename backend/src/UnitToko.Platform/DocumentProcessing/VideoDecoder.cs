@@ -347,8 +347,8 @@ internal sealed class WindowsVideoDecoder(VideoDecoderOptions options)
     private static bool Hash(string? hash) => hash is { Length: 64 } && hash.All(c => c is >= '0' and <= '9' or >= 'a' and <= 'f');
     private static void LocalPath(string path)
     {
-        if (!Path.IsPathFullyQualified(path) || path.StartsWith(@"\\", StringComparison.Ordinal) || path.Length < 3 ||
-            path[1] != ':' || path.AsSpan(2).Contains(':')) throw Invalid();
+        if (!Path.IsPathFullyQualified(path) || path.StartsWith(@"\\", StringComparison.Ordinal) ||
+            (OperatingSystem.IsWindows() && (path.Length < 3 || path[1] != ':' || path.AsSpan(2).Contains(':')))) throw Invalid();
         for (FileSystemInfo? item = new FileInfo(path); item is not null; item = item is FileInfo file ? file.Directory : ((DirectoryInfo)item).Parent)
             if (!item.Exists || item.LinkTarget is not null || (item.Attributes & FileAttributes.ReparsePoint) != 0) throw Invalid();
     }

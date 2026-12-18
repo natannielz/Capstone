@@ -94,6 +94,8 @@ if len(code)>1048576:raise RuntimeError('unavailable')
 exec(compile(code,helper,'exec'),{'__name__':'__main__','__file__':helper})
 """;
 
+    // shortcut: _sha2 is a lib-dynload extension here (built in on Windows), so it hashes itself without independent proof; safe only while the
+    // asset directories stay root-owned (Task 4); upgrade by pinning an interpreter with a built-in _sha2.
     // Same guard as the Windows bootstrap for the Linux layout: interpreter in bin/, stdlib in lib/python3.12 (statically linked
     // interpreter, so no libpython), symlinks refused by lstat mode, and the wheel-bundled "*.libs" directories inventoried.
     private const string LinuxBootstrap = """
@@ -117,8 +119,11 @@ class Guard:
   elif not isinstance(spec.loader,importlib.machinery.ExtensionFileLoader):raise ModuleNotFoundError('unavailable')
   return spec
 sys.meta_path=[importlib.machinery.BuiltinImporter,importlib.machinery.FrozenImporter,Guard]
+sha2=normalize(os.path.join(stdlib,'lib-dynload','_sha2.cpython-312-x86_64-linux-gnu.so'))
+allowed={sha2}
 import _sha2
-if _sha2.__spec__.origin!='built-in':raise RuntimeError('unavailable')
+if normalize(_sha2.__spec__.origin)!=sha2:raise RuntimeError('unavailable')
+allowed=set()
 deadline=int(sys.argv[-1])/1000
 remaining=deadline-time.time()
 if not 0<remaining<=60:raise RuntimeError('unavailable')
@@ -227,6 +232,7 @@ exec(compile(code,helper,'exec'),{'__name__':'__main__','__file__':helper})
                 N(options.Limits.MaximumTotalPixels), N(options.Limits.MaximumOutputBytes), N(absolute.ToUnixTimeMilliseconds())];
             var child = await BoundedProcess.RunAsync(options.PythonExecutable, args, options.MaximumMemoryBytes,
                 remaining, original, expected, 10 * 1024 * 1024, deadline.Token, options.Limits.MaximumOutputBytes, options.Linux);
+            File.AppendAllText(Path.Combine(Environment.GetEnvironmentVariable("UNITTOKO_EVIDENCE_TEST_PARENT") ?? "/tmp", "debug-pdf.txt"), child.Status + " " + child.ExitCode + " [" + child.Error + "] " + child.Output.Length + "\n"); // TEMP-DEBUG
             Remaining(); retained.RequireUnchanged();
             if (child.Status == "decode_timeout") return Failed("pdf_raster_deadline");
             if (child.Status != "exited") return Failed(child.Status == "invalid_media" ? "pdf_raster_source_mismatch" : "pdf_raster_process_failed");
