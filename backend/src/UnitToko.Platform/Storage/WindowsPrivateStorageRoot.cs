@@ -6,11 +6,11 @@ namespace UnitToko.Platform.Storage;
 
 /// <summary>Observed Windows capability; checked namespace requires trusted owners not to mutate it.</summary>
 [SupportedOSPlatform("windows")]
-internal sealed class WindowsPrivateStorageRoot
+internal sealed class WindowsPrivateStorageRoot : IPrivateStorageRoot
 {
     private readonly HashSet<string> trusted;
     private readonly string serviceSid;
-    internal string Path { get; }
+    public string Path { get; }
     internal WindowsPrivateStorageRoot(string path, IReadOnlyCollection<string> trustedOperatorSids)
     {
         ArgumentNullException.ThrowIfNull(trustedOperatorSids);
@@ -31,7 +31,7 @@ internal sealed class WindowsPrivateStorageRoot
         trusted = new HashSet<string>(operators.Select(sid => sid.Value), StringComparer.Ordinal) { serviceSid };
         Validate();
     }
-    internal void Validate()
+    public void Validate()
     {
         var drive = new DriveInfo(System.IO.Path.GetPathRoot(Path)!);
         if (drive.DriveType != DriveType.Fixed || !string.Equals(drive.DriveFormat, "NTFS", StringComparison.OrdinalIgnoreCase))
@@ -45,7 +45,7 @@ internal sealed class WindowsPrivateStorageRoot
             ValidateSecurity(directory.GetAccessControl(AccessControlSections.Owner | AccessControlSections.Access), isRoot, isRoot, directory: true);
         }
     }
-    internal bool ValidateLeaf(string path)
+    public bool ValidateLeaf(string path)
     {
         if (!string.Equals(System.IO.Path.GetDirectoryName(path), Path, StringComparison.OrdinalIgnoreCase))
             throw new StorageUnavailableException("storage_namespace_unsafe");
@@ -59,7 +59,14 @@ internal sealed class WindowsPrivateStorageRoot
         catch (FileNotFoundException) { return false; }
         catch (DirectoryNotFoundException) { throw new StorageUnavailableException("storage_namespace_unavailable"); }
     }
-    internal void ValidateFile(FileStream file) => ValidateSecurity(file.GetAccessControl(), true, false, directory: false);
+    public void ValidateFile(FileStream file) => ValidateSecurity(file.GetAccessControl(), true, false, directory: false);
+    public FileStream Open(string path, FileMode mode, FileAccess access, bool shareRead, int bufferBytes) => new(path, new FileStreamOptions
+    {
+        Mode = mode, Access = access, Share = shareRead ? FileShare.Read : FileShare.None, BufferSize = bufferBytes,
+        Options = FileOptions.Asynchronous | FileOptions.SequentialScan, PreallocationSize = 0
+    });
+    public bool IsCollision(IOException exception) => (exception.HResult & 0xffff) is 80 or 183;
+    public void FlushDirectory() { } // Directory entry durability is not guaranteed here; unchanged Windows behaviour.
     private void ValidateSecurity(FileSystemSecurity security, bool privateObject, bool requireProtected, bool directory)
     {
         var raw = new RawSecurityDescriptor(security.GetSecurityDescriptorBinaryForm(), 0);
