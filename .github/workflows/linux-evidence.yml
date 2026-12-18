@@ -1,0 +1,80 @@
+name: Linux evidence
+
+# Storage and helper-confinement tests need a real Linux host with a delegated cgroup, so they run here
+# on a disposable runner instead of on a shared server. Manual, plus pushes that touch this code.
+on:
+  workflow_dispatch:
+  push:
+    branches: [feat/linux-evidence]
+    paths:
+      - .github/workflows/linux-evidence.yml
+      - backend/src/UnitToko.Confine/**
+      - backend/src/UnitToko.ImageDecoder/**
+      - backend/src/UnitToko.Platform/Storage/**
+      - backend/src/UnitToko.Platform/DocumentProcessing/**
+      - backend/tests/DocumentProcessing/run-linux-class.sh
+      - backend/tests/UnitToko.Tests/Documents/Linux*.cs
+
+permissions:
+  contents: read
+
+concurrency:
+  group: linux-evidence-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  ASSETS: /opt/unittoko-test/assets
+  PYTHON_URL: https://github.com/astral-sh/python-build-standalone/releases/download/20261215/cpython-3.12.16%2B20261215-x86_64-unknown-linux-gnu-install_only.tar.gz
+  PYTHON_SHA256: bcf13b51a5db1de95ae4e72498c0d46f14dd79a7fee55b58cb7f4166687b9093
+
+jobs:
+  linux:
+    name: Storage and confinement on Ubuntu
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@a98b56852c35b8e3190ac28c8c2271da59106c68 # v6.0.0
+        with:
+          global-json-file: backend/global.json
+      - name: Pinned Python for test children
+        run: |
+          set -euo pipefail
+          sudo mkdir -p "$ASSETS"
+          curl -fsSL "$PYTHON_URL" -o /tmp/python.tar.gz
+          echo "$PYTHON_SHA256  /tmp/python.tar.gz" | sha256sum -c -
+          sudo tar -xzf /tmp/python.tar.gz -C "$ASSETS"
+      - name: Build
+        working-directory: backend
+        run: |
+          set -euo pipefail
+          for p in src/UnitToko.Confine src/UnitToko.ImageDecoder tests/UnitToko.Tests; do dotnet build "$p" -c Debug -v q --nologo; done
+      - name: Host facts
+        run: |
+          uname -sr; systemctl --version | head -1; cat /sys/fs/cgroup/cgroup.controllers
+          cat /sys/kernel/security/lsm; findmnt -no FSTYPE /var/lib
+      - name: Test classes
+        run: |
+          set -uo pipefail
+          DOTNET=$(readlink -f "$(command -v dotnet)")
+          sudo chmod -R a+rX "$(dirname "$DOTNET")" "$GITHUB_WORKSPACE" "$HOME"
+          cat > /tmp/test.env <<EOF
+          UNITTOKO_CONFINE_DOTNET=$DOTNET
+          UNITTOKO_CONFINE_LAUNCHER=$GITHUB_WORKSPACE/backend/src/UnitToko.Confine/bin/Debug/net10.0/UnitToko.Confine.dll
+          UNITTOKO_OCR_PYTHON=$ASSETS/python/bin/python3.12
+          EOF
+          sed -i 's/^ *//' /tmp/test.env
+          status=0
+          for class in LinuxPrivateEvidenceStorageTests LinuxBoundedProcessTests; do
+            sudo bash backend/tests/DocumentProcessing/run-linux-class.sh "$GITHUB_WORKSPACE/backend" "$DOTNET" /tmp/test.env "$class" | tee "/tmp/$class.txt" || status=1
+            grep -q "Test Run Successful" "/tmp/$class.txt" || status=1
+          done
+          exit $status
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        if: always()
+        with:
+          name: linux-evidence-test-output
+          path: /tmp/Linux*.txt
+          retention-days: 30
