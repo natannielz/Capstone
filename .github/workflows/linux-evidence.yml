@@ -54,7 +54,7 @@ jobs:
       - name: Host facts
         run: |
           uname -sr; systemctl --version | head -1; cat /sys/fs/cgroup/cgroup.controllers
-          cat /sys/kernel/security/lsm; findmnt -no FSTYPE /var/lib
+          cat /sys/kernel/security/lsm; echo; findmnt -no FSTYPE -T /var/lib || true
       - name: Test classes
         run: |
           set -uo pipefail
