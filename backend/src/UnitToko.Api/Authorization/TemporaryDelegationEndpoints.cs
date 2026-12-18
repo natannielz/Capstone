@@ -29,13 +29,17 @@ public sealed record DelegationChangeDto([property: JsonRequired] string Action,
 public sealed record DelegationReadDto([property: JsonRequired] string Purpose, LongId? BeforeId = null);
 public sealed record DelegationRecoveryDto([property: JsonRequired] string Purpose, [property: JsonRequired] string Key);
 public sealed record DelegationSummaryDto(LongId Id, string Revision, LongId SourceUserId, LongId? ApprovedBy, DelegationRequestDto Request,
-    string Status, string SourceState, string Reason, DateTimeOffset UpdatedAt, string[] AllowedActions, string TaskReassignmentState);
+    string Status, string SourceState, string Reason, DateTimeOffset UpdatedAt, string[] AllowedActions, string TaskReassignmentState,
+    string? SourceUserName, string? BeneficiaryName, string? ApprovedByName);
 public sealed record DelegationPageDto(DelegationSummaryDto[] Items, LongId? NextId);
-public sealed record DelegationEventDto(LongId Id, string Revision, LongId ActorId, string Action, string Reason, DateTimeOffset RecordedAt);
+public sealed record DelegationEventDto(LongId Id, string Revision, LongId ActorId, string Action, string Reason, DateTimeOffset RecordedAt, string? ActorName);
 public sealed record DelegationDetailDto(DelegationSummaryDto Item, DelegationEventDto[] History);
-public sealed record DelegationSourceDto(LongId Id, string Version, AccessScopeDto Scope, string[] Permissions, DateTimeOffset EffectiveAt, DateTimeOffset? ExpiresAt);
+public sealed record DelegationSourceDto(LongId Id, string Version, AccessScopeDto Scope, string[] Permissions, DateTimeOffset EffectiveAt, DateTimeOffset? ExpiresAt, string? ScopeName = null);
 public sealed record DelegationResultDto(LongId DelegationId, LongId EventId, string Revision, string Action, string Status, DateTimeOffset RecordedAt);
 public sealed record DelegationRecoveryResultDto(string State, DelegationResultDto? Result);
+public sealed record DelegationRecipientQueryDto([property: JsonRequired] string Purpose, [property: JsonRequired] LongId SourceGrantId,
+    [property: JsonRequired] string Email);
+public sealed record DelegationRecipientDto(LongId UserId, string? DisplayName, string MaskedEmail, AccessMembershipDto[] Memberships);
 
 public static class TemporaryDelegationEndpoints
 {
@@ -46,8 +50,16 @@ public static class TemporaryDelegationEndpoints
         group.MapPost("/sources/query", async (DelegationReadDto body, HttpContext http, TemporaryDelegationService service, CancellationToken ct) => {
             Purpose(body.Purpose, "delegation-review"); if (body.BeforeId is not null) throw Invalid();
             return TypedResults.Ok((await service.SourcesAsync(Actor(http), ct)).Select(source => new DelegationSourceDto(new(source.Id),
-                DelegationRequestDto.V(source.Version), AccessScopeDto.From(source.Scope), [.. source.Permissions], source.EffectiveAt, source.ExpiresAt)).ToArray());
+                DelegationRequestDto.V(source.Version), AccessScopeDto.From(source.Scope), [.. source.Permissions], source.EffectiveAt, source.ExpiresAt, source.ScopeName)).ToArray());
         }).WithName("TemporaryDelegationSources");
+        group.MapPost("/recipients/query", async (DelegationRecipientQueryDto body, HttpContext http, TemporaryDelegationService service, CancellationToken ct) => {
+            Purpose(body.Purpose, "delegation-review"); if (body.Email is null || body.Email.Length > 254) throw Invalid();
+            // One answer for "no such person" and "not allowed", so the lookup cannot be used to list people.
+            var found = await service.FindRecipientAsync(Actor(http), body.SourceGrantId.Value, body.Email, ct)
+                ?? throw new AuthorizationDeniedException("recipient_unavailable");
+            return TypedResults.Ok(new DelegationRecipientDto(new(found.UserId), found.DisplayName, found.MaskedEmail,
+                found.Memberships.Select(AccessResponses.From).ToArray()));
+        }).WithName("TemporaryDelegationRecipient");
         group.MapPost("/query", async (DelegationReadDto body, HttpContext http, TemporaryDelegationService service, CancellationToken ct) => {
             Purpose(body.Purpose, "delegation-review"); var page = await service.ListAsync(Actor(http), body.BeforeId?.Value, ct);
             return TypedResults.Ok(new DelegationPageDto(page.Items.Select(Summary).ToArray(), page.NextId is { } id ? new LongId(id) : null));
@@ -56,7 +68,7 @@ public static class TemporaryDelegationEndpoints
             Purpose(body.Purpose, "delegation-review"); if (body.BeforeId is not null) throw Invalid();
             var detail = await service.ReadAsync(Actor(http), LongId.Parse(id).Value, ct);
             return TypedResults.Ok(new DelegationDetailDto(Summary(detail.Item), detail.History.Select(row => new DelegationEventDto(new(row.Id),
-                DelegationRequestDto.V(row.Revision), new(row.ActorId), row.Action, row.Reason, row.RecordedAt)).ToArray()));
+                DelegationRequestDto.V(row.Revision), new(row.ActorId), row.Action, row.Reason, row.RecordedAt, row.ActorName)).ToArray()));
         }).WithName("TemporaryDelegationDetail");
         group.MapPost("/operations/query", async (DelegationRecoveryDto body, HttpContext http, TemporaryDelegationService service, CancellationToken ct) => {
             Purpose(body.Purpose, "operation-recovery"); var result = await service.RecoverAsync(Actor(http), body.Key, ct);
@@ -74,7 +86,7 @@ public static class TemporaryDelegationEndpoints
     private static DomainValidationException Invalid() => new("invalid_delegation", "Select a valid delegation operation");
     private static DelegationSummaryDto Summary(TemporaryDelegationSummary value) => new(new(value.Id), DelegationRequestDto.V(value.Revision),
         new(value.SourceUserId), value.ApprovedBy == 0 ? null : new(value.ApprovedBy), DelegationRequestDto.From(value.Request), value.Status, value.SourceState,
-        value.Reason, value.UpdatedAt, [.. value.AllowedActions], value.TaskReassignmentState);
+        value.Reason, value.UpdatedAt, [.. value.AllowedActions], value.TaskReassignmentState, value.SourceUserName, value.BeneficiaryName, value.ApprovedByName);
     private static DelegationResultDto Result(MongoDB.Bson.BsonDocument value) => new(new(value["delegationId"].AsInt64), new(value["eventId"].AsInt64),
         DelegationRequestDto.V(value["revision"].AsInt64), value["action"].AsString, value["status"].AsString, new(value["recordedAt"].ToUniversalTime(), TimeSpan.Zero));
 }

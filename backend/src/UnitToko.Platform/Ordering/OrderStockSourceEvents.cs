@@ -53,6 +53,10 @@ public sealed partial class OrderSubmissionService
             var substitutionResult = await ReadSubstitutionStockSourceAsync(database, tx, sourceId, requireReceipt, clock ?? throw OrderStockSourceRecords.Unavailable(), ct);
             history?.Require(database, tx); liveRead?.Require(database, clock!, tx); return substitutionResult;
         }
+        if (kind == "replacement") {
+            var replacementResult = await ReadReplacementStockSourceAsync(database, tx, sourceId, requireReceipt, clock ?? throw OrderStockSourceRecords.Unavailable(), ct);
+            history?.Require(database, tx); liveRead?.Require(database, clock!, tx); return replacementResult;
+        }
         var rows = database.GetCollection<BsonDocument>(kind switch { "submission" => B.Orders, "decision" => Decisions,
             "shipment" => SB.Collection, _ => throw OrderStockSourceRecords.Unavailable() });
         // One decision reads the same lineage rows for every allocation it proves; each read is remembered for the transaction
@@ -70,8 +74,11 @@ public sealed partial class OrderSubmissionService
             throw OrderStockSourceRecords.Unavailable();
         var cutoff = kind == "submission" ? 1L : source[kind == "decision" ? "expectedRevision" : "decisionRevision"].AsInt64;
         var amendments = await SubstitutionOriginsAsync(database, tx, order, clock, ct, cutoff);
-        var sourceAllocations = order["allocations"].AsBsonArray.Concat(amendments.Where(row => row["revision"].AsInt64 <= cutoff).SelectMany(row => row["allocations"].AsBsonArray)).ToArray();
-        var allAllocations = order["allocations"].AsBsonArray.Concat(amendments.SelectMany(row => row["allocations"].AsBsonArray)).ToArray();
+        // Confirmed replacements add reservations to the order like accepted substitutions, without changing its terms.
+        var replacements = await ReplacementOriginsAsync(database, tx, order, cutoff, ct);
+        var sourceAllocations = order["allocations"].AsBsonArray.Concat(amendments.Where(row => row["revision"].AsInt64 <= cutoff).SelectMany(row => row["allocations"].AsBsonArray))
+            .Concat(ReplacementAllocations(replacements)).ToArray();
+        var allAllocations = order["allocations"].AsBsonArray.Concat(amendments.SelectMany(row => row["allocations"].AsBsonArray)).Concat(ReplacementAllocations(replacements)).ToArray();
         var pools = sourceAllocations.Select(value => value["poolId"].AsInt64).Distinct().Order().ToArray();
         BsonDocument expectedAudit, result; string operation, actorField, timeField;
         if (kind == "submission") {

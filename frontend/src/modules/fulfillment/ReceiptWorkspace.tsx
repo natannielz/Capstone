@@ -17,6 +17,7 @@ import local from './fulfillment.module.css';
 import { Button } from '@/components/workspace-kit/button';
 import { PageHeader } from '@/components/workspace-kit/page-header';
 import { StateView } from '@/components/workspace-kit/state-view';
+import { MoreText } from "@/components/workspace-kit/more-text";
 
 type Account = { actorId: string; session: IdentitySession; observedAt: number; canReceive: boolean };
 type ReceiptLink = ReturnType<typeof parseReceiptLink>;
@@ -69,7 +70,7 @@ export function ReceiptWorkspace() {
     {error !== null && account && !expired && <StateView kind="error" title={message(error)} />}
     {loading ? <StateView kind="loading" title="Memeriksa akun penerima…" /> : !account || expired ? <>
       <SessionAccessState error={error} kind={expired ? "expired" : lost ? lostAccessKind(error) : undefined} returnPath="/fulfillment/receive" onRetry={() => { setError(null); setRevision(value => value + 1); }} detail={error !== null ? message(error) : undefined} />
-      <p>Gunakan akun penerima sendiri. Setelah masuk, pindai kembali QR dari kurir; tautan QR tidak disimpan selama proses masuk.</p></>
+      <MoreText>Gunakan akun penerima sendiri. Setelah masuk, pindai kembali QR dari kurir; tautan QR tidak disimpan selama proses masuk.</MoreText></>
       : <ReceiptForm key={account.actorId + ':' + account.observedAt} account={account} link={link} onDenied={denied} />}</div>
   </main>;
 }

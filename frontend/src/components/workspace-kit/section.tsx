@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import { MoreText } from "@/components/workspace-kit/more-text";
 
 /** Stable heading id from the title ("Invoice terbit" → "section-invoice-terbit"); pass `id` when two sections share a title. */
 export function sectionId(title: string): string {
@@ -23,7 +24,7 @@ export function Section({ title, description, actions, children, variant = "card
   const headingId = id ?? sectionId(title);
   return <section className="ui-section" data-variant={variant} aria-labelledby={label ? undefined : headingId} aria-label={label} aria-busy={busy}>
     <div className="ui-section-header" data-kit="">
-      <div><h2 id={headingId} tabIndex={focusable ? -1 : undefined}>{title}</h2>{description && <p className="ui-section-description">{description}</p>}</div>
+      <div><h2 id={headingId} tabIndex={focusable ? -1 : undefined}>{title}</h2>{typeof description === "string" ? <MoreText className="ui-section-description">{description}</MoreText> : description && <p className="ui-section-description">{description}</p>}</div>
       {actions && <div className="ui-actions">{actions}</div>}
     </div>
     <div className="ui-section-body">{children}</div>

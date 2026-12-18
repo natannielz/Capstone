@@ -36,6 +36,10 @@ public sealed partial class AccessAdministrationService
     public async Task<AccessChangeResult> ApproveMembershipAsync(ActorContext actor, long proposalId, long expectedVersion, AuthorizationCommandMetadata metadata, CancellationToken cancellationToken = default)
     {
         ValidateVersion(proposalId, expectedVersion);
+        // A move is a membership proposal carrying moveFrom; its approval is re-read and re-checked inside its own transaction.
+        var peek = await Collection("authorizationProposals").Find(F.Eq("_id", proposalId) & F.Eq("kind", "membership")).FirstOrDefaultAsync(cancellationToken);
+        if (peek is not null && IsMove(peek))
+            return await ApproveMoveAsync(actor, proposalId, expectedVersion, peek["request"]["moveFrom"]["grants"].AsBsonArray.Count, metadata, cancellationToken);
         var membershipId = (await ids.NextAsync("memberships", cancellationToken)).Value;
         var historyId = (await ids.NextAsync("authorizationHistory", cancellationToken)).Value;
         BsonDocument? proposal = null;
@@ -44,6 +48,7 @@ public sealed partial class AccessAdministrationService
             async (snapshot, session, token) =>
             {
                 proposal = await FindProposalAsync(proposalId, "membership", session, token);
+                if (IsMove(proposal)) throw new PersistenceConflictException("version_conflict", "Proposal changed; refresh and try again");
                 membership = DraftMembership(proposal, membershipId, actor.UserId);
                 await RequireActiveIdentityAsync(membership.UserId, session, token);
                 ValidateEffective(membership.UserId, membership.EffectiveAt, membership.ExpiresAt);

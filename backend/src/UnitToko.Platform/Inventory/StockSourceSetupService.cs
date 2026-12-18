@@ -26,6 +26,8 @@ public sealed partial class StockSourceSetupService(IMongoDatabase database, Mon
     private IClock HistoryOwnerClock => clock;
     private IMongoCollection<BsonDocument> Rows(string name) => database.GetCollection<BsonDocument>(name);
     private static readonly FilterDefinitionBuilder<BsonDocument> F = Builders<BsonDocument>.Filter;
+    private static readonly System.Runtime.CompilerServices.ConditionalWeakTable<IClock, System.Runtime.CompilerServices.StrongBox<long>> ClockIds = new();
+    private static long nextClockId;
     private PurchaseOrderSourceReadCapture? historyCapture;
     private DateTimeOffset? historyCapturedAt;
     internal StockSourceSetupService CaptureHistory(PurchaseOrderSourceReadCapture capture) {
@@ -41,7 +43,9 @@ public sealed partial class StockSourceSetupService(IMongoDatabase database, Mon
     {
         key = "stock-source." + key + ":" + database.DatabaseNamespace.DatabaseName;
         if (historyCapture is null) return await TransactionReadMemo.GetOrAddAsync(tx, key, () => prove(this), copy);
-        var (value, child) = await TransactionReadMemo.GetOrAddAsync(tx, key + ":captured", async () => {
+        // A child capture is absorbed only by a capture of the same history owner (SameCapturedHistoryOwner), so owners with
+        // different clocks in one transaction (e.g. a shipment verifier without the command clock) each prove for themselves.
+        var (value, child) = await TransactionReadMemo.GetOrAddAsync(tx, key + ":captured:" + ClockIds.GetValue(clock, _ => new(Interlocked.Increment(ref nextClockId))).Value, async () => {
             var recorded = new PurchaseOrderSourceReadCapture(); var result = await prove(CaptureHistory(recorded)); return (result, recorded);
         }, entry => (copy(entry.result), entry.recorded));
         historyCapture.Absorb(child); return value;

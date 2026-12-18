@@ -2,7 +2,7 @@
 
 Status: local T03/T04 runtime and administration foundations are implemented; ACC02 adds explicit business permissions and optional role suggestions. Production identity/provider/business acceptance remains open. The API requires verified actors; existing demo roles do not authenticate to it.
 
-## Six role templates
+## Seven role templates
 
 Roles are reviewed starting points for explicit grants. A grant records its template version, materialized permissions, exact scope, beneficiary, requester, approver, reason and validity period. Editing a template never edits an existing permission snapshot. Future template versions require an explicit reviewed migration; the first implementation accepts version 1.
 
@@ -14,6 +14,7 @@ Roles are reviewed starting points for explicit grants. A grant records its temp
 | Courier | Assigned shipments, delivery attempts/evidence and expense requests | Assignment is mandatory even within an approved location |
 | Finance | Permissions from explicitly selected finance packs | Empty by default; each pack is separately granted for a location/channel |
 | System Admin | Invitations, access proposals, technical settings, recovery initiation and access audit | Administrative metadata; no transaction approval or financial contents merely from this role |
+| Auditor | Lists, records and reports, including receivable and payable aging | Read-only in the stated shop: no propose, approve, record or secret export |
 
 Finance packs:
 

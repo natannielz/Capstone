@@ -33,6 +33,10 @@ test("step-up binds the displayed actor and only offers actual server-permitted 
   assert.deepEqual(identityDestinations(["order.submit"]).map(item => item.href), [], "buying is reached through the store door, not listed in the workspace (R2)");
   assert.deepEqual(identityDestinations(["report.read"]).map(item => item.href), ["/administration/delegations", "/reporting/accounts"]);
   assert.equal(identityDestinations(["accounting.book.read"]).some(item => item.href === "/reporting/accounts"), false);
+  assert.equal(identityDestinations(["invoice.read"]).some(item => item.href === "/reporting/aging"), false, "a buyer reading its own invoices is not sent to the staff aging desk");
+  assert.equal(identityDestinations(["invoice.read", "invoice.release.read"]).some(item => item.href === "/reporting/aging"), true);
+  assert.equal(identityDestinations(["procurement.payable.read", "procurement.read"]).some(item => item.href === "/reporting/aging"), true);
+  assert.equal(identityDestinations(["procurement.payable.read"]).some(item => item.href === "/reporting/aging"), false);
   assert.deepEqual(loginFields("/reporting/accounts", "", ""), { returnPath: "/reporting/accounts" });
 });
 

@@ -23,6 +23,7 @@ import { Section } from '@/components/workspace-kit/section';
 import { StateView } from '@/components/workspace-kit/state-view';
 import { DataList } from '@/components/workspace-kit/data-list';
 import { Tabs } from '@/components/workspace-kit/tabs';
+import { MoreText } from "@/components/workspace-kit/more-text";
 
 type Account = { actorId: string; actions: readonly string[]; session: IdentitySession; observedAt: number };
 const time = (value: string) => dateTimeFormatter.format(new Date(value));
@@ -104,7 +105,7 @@ function ShipmentList({ account, onDenied }: { account: Account; onDenied: (fail
     {recoveredAttempt && <p role="status">Upaya pengiriman tersimpan untuk kiriman {recoveredAttempt.shipmentId}: {deliveryOutcomes[recoveredAttempt.outcome]} · {visitTime(recoveredAttempt.occurredAt)} WIB.</p>}
     {offline && <StateView kind="offline" title="Koneksi terputus. Data yang tampil adalah hasil terakhir; muat kembali setelah tersambung." />}
     {error !== null && (page.items.length > 0 || !canRead) && <StateView kind="error" title={message(error)} />}
-    {!canRead && <p>Akses saat ini memungkinkan pemeriksaan hasil catatan kunjungan Anda. Daftar kiriman memerlukan akses baca kiriman yang masih berlaku.</p>}
+    {!canRead && <MoreText>Akses saat ini memungkinkan pemeriksaan hasil catatan kunjungan Anda. Daftar kiriman memerlukan akses baca kiriman yang masih berlaku.</MoreText>}
     {canRead && <Section title="Barang yang diberangkatkan" label="Daftar kiriman" busy={busy}
       actions={<Button variant="secondary" disabled={busy || childBusy || recovering || offline} onClick={() => { setBefore(null); setRevision(value => value + 1); }}>Muat kiriman terbaru</Button>}>
       <DataList label="Daftar kiriman" items={page.items} error={error !== null && page.items.length === 0 ? { title: message(error), message: null, onRetry: () => { setBefore(null); setRevision(value => value + 1); } } : undefined} getKey={item => item.id} loading={busy}

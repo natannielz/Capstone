@@ -9,9 +9,11 @@ import type { AfterSalesCase } from './case-client';
 import { createReturnGateway, type ReturnView } from './return-client';
 import { canApproveReturnFinancial, createReturnFinancialApprovalGateway, prepareReturnFinancialApproval, returnFinancialApprovalInput,
   type ReturnFinancialAction, type ReturnFinancialApprovalView, type ReturnFinancialApprovalPreview } from './return-financial-approval-client';
+import { ReturnReceiptSelect, useEarlierReturns } from './ReturnReceiptSelect';
 import styles from '../administration/access.module.css';
 import { formatDateTime } from '@/lib/format';
 import { recordNumber } from '@/lib/document-numbers';
+import { MoreText } from "@/components/workspace-kit/more-text";
 
 const rupiah = (value: string) => orderAmount('IDR', value);
 const money = (value: bigint) => (value / BigInt(100)).toString() + '.' + (value % BigInt(100)).toString().padStart(2, '0');
@@ -31,14 +33,20 @@ function message(failure: unknown) {
 }
 export function ReturnFinancialApprovalPanel(props: Props) {
   const { actorId, owner, actions, locked, current, onBusyChange, onDenied, onSettled } = props;
-  const [returns] = useState(createReturnGateway), [physical, setPhysical] = useState<ReturnView | null>(null), [returnId, setReturnId] = useState(''), [olderId, setOlderId] = useState('');
+  const [returns] = useState(createReturnGateway), [physical, setPhysical] = useState<ReturnView | null>(null), [returnId, setReturnId] = useState(''), earlier = useEarlierReturns();
   const [action, setAction] = useState<ReturnFinancialAction>('credit'), [opened, setOpened] = useState<{ returnId: string; action: ReturnFinancialAction } | null>(null);
   const [error, setError] = useState<unknown>(null), [busy, setBusy] = useState(false); const alive = useRef(false), pending = useRef(false);
   useEffect(() => { alive.current = true; return () => { alive.current = false; onBusyChange(false); }; }, [onBusyChange]);
   const allowed = (['credit', 'refund'] as const).filter(value => canApproveReturnFinancial(actions, value));
   async function load() {
     if (!current() || locked || pending.current) return; pending.current = true; setBusy(true); setError(null); onBusyChange(true);
-    try { const value = await returns.read(actorId, owner); if (alive.current && current()) { setPhysical(value); setReturnId(value.recent[0]?.id ?? ''); setOlderId(''); setOpened(null); } }
+    try { const value = await returns.read(actorId, owner); if (alive.current && current()) { setPhysical(value); setReturnId(value.recent[0]?.id ?? ''); earlier.reset(value); setOpened(null); } }
+    catch (failure) { if (alive.current && current()) { setError(failure); onDenied(failure); } }
+    finally { pending.current = false; onBusyChange(false); onSettled(); if (alive.current) setBusy(false); }
+  }
+  async function loadEarlier(view: ReturnView) {
+    const before = earlier.oldest(view); if (!before || !current() || locked || pending.current) return; pending.current = true; setBusy(true); setError(null); onBusyChange(true);
+    try { const page = await returns.earlier(actorId, owner, before); if (alive.current && current()) earlier.append(page); }
     catch (failure) { if (alive.current && current()) { setError(failure); onDenied(failure); } }
     finally { pending.current = false; onBusyChange(false); onSettled(); if (alive.current) setBusy(false); }
   }
@@ -47,12 +55,11 @@ export function ReturnFinancialApprovalPanel(props: Props) {
     <p>Periksa pengajuan nilai yang berasal dari barang retur dan invoice asli. Persetujuan mencatat nota kredit; untuk refund, dana dari alokasi pembayaran asli disisihkan secara bersamaan. Reservasi ini belum mengirim uang kepada pelanggan.</p>
     {error !== null && <p role="alert">{message(error)}</p>}{busy && <p role="status">Memeriksa penerimaan retur…</p>}
     <button className={styles.secondary} disabled={locked || busy} onClick={() => void load()}>Muat penerimaan retur untuk Finance</button>
-    {physical && <form onSubmit={event => { event.preventDefault(); const selected = olderId || returnId; if (!locked && !busy && current() && selected && canApproveReturnFinancial(actions, action)) setOpened({ returnId: selected, action }); }}>
-      {physical.recent.length ? <label>Penerimaan barang retur<select required value={returnId} disabled={locked || busy || !!olderId} onChange={event => { setReturnId(event.target.value); setOpened(null); }}>
-        {physical.recent.map(row => <option key={row.id} value={row.id}>{row.id} · {formatDateTime(row.receivedAt)}</option>)}</select></label> : <p>Belum ada barang retur yang diterima untuk keluhan ini.</p>}
-      {physical.hasEarlier && <label>ID penerimaan retur yang lebih lama<input inputMode="numeric" pattern="[1-9][0-9]*" maxLength={19} disabled={locked || busy} value={olderId} onChange={event => { setOlderId(event.target.value); setOpened(null); }} /></label>}
+    {physical && <form onSubmit={event => { event.preventDefault(); const selected = returnId; if (!locked && !busy && current() && selected && canApproveReturnFinancial(actions, action)) setOpened({ returnId: selected, action }); }}>
+      <ReturnReceiptSelect label="Penerimaan barang retur" view={physical} earlier={earlier.items} hasEarlier={earlier.hasMore} value={returnId} disabled={locked || busy}
+        onChange={id => { setReturnId(id); setOpened(null); }} onLoadEarlier={() => void loadEarlier(physical)} />
       <label>Penyelesaian yang diajukan<select value={action} disabled={locked || busy} onChange={event => { setAction(event.target.value as ReturnFinancialAction); setOpened(null); }}>{allowed.map(value => <option key={value} value={value}>{value === 'credit' ? 'Nota kredit' : 'Nota kredit dan reservasi refund'}</option>)}</select></label>
-      <button className={styles.secondary} disabled={locked || busy || !(olderId || returnId)}>Buka pengajuan finansial</button></form>}
+      <button className={styles.secondary} disabled={locked || busy || !returnId}>Buka pengajuan finansial</button></form>}
     {opened && <FinancialReview key={opened.returnId + ':' + opened.action} {...props} returnId={opened.returnId} action={opened.action} />}
   </section>;
 }
@@ -103,7 +110,7 @@ function FinancialReview({ actorId, owner, returnId, action, fresh, locked, curr
           const { source, input } = reviewedSelection(), preview = await gateway.preview(actorId, owner, source, input);
           const command = prepareReturnFinancialApproval(actorId, owner, returnId, action, preview, input, reason.trim()); if (currentApproval()) { setShown(preview); setConfirm(command); setConsent(false); }
         }); }}>
-          {action === 'refund' && <><p>Pilih alokasi pembayaran asli untuk dana refund. Maksimal 100 alokasi per persetujuan; pilihan tetap tersimpan di halaman ini saat membuka alokasi lebih lama.</p>
+          {action === 'refund' && <><MoreText>Pilih alokasi pembayaran asli untuk dana refund. Maksimal 100 alokasi per persetujuan; pilihan tetap tersimpan di halaman ini saat membuka alokasi lebih lama.</MoreText>
             {view.receipts.map(receipt => <p key={receipt.receiptId}>Penerimaan bank {receipt.receiptId} · Diterima {rupiah(receipt.received)} · Dialokasikan {rupiah(receipt.allocated)} · Refund tersisih {rupiah(receipt.reservedForRefund)} · Tersedia {rupiah(receipt.available)}</p>)}
             {view.allocations.map(allocation => <fieldset key={allocation.originalAllocationId} disabled={disabled || selected.length >= 100 && !selections[allocation.originalAllocationId]} style={{ minWidth: 0 }}><legend>Alokasi {allocation.originalAllocationId} · Penerimaan bank {allocation.receiptId}</legend>
               <p>Semula {rupiah(allocation.originallyAllocated)} · Telah dilepas {rupiah(allocation.previouslyReleased)} · Kapasitas {rupiah(allocation.available)}</p>

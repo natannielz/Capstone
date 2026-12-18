@@ -17,6 +17,7 @@ import {catalogPhotoRevalidationKeySku, catalogPhotoRevalidationLabel, catalogPh
 import common from '../administration/access.module.css';
 import styles from './catalog-photo.module.css';
 import { formatDateTime, formatNumber } from "@/lib/format";
+import { MoreText } from "@/components/workspace-kit/more-text";
 
 export type CatalogPhotoPanelProps = {
   actorId: string; sku: CatalogSku; journal: OperationJournal; gateway: CatalogPhotoGateway; evidenceGateway: CatalogPhotoEvidenceGateway;
@@ -261,7 +262,7 @@ function PhotoEditor({actorId, sku, journal, gateway, evidenceGateway, revalidat
     <div className={styles.heading}><div><p className={styles.eyebrow}>Foto katalog · {sku.code}</p><h3 id="catalog-photo-heading">Foto utama varian</h3></div>
       <button type="button" className={common.secondary} disabled={busy} onClick={onClose}>Tutup pengelolaan foto</button></div>
     <p className={styles.package}>{sku.definition.packageLabel} · {sku.definition.baseUnitsPerPackage} {sku.definition.baseUnitCode} per kemasan</p>
-    <p className={styles.help}>Foto berlaku untuk definisi kemasan yang sedang dibuka. Unggah, pemeriksaan keamanan, dan penetapan foto utama adalah langkah terpisah.</p>
+    <MoreText className={styles.help}>Foto berlaku untuk definisi kemasan yang sedang dibuka. Unggah, pemeriksaan keamanan, dan penetapan foto utama adalah langkah terpisah.</MoreText>
     {offline && <p role="alert" className={styles.warning}>Koneksi terputus. Foto pribadi disembunyikan; referensi pemulihan tetap disimpan.</p>}
     {error !== null && <p role="alert" className={common.alert}>{message(error)}</p>}
     {notice && <p role="status" className={common.success}>{notice}</p>}
@@ -275,7 +276,7 @@ function PhotoEditor({actorId, sku, journal, gateway, evidenceGateway, revalidat
     </div>
     {metadata?.photo?.matchesCurrentDefinition && <section className={styles.status} aria-labelledby="catalog-photo-revalidation-heading">
       <h4 id="catalog-photo-revalidation-heading">Pemeriksaan ulang keamanan foto</h4>
-      <p className={styles.help}>Periksa kembali file asli yang sama tanpa mengunggah atau menetapkan foto baru. Pemeriksaan yang lulus tetap harus memenuhi kebijakan dan masa berlaku saat foto dibuka.</p>
+      <MoreText className={styles.help}>Periksa kembali file asli yang sama tanpa mengunggah atau menetapkan foto baru. Pemeriksaan yang lulus tetap harus memenuhi kebijakan dan masa berlaku saat foto dibuka.</MoreText>
       {proof ? <><p role="status"><strong>{catalogPhotoRevalidationLabel(proof)}</strong></p>
         <p className={styles.help}>Revisi pemeriksaan {proof.proofRevision}{proof.checkedAt ? ` · diperiksa ${formatDateTime(proof.checkedAt)}` : ''}</p>
         {proof.state === 'pending' && <p>Foto belum dapat ditampilkan selama pemeriksaan terbaru menunggu hasil.</p>}

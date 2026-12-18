@@ -7,6 +7,7 @@ import {catalogDescription,definitionInput,variantDraft,publicationSelection,own
 import {CatalogVariantFields} from './CatalogVariantFields';
 import common from '../administration/access.module.css';
 import styles from './catalog-editor.module.css';
+import { MoreText } from "@/components/workspace-kit/more-text";
 
 type Shared={actorId:string;owner:AccessScope;locked:boolean;onReview:(command:CatalogCommand)=>void;onError:(failure:unknown)=>void;onCancel:()=>void};
 function Reason({value,onChange}:{value:string;onChange:(value:string)=>void}){return <label>Alasan perubahan<textarea required rows={2} maxLength={1000} value={value} onChange={event=>onChange(event.target.value)}/></label>;}
@@ -44,7 +45,7 @@ export function CatalogPublicationEditor({actorId,owner,sku,options,owners,locke
  const unavailable=sku.publications.filter(item=>!options.some(option=>option.id===item.assortmentId));
  function toggle(id:string,checked:boolean){setDesired(value=>checked?[...value,id]:value.filter(item=>item!==id));}
  return <form className={common.form} onSubmit={event=>{event.preventDefault();try{onReview({actorId,ownerKey:ownerKey(owner),operation:'catalog.sku.publish',id:sku.id,version:sku.version,reason:catalogText(reason,1000),expected:{id:sku.id,familyId:sku.familyId},body:publicationSelection(sku,options,desired)});}catch(error){onError(error);}}}>
- <h2>Atur publikasi {sku.code}</h2><p>Publikasi menghubungkan SKU dengan daftar barang yang sudah disetujui. Publikasi tidak memberikan izin baru kepada pembeli.</p>
+ <h2>Atur publikasi {sku.code}</h2><MoreText>Publikasi menghubungkan SKU dengan daftar barang yang sudah disetujui. Publikasi tidak memberikan izin baru kepada pembeli.</MoreText>
  <fieldset className={common.fields} disabled={locked||loading}><fieldset className={common.choiceGroup}><legend>Daftar barang tujuan</legend>
  {options.map(item=><label className={common.checkbox} key={item.id}><input type="checkbox" checked={desired.includes(item.id)} onChange={event=>toggle(item.id,event.target.checked)}/><span>{item.label}</span></label>)}
  {!options.length&&<p className={common.help}>Belum ada daftar barang aktif yang dapat dikelola pada cakupan ini. Penyimpanan draf produk tetap tersedia.</p>}

@@ -65,7 +65,7 @@ export function HealthWorkspace() {
 
   const denied = error instanceof IdentityFailure || error instanceof AccessFailure && [401, 403, 409].includes(error.status) && report === null;
   const header = (action?: ReactNode) => <PageHeader title="Kesehatan sistem" secondaryAction={action}
-    description="Antrean latar, OCR dokumen, pembersihan draf, versi skema dan replikasi basis data. Hanya jumlah dan umur; tidak ada data pelanggan." />;
+    description="Layanan pendukung, antrean latar, OCR dokumen, pembersihan draf, versi skema dan replikasi basis data. Hanya jumlah, umur dan keadaan; tidak ada data pelanggan." />;
   return <main className={common.page}>
     {denied ? <>{header()}<div className="ui-stack"><SessionAccessState error={error} returnPath="/operations/health" onRetry={() => { setError(null); setBusy(true); setAttempt(value => value + 1); }} /></div></>
       : <>

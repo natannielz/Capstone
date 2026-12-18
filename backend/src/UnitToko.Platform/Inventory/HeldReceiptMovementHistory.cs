@@ -127,7 +127,7 @@ internal sealed class HeldReceiptMovementHistory(IMongoDatabase database, MongoU
                 } else await origin.RequireAsync(database, tx, ct);
                 if (origin.Receipt != receipt) throw Unavailable();
             }
-            if (supported.Any(item => item.Kind is "submission" or "decision" or "shipment" or "substitution")) {
+            if (supported.Any(item => item.Kind is "submission" or "decision" or "shipment" or "substitution" or "replacement")) {
                 await OrderStockSourceStorage.RequireAsync(database, ct);
                 var pool = await Rows("inventoryPools").Find(tx, F.Eq("_id", original.PhysicalPoolId)).SingleOrDefaultAsync(ct) ?? throw Unavailable();
                 var owner = new OrderSubmissionService(database, unit, new(database), clock, reader: null, history: dispatchHistory);
@@ -258,6 +258,7 @@ internal sealed class HeldReceiptMovementHistory(IMongoDatabase database, MongoU
             await OrderSubmissionService.RequireSubstitutionMovementAsync(actual.Record, movement, eventKind,
                 values.Where(value => value["poolId"] == movement["physicalPoolId"]).ToArray(), ct); return;
         }
+        if (kind == "replacement") { OrderSubmissionService.RequireReplacementMovement(actual.Record, movement); return; }
         if (movement["actorId"] != actual.Audit["actorId"] || movement["actorGrantVersion"] != actual.Audit["actorGrantVersion"] ||
             movement["recordedAt"].CompareTo(actual.Time) < 0 || movement["reason"] != actual.Record["reason"] ||
             movement["correlationId"] != actual.Record["correlationId"] || movement["sourceRevision"] != (kind == "decision" ? actual.Record["revision"] : new BsonInt64(1L)) ||
@@ -283,6 +284,7 @@ internal sealed class HeldReceiptMovementHistory(IMongoDatabase database, MongoU
         ("ordering.order", "reserve") => "submission",
         ("ordering.decision", "release") => "decision",
         ("ordering.substitution", "reserve" or "release") => "substitution",
+        ("ordering.replacement", "reserve") => "replacement",
         ("fulfillment.shipment", "dispatch") => "shipment",
         ("inventory.stock-release", "releaseHeld") => "stock-release",
         ("inventory.pack-conversion", "convertPackages") => "pack-conversion",

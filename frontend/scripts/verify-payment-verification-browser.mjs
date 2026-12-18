@@ -75,7 +75,7 @@ try {
   if (config.workflow) {
     const workflow = review.getByRole('region', { name: 'Penanggung jawab pemeriksaan', exact: true });
     await workflow.getByText(/Menunggu penanggung jawab/).waitFor();
-    assert.equal(await workflow.getByText(/Usia pengajuan.*menurut waktu server/).count(), 1);
+    assert.equal(await workflow.getByText(/Usia saat diperiksa.*menurut waktu server/).count(), 1);
     await workflow.getByLabel('Alasan tindak lanjut', { exact: true }).fill('Synthetic independent queue owner');
     await workflow.getByRole('button', { name: 'Periksa tindak lanjut', exact: true }).click();
     const confirmation = workflow.getByRole('region', { name: 'Konfirmasi tindak lanjut pemeriksaan', exact: true }); await confirmation.waitFor();
@@ -104,7 +104,8 @@ try {
     assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
     await workflow.screenshot({ path: resolve(directory, 'review-action-mobile.png') }); await page.setViewportSize({ width: 1440, height: 1000 }); await workflow.screenshot({ path: resolve(directory, 'review-action-desktop.png') });
     await queue.getByRole('button', { name: 'Muat pengajuan terbaru', exact: true }).click();
-    await queue.getByText('Bukti pengganti diminta · Penanggung jawab: akun ' + writes.find(write => write.kind === 'workflow').actor, { exact: true }).waitFor();
+    const queued = queue.getByRole('row').filter({ has: page.getByText('Bukti pengganti diminta', { exact: true }) });
+    await queued.getByText('Penanggung jawab: akun ' + writes.find(write => write.kind === 'workflow').actor, { exact: true }).waitFor();
     await queue.getByText(/^Notifikasi aplikasi: Menunggu layanan\./).waitFor(); console.log('PAYMENT_NOTICE_READY');
     let available = false;
     for (let attempt = 0; attempt < 30; attempt++) {
@@ -174,7 +175,7 @@ try {
     await manual.getByLabel('Nominal (IDR)', { exact: true }).fill('4000.00'); await manual.getByLabel('Mata uang', { exact: true }).fill('IDR');
     await manual.getByLabel('Rekening tujuan pada bukti', { exact: true }).fill('0000123456789');
     assert.equal(await manual.getByRole('checkbox').isChecked(), false);
-    assert.equal(await manual.getByRole('checkbox').evaluate(element => element.getBoundingClientRect().width), 19);
+    assert.equal(await manual.getByRole('checkbox').evaluate(element => element.getBoundingClientRect().width), 20);
     await manual.getByLabel('Alasan pengecualian dan hasil pemeriksaan', { exact: true }).fill('Synthetic approved outage review of the actual original');
     assert.equal(await manual.getByRole('button', { name: 'Periksa pengecualian', exact: true }).isDisabled(), true);
     await manual.getByRole('checkbox').check(); await manual.getByRole('button', { name: 'Periksa pengecualian', exact: true }).click();

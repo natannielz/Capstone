@@ -22,7 +22,7 @@ public sealed class WorkPermissionsTests(MongoFixture fixture)
         var permissions = new AuthorizedWorkPermissions(new AuthorizationStore(data.Catalog.Database, new(data.Catalog.Client), data.Catalog.Clock), data.Catalog.Clock);
         var allowed = await permissions.ReadAsync(data.Catalog.Buyer, default);
         Assert.True(allowed(Permissions.OrderSubmit));
-        IWorkSource[] sources = [new PaymentReviewWorkSource(null!), new OrderReviewWorkSource(null!), new IncomingRequestWorkSource(null!), new DispatchWorkSource(null!)];
+        IWorkSource[] sources = [new PaymentReviewWorkSource(null!, null!), new OrderReviewWorkSource(null!), new IncomingRequestWorkSource(null!), new DispatchWorkSource(null!)];
         Assert.DoesNotContain(sources, source => source.AvailableTo(allowed));
         Assert.Empty(await new WorkSummaryService(sources, permissions).ReadAsync(data.Catalog.Buyer, default));
     }

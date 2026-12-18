@@ -14,6 +14,7 @@ import { canUseStockSourcePolicies, IdentityFailure, identityMessage, sessionTim
 import { sourceActor, type SourceDecision } from "./stock-source-workflow";
 import { createStockSourcePolicyGateway } from "./stock-source-policy-client";
 import { StockSourcePolicyEditor } from "./stock-source-policy-editor-state";
+import { ProposalChooser, StockSourceChooser } from "./StockSourceChooser";
 import { PolicyConfigurationFacts, PolicyDraftForm, PolicyFinalReview, PolicyInputFacts, PolicyProposalFacts, policyStatus } from "./StockSourcePolicyForms";
 import common from "../administration/access.module.css";
 import styles from "./stock-source-policy.module.css";
@@ -24,6 +25,7 @@ import { Section } from '@/components/workspace-kit/section';
 import { StateView } from '@/components/workspace-kit/state-view';
 import { DataList } from '@/components/workspace-kit/data-list';
 import { Badge } from '@/components/workspace-kit/badge';
+import { MoreText } from "@/components/workspace-kit/more-text";
 
 const path = "/inventory/sources/policies";
 const factorHref = "/identity/account?operation=stock.source.policy.approve&returnPath=" + encodeURIComponent(path);
@@ -117,9 +119,9 @@ function PolicyDesk({ loaded, onRefresh }: { loaded: Loaded; onRefresh: () => Pr
     {state.error !== null && <StateView kind="error" title={message(state.error)} />}
     {state.recoveryError !== null && <StateView kind="error" title={message(state.recoveryError)} />}
     {state.references.length > 0 && <Section title="Periksa permintaan semula" id="policy-recovery-heading">
-      <p>Gunakan referensi alokasi yang dipakai saat mengirim permintaan. Pemeriksaan hasil mempertahankan referensi permintaan semula.</p>
-      <label>Referensi alokasi semula<input inputMode="numeric" maxLength={19} value={state.recoveryPoolId} disabled={busy || state.review !== null}
-        onChange={event => editor.setRecoveryPool(event.target.value)} /></label>
+      <p>Pilih alokasi yang dipakai saat mengirim permintaan. Pemeriksaan hasil mempertahankan referensi permintaan semula.</p>
+      <StockSourceChooser actorId={loaded.actorId} recovery value={state.recoveryPoolId} disabled={busy || state.review !== null}
+        onChange={poolId => editor.setRecoveryPool(poolId)} />
       {!editor.canPropose && !editor.canApprove && <p className={common.help}>Pemulihan memerlukan izin tindakan semula pada seluruh kanal terkait.</p>}
     </Section>}
     <OperationRecovery entries={state.references} journal={editor.journal}
@@ -132,14 +134,13 @@ function PolicyDesk({ loaded, onRefresh }: { loaded: Loaded; onRefresh: () => Pr
     {state.review && <div className={styles.review} ref={reviewFocus} tabIndex={-1}>
       <PolicyFinalReview command={state.review} busy={busy} onSubmit={confirmed => void editor.submitReviewed(confirmed)} onCancel={() => editor.cancelReview()} />
     </div>}
-    <Section title="Pilih alokasi" id="policy-pool-heading" busy={state.loadingPool} description="Gunakan referensi alokasi dari pengaturan sumber atau penugasan Anda.">
+    <Section title="Pilih alokasi" id="policy-pool-heading" busy={state.loadingPool} description="Pilih alokasi dari pengaturan sumber atau penugasan Anda.">
       <form className={styles.selection} onSubmit={event => { event.preventDefault(); void editor.loadPool(); }}>
-        <label>Referensi alokasi<input inputMode="numeric" required maxLength={19} value={state.poolInput}
-          disabled={locked} onChange={event => editor.changePool(event.target.value)} /></label>
+        <StockSourceChooser actorId={loaded.actorId} value={state.poolInput} disabled={locked} onChange={poolId => editor.changePool(poolId)} />
         <Button type="submit" variant="secondary" disabled={locked || state.loadingPool || !state.poolInput}>Muat alokasi</Button>
       </form>
       {state.loadingPool && <p role="status">Memeriksa alokasi dan kanal…</p>}
-      {state.poolId && !state.preview && !state.loadingPool && <p className={common.help}>Alokasi yang dipilih: {state.poolId}. Setiap pemeriksaan pengajuan mengikuti akses Anda saat ini.</p>}
+      {state.poolId && !state.preview && !state.loadingPool && <p className={common.help}>Alokasi sudah dipilih. Setiap pemeriksaan pengajuan mengikuti akses Anda saat ini.</p>}
       {state.preview && <div className={styles.preview}><PolicyConfigurationFacts configuration={state.preview.configuration} />
         <PolicyDraftForm preview={state.preview} draft={state.draft} disabled={locked || state.loadingPool}
           onChange={change => editor.changeDraft(change)} onReview={() => editor.reviewProposal()} />
@@ -148,8 +149,9 @@ function PolicyDesk({ loaded, onRefresh }: { loaded: Loaded; onRefresh: () => Pr
     {(editor.canPropose || editor.canApprove) && state.poolId && <Section title="Periksa pengajuan yang ditugaskan" id="policy-action-heading" busy={state.loadingAction}
       description="Persetujuan dan penolakan memerlukan orang yang berbeda dari pengaju. Penarikan hanya dapat dilakukan oleh pengaju semula.">
       <form className={styles.decision} onSubmit={event => { event.preventDefault(); void editor.loadAction(); }}>
-        <label>Referensi pengajuan<input inputMode="numeric" required maxLength={19} value={state.proposalInput}
-          disabled={locked} onChange={event => editor.changeProposal(event.target.value)} /></label>
+        <ProposalChooser label="Pengajuan yang diperiksa" value={state.proposalInput} disabled={locked} readable={editor.canRead}
+          options={state.history.items.filter(item => item.status === "proposed").map(item => ({ id: item.id, text: item.reason + " · " + policyStatus[item.status] }))}
+          onChange={id => editor.changeProposal(id)} />
         <label><span id="policy-action-label">Tindakan</span><select aria-labelledby="policy-action-label" value={state.action} disabled={locked} onChange={event => editor.changeAction(event.target.value as SourceDecision)}>
           {editor.canApprove && <><option value="approve">Setujui kebijakan</option><option value="reject">Tolak pengajuan</option></>}
           {editor.canPropose && <option value="withdraw">Tarik pengajuan saya</option>}
@@ -174,7 +176,7 @@ function PolicyDesk({ loaded, onRefresh }: { loaded: Loaded; onRefresh: () => Pr
         {state.latest.policy ? <><p>Pengajuan #{state.latest.policy.id} · versi {state.latest.policy.policyVersion}</p>
           <p>{state.latest.bindingCurrent ? "Sesuai dengan pengaturan yang diperiksa." : "Dasar kebijakan telah berubah; perlu pemeriksaan ulang."}</p>
           <PolicyInputFacts input={state.latest.policy.input} /></> : <p>Belum ada kebijakan yang disetujui.</p>}
-        <p className={common.help}>Kebijakan terakhir dan daftar riwayat diperiksa secara terpisah. Muat ulang untuk memeriksa perubahan terbaru.</p>
+        <MoreText className={common.help}>Kebijakan terakhir dan daftar riwayat diperiksa secara terpisah. Muat ulang untuk memeriksa perubahan terbaru.</MoreText>
       </section>}
       <div className={styles.historyGrid}><div>
         <DataList label="Riwayat kebijakan" items={state.loadingHistory ? [] : state.history.items} getKey={item => item.id} loading={state.loadingHistory}

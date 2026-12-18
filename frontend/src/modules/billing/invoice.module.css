@@ -34,6 +34,8 @@
 .notice a { color: inherit; font-weight: 600; }
 @media (max-width: 639px) {
   .facts, .correctionFields, .detailFields, .compare { grid-template-columns: minmax(0, 1fr); }
+  .facts { gap: var(--space-2); }
+  .facts > div { grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); align-items: baseline; gap: var(--space-3); }
   .total { flex-direction: column; }
   .notice { padding: var(--space-4); }
 }

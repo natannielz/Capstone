@@ -155,10 +155,13 @@
   .brand { font-size: 20px; }
   .accountSection, .form, .review, .state { padding: var(--space-4); }
   .lookup label { width: 100%; }
-  .facts { grid-template-columns: minmax(0, 1fr); }
+  .facts { grid-template-columns: minmax(0, 1fr); gap: var(--space-2); }
+  .facts > div { grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); align-items: baseline; gap: var(--space-3); }
   .accessLists li { flex-wrap: wrap; }
   .page th:where(:not([data-kit], [data-kit] *)), .page td:where(:not([data-kit], [data-kit] *)) { padding: var(--space-2) var(--space-3); }
   .page :is(.primary, .secondary, .danger):not(td *, .pagination *) { width: 100%; }
+  /* A long action label wraps on a phone instead of pushing its card past the screen; a short one keeps 44 px. */
+  .page :is(.primary, .secondary, .danger):not(td *, .pagination *) { height: auto; min-height: var(--control-h); padding-block: var(--space-2); white-space: normal; }
   .actions { flex-direction: column; align-items: stretch; }
   .pagination button { flex: 1 1 0; }
 }
@@ -170,3 +173,7 @@
 :global([data-workspace-frame]) .page { min-height: auto; margin: 0; }
 /* Storefront: the page shares the store frame's container, so brand, breadcrumb, h1 and content sit on one left edge (U-015, U-016). */
 :global([data-store-frame]) .page { min-height: auto; padding-inline: 0; max-width: none; width: min(var(--content-wide), 100% - 2 * var(--gutter)); margin-inline: auto; background: transparent; }
+.effectiveAccess { margin-top: var(--space-6); }
+.personResults { list-style: none; padding: 0; margin: 0 0 var(--space-4); max-width: 720px; }
+.personResults li { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: var(--space-3); padding: var(--space-3) 0; border-top: 1px solid var(--border); }
+.personResults small { color: var(--muted-foreground); font-size: 13px; }

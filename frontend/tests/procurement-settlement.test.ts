@@ -100,8 +100,8 @@ test('lost verification result retains only original actor and key; lookup canno
 });
 
 test('settlement task and safe return paths require actual scoped read discovery; step-up retains verification operation', () => {
-  const path = '/procurement/settlements'; assert.equal(identityReturnPath(path), path); assert.deepEqual(loginFields(path, '', ''), { returnPath: path }); assert.equal(identityDestinations(['procurement.settlement.read']).some(item => item.href === path), true);
-  for (const permission of ['procurement.read', 'procurement.disbursement.read', 'disbursement.record', 'disbursement.verify']) assert.equal(identityDestinations([permission]).some(item => item.href === path), false);
+  const path = '/procurement/settlements'; assert.equal(identityReturnPath(path), path); assert.deepEqual(loginFields(path, '', ''), { returnPath: path }); assert.equal(identityDestinations(['procurement.settlement.read', 'procurement.disbursement.read']).some(item => item.href === path), true);
+  for (const permission of ['procurement.settlement.read', 'procurement.read', 'procurement.disbursement.read', 'disbursement.record', 'disbursement.verify']) assert.equal(identityDestinations([permission]).some(item => item.href === path), false);
   const session = parseIdentitySession({ ...sourceSession, stepUpOperations: ['disbursement.verify'] }); assert.deepEqual(stepUpFields(session, 'disbursement.verify', path), { expectedActorId: session.account!.userId, operation: 'disbursement.verify', returnPath: path });
   assert.equal(recoveryPage('procurement.settlement.verify').href, path); assert.equal(operationLabel('procurement.settlement.verify'), 'Verifikasi debit bank pemasok');
   for (const invalid of [path + '/', path + '?return=https://elsewhere.test', '//procurement/settlements']) assert.throws(() => loginFields(invalid, '', ''));

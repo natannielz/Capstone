@@ -82,6 +82,12 @@ try {
   const view = page.getByRole('region', { name: 'Rincian impor', exact: true }); await view.waitFor(); assert.match(await view.innerText(), /0000123456789/); assert.match(await view.innerText(), /0001/);
   const downloaded = page.waitForEvent('download'); await view.getByRole('button', { name: 'Unduh berkas asli', exact: true }).click(); const download = await downloaded;
   const stream = await download.createReadStream(); const source = []; for await (const chunk of stream) source.push(chunk); assert.deepEqual(Buffer.concat(source), original);
+  // J09: the person who staged it is refused by the server, even holding the approve permission.
+  const second = view.getByRole('region', { name: 'Persetujuan orang kedua', exact: true }); await second.waitFor();
+  await second.getByText('Anda yang menyiapkan impor ini. Persetujuan harus dari orang lain.', { exact: true }).waitFor();
+  await second.getByLabel('Alasan keputusan', { exact: true }).fill('Saya cocokkan sendiri'); await second.getByRole('button', { name: 'Setujui impor', exact: true }).click();
+  await page.getByText('Impor ini harus disetujui orang lain, bukan orang yang menyiapkannya.', { exact: true }).waitFor();
+  assert.match(await view.innerText(), /Menunggu persetujuan orang kedua/); await page.screenshot({ path: resolve(directory, 'step1-staged-same-person-refused.png'), fullPage: true });
   assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true); await page.screenshot({ path: resolve(directory, 'bank-statement-mobile.png'), fullPage: true });
   await page.setViewportSize({ width: 1440, height: 950 }); await page.screenshot({ path: resolve(directory, 'bank-statement-desktop.png'), fullPage: true });
   const reader = await desk(config.readerToken); assert.equal(await reader.page.getByRole('button', { name: 'Siapkan impor mutasi', exact: true }).count(), 0);
@@ -91,8 +97,22 @@ try {
     const csrf = await (await fetch('/api/v1/identity/csrf', { credentials: 'include' })).json();
     const response = await fetch('/api/v1/billing/bank-statements/imports/' + importId + '/original/query', { method: 'POST', credentials: 'include', headers: { 'content-type': 'application/json', 'X-CSRF-Token': csrf.requestToken, 'X-Expected-Actor-Id': actorId }, body: JSON.stringify({ purpose: 'bank-statement-review' }) }); return response.status;
   }, { importId, actorId: config.otherId }); assert.equal(denied, 403);
+  const approver = await desk(config.approverToken);
+  await approver.page.getByRole('button', { name: 'Periksa impor ' + importId, exact: true }).click();
+  const decide = approver.page.getByRole('region', { name: 'Persetujuan orang kedua', exact: true }); await decide.waitFor();
+  assert.equal(await decide.getByText('Anda yang menyiapkan impor ini. Persetujuan harus dari orang lain.', { exact: true }).count(), 0);
+  await decide.getByLabel('Alasan keputusan', { exact: true }).fill('Cocok dengan rekening koran'); await decide.getByRole('button', { name: 'Setujui impor', exact: true }).click();
+  await approver.page.getByText('Impor ' + importId + ' disetujui dan dapat dipakai untuk rekonsiliasi.', { exact: true }).waitFor();
+  const approvedView = approver.page.getByRole('region', { name: 'Rincian impor', exact: true }); await approvedView.getByText(/^Disetujui oleh akun/).waitFor();
+  assert.equal(await approvedView.getByRole('region', { name: 'Persetujuan orang kedua', exact: true }).count(), 0);
+  await approver.page.getByText(/^Disetujui untuk rekonsiliasi · Disiapkan akun/).waitFor();
+  await approver.page.screenshot({ path: resolve(directory, 'step1-approved-by-second-person.png'), fullPage: true });
+  await openDestination(approver.page, origin, 'Riwayat keputusan pembayaran');
+  const trail = approver.page.getByRole('table', { name: 'Keputusan pembayaran' }); await trail.getByText('Impor mutasi bank disetujui orang kedua', { exact: true }).waitFor();
+  await trail.getByText('Impor mutasi bank disiapkan', { exact: true }).waitFor(); await trail.getByText('Cocok dengan rekening koran', { exact: true }).waitFor();
+  await approver.page.setViewportSize({ width: 1440, height: 950 }); await approver.page.screenshot({ path: resolve(directory, 'step5-payment-audit.png'), fullPage: true });
   assert.equal(writes.length, 1); assert.equal(dropped, 1); assert.deepEqual(errors, []);
-  console.log('REAL_BANK_STATEMENT_BROWSER_PASS ' + JSON.stringify({ wrongAccountBlocked: true, explicitAccountVersion: true, exactPrivateOriginal: true, lostResponseRecovered: true, oneImport: true, readerCannotStage: true, outsiderDenied: true, offlineUnsent: true, mobile: true, syntheticBankProfile: true, productionAccepted: false }));
+  console.log('REAL_BANK_STATEMENT_BROWSER_PASS ' + JSON.stringify({ wrongAccountBlocked: true, explicitAccountVersion: true, exactPrivateOriginal: true, lostResponseRecovered: true, oneImport: true, readerCannotStage: true, outsiderDenied: true, samePersonRefused: true, secondPersonApproved: true, auditListed: true, offlineUnsent: true, mobile: true, syntheticBankProfile: true, productionAccepted: false }));
 } catch (error) {
   for (const [index, page] of pages.entries()) if (!page.isClosed()) { console.error('FIXTURE PAGE ' + index + ': ' + (await page.locator('main').innerText().catch(() => 'unavailable')).slice(0, 5000)); await page.screenshot({ path: resolve(directory, 'failure-' + index + '.png'), fullPage: true }).catch(() => {}); }
   console.error(error.stack ?? String(error)); process.exitCode = 1;

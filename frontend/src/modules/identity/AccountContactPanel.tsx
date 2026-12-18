@@ -9,6 +9,7 @@ import {createAccountContactGateway, createAccountContactWorkflow, prepareAccoun
   type AccountContactCurrent, type AccountContactGateway, type AccountContactHistory} from './account-contact-client';
 import styles from './identity.module.css';
 import { dateTimeFormatter } from '@/lib/format';
+import { MoreText } from "@/components/workspace-kit/more-text";
 
 const displayTime = (value: string) => dateTimeFormatter.format(new Date(value));
 const emptyFields = {name: '', phone: '', position: '', address: ''};
@@ -108,7 +109,7 @@ export function AccountContactPanel({actorId, gateway: providedGateway}: {actorI
   const disabled = busy || !online || entries.length > 0 || !contact || contact.revision === '256';
   return <section className={`${styles.card} ${styles.workspace}`} id="account-contact" aria-labelledby="account-contact-heading" aria-busy={busy}>
     <h2 id="account-contact-heading">Kontak pribadi</h2>
-    <p>Catat nama kontak, telepon, jabatan, dan alamat Anda. Data ini diisi sendiri; nama dan email terverifikasi, keanggotaan, kata sandi, serta verifikasi dua langkah tetap dikelola melalui proses akun resmi.</p>
+    <MoreText>Catat nama kontak, telepon, jabatan, dan alamat Anda. Data ini diisi sendiri; nama dan email terverifikasi, keanggotaan, kata sandi, serta verifikasi dua langkah tetap dikelola melalui proses akun resmi.</MoreText>
     {busy && <p role="status">Memeriksa kontak atau perubahan yang sedang diproses…</p>}
     {!online && <p className={styles.alert} role="status">Perangkat sedang luring. Sambungkan kembali sebelum memeriksa atau menyimpan kontak.</p>}
     {notice && <p className={styles.success} role="status">{notice}</p>}
@@ -117,7 +118,7 @@ export function AccountContactPanel({actorId, gateway: providedGateway}: {actorI
     <button type="button" className={styles.secondary} disabled={busy || !online} onClick={reload}>Muat ulang kontak dan riwayat</button>
     {entries.length > 0 && <section className={styles.support} aria-labelledby="account-contact-recovery-heading">
       <h3 id="account-contact-recovery-heading">Perubahan yang hasilnya belum pasti</h3>
-      <p>Periksa permintaan yang sudah dikirim. Pemeriksaan ini memakai referensi aslinya dan tidak mengirim perubahan baru.</p>
+      <MoreText>Periksa permintaan yang sudah dikirim. Pemeriksaan ini memakai referensi aslinya dan tidak mengirim perubahan baru.</MoreText>
       {entries.map(entry => <div key={entry.key}><p className={styles.help}>Dikirim {displayTime(entry.createdAt)}</p>
         <button type="button" className={styles.secondary} disabled={busy || !online} onClick={() => recover(entry)}>Periksa hasil perubahan kontak</button></div>)}
     </section>}
@@ -131,13 +132,13 @@ export function AccountContactPanel({actorId, gateway: providedGateway}: {actorI
         <label htmlFor="account-contact-position">Jabatan (opsional)<input id="account-contact-position" autoComplete="organization-title" disabled={disabled} value={fields.position} onChange={event => setFields(value => ({...value, position: event.target.value}))} /></label>
         <label htmlFor="account-contact-address">Alamat kontak (opsional)<textarea id="account-contact-address" autoComplete="street-address" rows={3} disabled={disabled} value={fields.address} onChange={event => setFields(value => ({...value, address: event.target.value}))} /></label>
         <label htmlFor="account-contact-reason">Alasan perubahan kontak<textarea id="account-contact-reason" rows={2} required disabled={disabled} value={reason} onChange={event => setReason(event.target.value)} /></label>
-        <p className={styles.help}>Nama dan jabatan paling banyak 160 karakter, telepon 40, alamat dan alasan 1.000. Alamat dan alasan ditulis dalam satu paragraf tanpa baris baru.</p>
+        <MoreText className={styles.help}>Nama dan jabatan paling banyak 160 karakter, telepon 40, alamat dan alasan 1.000. Alamat dan alasan ditulis dalam satu paragraf tanpa baris baru.</MoreText>
         <button type="submit" className={styles.primary} disabled={disabled}>Simpan kontak pribadi</button>
       </form>
     </>}
     <section className={styles.support} aria-labelledby="account-contact-history-heading">
       <h3 id="account-contact-history-heading">Riwayat kontak pribadi</h3>
-      <p className={styles.help}>Setiap perubahan menyimpan rincian dan alasan pada saat itu. Riwayat tidak mengubah identitas yang diverifikasi layanan akun.</p>
+      <MoreText className={styles.help}>Setiap perubahan menyimpan rincian dan alasan pada saat itu. Riwayat tidak mengubah identitas yang diverifikasi layanan akun.</MoreText>
       {historyError !== null && <p role="alert">Riwayat belum dapat dimuat. Gunakan muat ulang kontak dan riwayat untuk memeriksa kembali.</p>}
       {history && history.items.length === 0 && <p>Belum ada perubahan kontak pribadi.</p>}
       {history?.items.map(item => <article key={item.historyId} className={styles.support}>

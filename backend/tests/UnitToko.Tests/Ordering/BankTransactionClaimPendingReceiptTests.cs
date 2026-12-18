@@ -13,9 +13,9 @@ public sealed class BankTransactionClaimPendingReceiptTests(MongoFixture fixture
     public async Task Retained_committed_empty_credit_receipts_are_never_exempted_by_actor_key_or_body_context() {
         await using var data = await BankReceiptTestData.CreateAsync(fixture);
         await data.ConfirmAsync(await data.PreviewAsync(), "empty-receipt-original-anchor");
-        var later = (await data.Statements.StageAsync("empty-receipt-later", BankStatementTestData.Original("0002")))["importId"].AsInt64;
+        var later = (await data.Statements.StageApprovedAsync("empty-receipt-later", BankStatementTestData.Original("0002")))["importId"].AsInt64;
         var saved = await data.ConfirmAsync(await data.PreviewAsync(later), "empty-receipt-real-later", BankReceiptTestData.Observation("0002"));
-        var next = (await data.Statements.StageAsync("empty-receipt-next", BankStatementTestData.Original("0003")))["importId"].AsInt64;
+        var next = (await data.Statements.StageApprovedAsync("empty-receipt-next", BankStatementTestData.Original("0003")))["importId"].AsInt64;
         var preview = await data.PreviewAsync(next);
         var receipt = await data.Rows(B.Receipts).Find(new BsonDocument("_id", saved["receiptId"])).SingleAsync();
         var confirmation = await data.Rows(B.Confirmations).Find(new BsonDocument("_id", saved["confirmationId"])).SingleAsync();

@@ -2,10 +2,13 @@ using System.Diagnostics;
 using System.Net;
 using System.Net.Sockets;
 using System.Security.Cryptography;
+using System.Security.Cryptography.X509Certificates;
 using System.Text.Json;
 using MongoDB.Bson;
 using MongoDB.Driver;
 using UnitToko.Platform;
+using UnitToko.Platform.Identity;
+using UnitToko.Platform.Integrity;
 using UnitToko.Platform.Mongo;
 using UnitToko.Platform.Operations;
 
@@ -34,18 +37,21 @@ int Usage()
 {
     Console.Error.WriteLine("""
         usage:
-          capture --mongo-uri <uri> --database <name> [--evidence-root <dir>] --out <manifest.json>
-          verify  --mongo-uri <uri> --database <name> [--evidence-root <dir>] --manifest <manifest.json>
-          drill   --mongod <mongod.exe> --work <empty dir> [--port 27091] [--documents 20000] [--evidence-objects 200]
+          capture --mongo-uri <uri> --database <name> [--evidence-root <dir>] --key-directories <dir>;<dir> --out <manifest.json>
+          verify  --mongo-uri <uri> --database <name> [--evidence-root <dir>] --key-directories <dir>;<dir> --manifest <manifest.json>
+          drill   --mongod <mongod.exe> --work <empty dir> [--port 27091] [--documents 20000] [--evidence-objects 200] [--api <UnitToko.Api.dll>]
         """);
     return 2;
 }
 
 async Task<int> CaptureAsync(Dictionary<string, string> options)
 {
-    var manifest = await RestoreVerification.CaptureAsync(Database(options), Optional(options, "evidence-root"), DateTimeOffset.UtcNow, default);
+    var manifest = await RestoreVerification.CaptureAsync(Database(options), Optional(options, "evidence-root"), DateTimeOffset.UtcNow, default, KeyDirectories(options));
+    var absent = manifest.KeyDirectories!.Where(directory => !directory.Present).Select(directory => directory.Name).ToArray();
+    if (absent.Length > 0) throw new ArgumentException("Key directory not found: " + string.Join(", ", absent) + "; the backup set would not be readable.");
     await File.WriteAllTextAsync(Required(options, "out"), JsonSerializer.Serialize(manifest, json));
-    Console.WriteLine($"captured {manifest.Collections.Count} collections, {manifest.Evidence.Count} evidence objects, schema {manifest.SchemaVersion}");
+    Console.WriteLine($"captured {manifest.Collections.Count} collections, {manifest.Evidence.Count} evidence objects, " +
+        $"{manifest.KeyDirectories!.Count} key directories ({manifest.KeyDirectories.Sum(directory => directory.Files.Count)} files), schema {manifest.SchemaVersion}");
     return 0;
 }
 
@@ -53,14 +59,14 @@ async Task<int> VerifyAsync(Dictionary<string, string> options)
 {
     var expected = JsonSerializer.Deserialize<RestoreManifest>(await File.ReadAllTextAsync(Required(options, "manifest")), json)
         ?? throw new InvalidOperationException("The manifest is empty.");
-    var actual = await RestoreVerification.CaptureAsync(Database(options), Optional(options, "evidence-root"), DateTimeOffset.UtcNow, default);
+    var actual = await RestoreVerification.CaptureAsync(Database(options), Optional(options, "evidence-root"), DateTimeOffset.UtcNow, default, KeyDirectories(options));
     return Report(RestoreVerification.Compare(expected, actual));
 }
 
 int Report(IReadOnlyList<string> findings)
 {
     foreach (var finding in findings) Console.WriteLine("FAIL " + finding);
-    Console.WriteLine(findings.Count == 0 ? "restore verified: every collection and evidence object matches" : $"restore rejected: {findings.Count} difference(s)");
+    Console.WriteLine(findings.Count == 0 ? "restore verified: every collection, evidence object and key file matches" : $"restore rejected: {findings.Count} difference(s)");
     return findings.Count == 0 ? 0 : 1;
 }
 
@@ -68,22 +74,48 @@ async Task<int> DrillAsync(Dictionary<string, string> options)
 {
     var mongod = Path.GetFullPath(Required(options, "mongod"));
     if (!File.Exists(mongod)) throw new ArgumentException("Supply the existing mongod executable; the drill never downloads software.");
+    var api = Optional(options, "api") is { } apiPath ? Path.GetFullPath(apiPath) : null;
+    if (api is not null && !File.Exists(api)) throw new ArgumentException("Supply the built UnitToko.Api.dll for --api.");
+    if (api is not null && Path.GetFileNameWithoutExtension(Environment.ProcessPath) != "dotnet") throw new ArgumentException("Run the drill as dotnet <tool.dll> to start the app.");
     var work = Path.GetFullPath(Required(options, "work"));
     if (Directory.Exists(work) && Directory.EnumerateFileSystemEntries(work).Any()) throw new ArgumentException("The work directory must be new or empty.");
     var port = int.Parse(Optional(options, "port") ?? "27091", System.Globalization.CultureInfo.InvariantCulture);
     var documents = int.Parse(Optional(options, "documents") ?? "20000", System.Globalization.CultureInfo.InvariantCulture);
     var objects = int.Parse(Optional(options, "evidence-objects") ?? "200", System.Globalization.CultureInfo.InvariantCulture);
-    if (port is < 1024 or > 65535 || port == 27028) throw new ArgumentException("Use a free local port other than the development database's 27028.");
+    if (port is < 1024 or > 65534 || port == 27028) throw new ArgumentException("Use a free local port other than the development database's 27028.");
     if (documents is < 1 or > 1_000_000 || objects is < 1 or > 10_000) throw new ArgumentException("Synthetic volume is out of range.");
     EnsurePortFree(port);
-    const string databaseName = "unittoko_restore_drill", replicaSet = "restoredrill";
+    if (api is not null) EnsurePortFree(port + 1);
+    const string databaseName = "unittoko_restore_drill", replicaSet = "restoredrill", application = "UnitToko.RestoreDrill.Synthetic";
     string source = Path.Combine(work, "source"), backup = Path.Combine(work, "backup"), restore = Path.Combine(work, "restore");
+    // The restore set, backed up and restored together: database files, evidence store and every key directory the app
+    // needs (Identity:Keys:Directory holds the Data Protection key ring and the provenance seal ring; the certificate
+    // folder holds the PKCS#12 file that decrypts them). The certificate password stays in memory, like a managed secret.
+    static string[] KeySet(string root) => [Path.Combine(root, "keys"), Path.Combine(root, "certificates")];
+    var password = Convert.ToHexString(RandomNumberGenerator.GetBytes(24));
+    X509Certificate2 Certificate(string root) =>
+        X509CertificateLoader.LoadPkcs12FromFile(Path.Combine(root, "certificates", "identity.pfx"), password, X509KeyStorageFlags.EphemeralKeySet);
     var timings = new Dictionary<string, long>();
     var clock = Stopwatch.StartNew();
     long Lap(string name) { var elapsed = clock.ElapsedMilliseconds; timings[name] = elapsed; clock.Restart(); return elapsed; }
 
-    // 1. Source: a throwaway replica set holding the full current schema plus synthetic rows and evidence objects.
-    Directory.CreateDirectory(Path.Combine(source, "db")); Directory.CreateDirectory(Path.Combine(source, "evidence"));
+    // 1. Source: synthetic identity keys, then a throwaway replica set holding the full current schema, synthetic rows,
+    // evidence objects and one record protected and sealed with those keys.
+    foreach (var folder in new[] { "db", "evidence", "keys", "certificates" }) Directory.CreateDirectory(Path.Combine(source, folder));
+    using (var rsa = RSA.Create(2048))
+    using (var created = new CertificateRequest("CN=UnitToko restore drill (synthetic)", rsa, HashAlgorithmName.SHA256, RSASignaturePadding.Pkcs1)
+               .CreateSelfSigned(DateTimeOffset.UtcNow.AddMinutes(-5), DateTimeOffset.UtcNow.AddDays(1)))
+        await File.WriteAllBytesAsync(Path.Combine(source, "certificates", "identity.pfx"), created.Export(X509ContentType.Pfx, password));
+    var sessionValue = "drill-session-" + Convert.ToHexString(RandomNumberGenerator.GetBytes(8));
+    string protectedValue; BsonDocument seal;
+    using (var certificate = Certificate(source))
+    {
+        var protector = SessionPayloadProtector.CreatePersistent(Path.Combine(source, "keys"), application, certificate);
+        SealKeyRing.Provision(protector.Provider, Path.Combine(source, "keys"));
+        protectedValue = protector.Protect(RestoreVerification.ProbePurpose, sessionValue);
+        seal = ProvenanceSeal.Create(SealKeyRing.Load(protector.Provider, Path.Combine(source, "keys")), "restoreDrill", 1, "synthetic", new BsonArray(), new BsonArray(), DateTimeOffset.UtcNow);
+    }
+    Lap("keySetupMs");
     RestoreManifest expected;
     using (var node = await LocalNode.StartAsync(mongod, Path.Combine(source, "db"), Path.Combine(work, "source-mongod.log"), port, replicaSet, initiate: true))
     {
@@ -91,42 +123,116 @@ async Task<int> DrillAsync(Dictionary<string, string> options)
         await new CollectionMigrations(database, new SystemClock()).ApplyAsync();
         Lap("schemaMigrationMs");
         await SeedAsync(database, Path.Combine(source, "evidence"), documents, objects);
+        await database.GetCollection<BsonDocument>("restoreDrillProtected").InsertOneAsync(
+            new BsonDocument { { "_id", 1L }, { "protectedPayload", protectedValue }, { "seal", seal } });
         Lap("syntheticSeedMs");
-        expected = await RestoreVerification.CaptureAsync(database, Path.Combine(source, "evidence"), DateTimeOffset.UtcNow, default);
+        expected = await RestoreVerification.CaptureAsync(database, Path.Combine(source, "evidence"), DateTimeOffset.UtcNow, default, KeySet(source));
         await File.WriteAllTextAsync(Path.Combine(work, "manifest.json"), JsonSerializer.Serialize(expected, json));
         Lap("captureMs");
         await node.StopAsync();
     }
-    // 2. Backup: a clean shutdown, then a copy of the data files and the evidence root.
+    // 2. Backup: a clean shutdown, then one copy of the whole set (data files, evidence root, key directories).
     clock.Restart();
     var bytes = CopyTree(source, backup);
     Lap("backupMs");
     // 3. Restore into a fresh location and start a node on it.
     CopyTree(backup, restore);
     Lap("restoreCopyMs");
-    IReadOnlyList<string> findings, control;
+    IReadOnlyList<string> findings, readBack, control, keyControl, readBackControl;
+    ApiRun? app = null, appControl = null;
     using (var node = await LocalNode.StartAsync(mongod, Path.Combine(restore, "db"), Path.Combine(work, "restore-mongod.log"), port, replicaSet, initiate: false))
     {
         Lap("restoreStartupMs");
         var database = node.Client.GetDatabase(databaseName);
-        findings = RestoreVerification.Compare(expected, await RestoreVerification.CaptureAsync(database, Path.Combine(restore, "evidence"), DateTimeOffset.UtcNow, default));
+        Task<RestoreManifest> Capture() => RestoreVerification.CaptureAsync(database, Path.Combine(restore, "evidence"), DateTimeOffset.UtcNow, default, KeySet(restore));
+        IReadOnlyList<string> ReadProtected()
+        {
+            var row = database.GetCollection<BsonDocument>("restoreDrillProtected").Find(new BsonDocument("_id", 1L)).Single();
+            using var certificate = Certificate(restore);
+            return RestoreVerification.ReadBack(Path.Combine(restore, "keys"), application, certificate, row["protectedPayload"].AsString, sessionValue, row["seal"].AsBsonDocument);
+        }
+        findings = RestoreVerification.Compare(expected, await Capture());
         Lap("verifyMs");
-        // Negative control: remove one evidence object from the restored copy; verification must now refuse it.
+        readBack = ReadProtected();
+        Lap("readBackMs");
+        // The real app on the restored set: it must load the restored keys and seal ring, and report ready on the restored data.
+        if (api is not null) { app = await RunApiAsync(api, restore, password, port, Path.Combine(work, "api-restored.log")); Lap("appReadyMs"); }
+        // Negative control 1: remove one evidence object from the restored copy; verification must now refuse it.
         var victim = Directory.EnumerateFiles(Path.Combine(restore, "evidence"), "*", SearchOption.AllDirectories).Order(StringComparer.Ordinal).First();
         File.Delete(victim);
-        control = RestoreVerification.Compare(expected, await RestoreVerification.CaptureAsync(database, Path.Combine(restore, "evidence"), DateTimeOffset.UtcNow, default));
+        control = RestoreVerification.Compare(expected, await Capture()).Where(finding => finding.Contains("evidence object", StringComparison.Ordinal)).ToArray();
+        // Negative control 2: the key directory is left out of the restored set; verification, read-back and app start must all refuse.
+        Directory.Move(Path.Combine(restore, "keys"), Path.Combine(restore, "keys-withheld"));
+        keyControl = RestoreVerification.Compare(expected, await Capture()).Where(finding => finding.StartsWith("key ", StringComparison.Ordinal)).ToArray();
+        readBackControl = ReadProtected();
+        if (api is not null) appControl = await RunApiAsync(api, restore, password, port, Path.Combine(work, "api-without-keys.log"));
         await node.StopAsync();
     }
-    var passed = findings.Count == 0 && control.Count == 1 && control[0].StartsWith("evidence object missing: ", StringComparison.Ordinal);
+    var passed = findings.Count == 0 && readBack.Count == 0 && (api is null || app!.Ready)
+        && control.Count == 1 && control[0].StartsWith("evidence object missing: ", StringComparison.Ordinal)
+        && keyControl.Count == 1 && keyControl[0].StartsWith("key directory missing: keys ", StringComparison.Ordinal)
+        && readBackControl.SequenceEqual(["protected identity keys cannot be loaded from the restored key directory"])
+        && (api is null || appControl!.RefusedKeys);
     var report = new {
         result = passed ? "passed" : "failed", ranAt = DateTimeOffset.UtcNow, mongod = Path.GetFileName(mongod), schemaVersion = expected.SchemaVersion,
-        collections = expected.Collections.Count, syntheticDocuments = documents, evidenceObjects = expected.Evidence.Count, backupBytes = bytes,
-        timingsMs = timings, recoveryMs = timings["restoreCopyMs"] + timings["restoreStartupMs"] + timings["verifyMs"],
-        findings, negativeControl = control,
+        collections = expected.Collections.Count, syntheticDocuments = documents, evidenceObjects = expected.Evidence.Count,
+        keyDirectories = expected.KeyDirectories!.Select(directory => $"{directory.Name} ({directory.Files.Count} files)"), backupBytes = bytes,
+        timingsMs = timings, backupMs = timings["backupMs"],
+        recoveryMs = timings["restoreCopyMs"] + timings["restoreStartupMs"] + timings["verifyMs"] + timings["readBackMs"] + timings.GetValueOrDefault("appReadyMs"),
+        findings, readBack,
+        app = app is null ? "not run (no --api)" : app.Ready ? "started on the restored set and /health/ready answered 200" : $"did not become ready (exit {app.ExitCode})",
+        negativeControls = new {
+            evidence = control, keyDirectory = keyControl, keyReadBack = readBackControl,
+            app = appControl is null ? "not run" : appControl.RefusedKeys ? "refused to start: protected identity key material is missing" : $"did not refuse as expected (ready {appControl.Ready}, exit {appControl.ExitCode})",
+        },
     };
     await File.WriteAllTextAsync(Path.Combine(work, "drill-report.json"), JsonSerializer.Serialize(report, json));
     Console.WriteLine(JsonSerializer.Serialize(report, json));
+    // Only what this drill created: the synthetic set and its throwaway keys. The report, manifest and logs stay.
+    foreach (var folder in new[] { source, backup, restore }) Directory.Delete(folder, recursive: true);
     return passed ? 0 : 1;
+}
+
+// Starts the built API on the restored set as an operator would (environment configuration, Production), waits for
+// /health/ready, then stops it. Inherited database, key, storage and host settings are removed so it can only reach the drill node.
+// The sign-in settings are the synthetic values of IdentityRuntimeTests; startup never contacts the provider.
+static async Task<ApiRun> RunApiAsync(string api, string restore, string password, int mongoPort, string logPath)
+{
+    var start = new ProcessStartInfo(Environment.ProcessPath!) { UseShellExecute = false, CreateNoWindow = true, WorkingDirectory = Path.GetDirectoryName(api)!,
+        RedirectStandardOutput = true, RedirectStandardError = true };
+    start.ArgumentList.Add(api);
+    foreach (var name in start.Environment.Keys.Where(name => new[] { "Mongo__", "Identity__", "Evidence__", "Integrity__", "Release__", "Kestrel__", "ASPNETCORE_", "DOTNET_ENVIRONMENT", "ConnectionStrings__" }
+                 .Any(prefix => name.StartsWith(prefix, StringComparison.OrdinalIgnoreCase))).ToArray()) start.Environment.Remove(name);
+    var apiPort = mongoPort + 1;
+    foreach (var (name, value) in new Dictionary<string, string> {
+                 ["ASPNETCORE_ENVIRONMENT"] = "Production", ["ASPNETCORE_URLS"] = $"http://127.0.0.1:{apiPort}", ["Logging__LogLevel__Default"] = "Warning",
+                 ["Mongo__Uri"] = $"mongodb://127.0.0.1:{mongoPort}/?replicaSet=restoredrill", ["Mongo__Database"] = "unittoko_restore_drill",
+                 ["Release__Profile"] = "release1", ["Integrity__SealsRequired"] = "true", ["Identity__TrustedProxies__0"] = "127.0.0.1",
+                 ["Identity__Auth0__Enabled"] = "true", ["Identity__Auth0__Issuer"] = "https://login.unit-toko.co.id/",
+                 ["Identity__Auth0__PublicOrigin"] = "https://portal.unit-toko.co.id", ["Identity__Auth0__ClientId"] = "restore-drill",
+                 ["Identity__Auth0__ClientSecret"] = Convert.ToHexString(RandomNumberGenerator.GetBytes(24)), ["Identity__Auth0__ConnectionId"] = "con_restore_drill",
+                 ["Identity__Auth0__ConnectionName"] = "restore-drill", ["Identity__Auth0__ClaimsNamespace"] = "https://portal.unit-toko.co.id/claims/",
+                 ["Identity__Keys__Directory"] = Path.Combine(restore, "keys"), ["Identity__Keys__ApplicationName"] = "UnitToko.RestoreDrill.Synthetic",
+                 ["Identity__Keys__CertificatePath"] = Path.Combine(restore, "certificates", "identity.pfx"), ["Identity__Keys__CertificatePassword"] = password,
+             }) start.Environment[name] = value;
+    using var process = Process.Start(start) ?? throw new InvalidOperationException("Could not start the API.");
+    var log = new System.Text.StringBuilder();
+    process.OutputDataReceived += (_, line) => { if (line.Data is not null) lock (log) log.AppendLine(line.Data); };
+    process.ErrorDataReceived += (_, line) => { if (line.Data is not null) lock (log) log.AppendLine(line.Data); };
+    process.BeginOutputReadLine(); process.BeginErrorReadLine();
+    using var http = new HttpClient { Timeout = TimeSpan.FromSeconds(3) };
+    var waited = Stopwatch.StartNew(); var ready = false;
+    while (!ready && !process.HasExited && waited.Elapsed < TimeSpan.FromSeconds(120))
+    {
+        try { ready = (await http.GetAsync($"http://127.0.0.1:{apiPort}/health/ready")).IsSuccessStatusCode; }
+        catch (Exception exception) when (exception is HttpRequestException or TaskCanceledException) { }
+        if (!ready) await Task.Delay(500);
+    }
+    if (!process.HasExited) process.Kill(entireProcessTree: true);
+    await process.WaitForExitAsync();
+    string text; lock (log) text = log.ToString();
+    await File.WriteAllTextAsync(logPath, text);
+    return new(ready, ready ? null : process.ExitCode, !ready && text.Contains("Persistent protected identity key material is missing or invalid.", StringComparison.Ordinal));
 }
 
 static async Task SeedAsync(IMongoDatabase database, string evidenceRoot, int documents, int objects)
@@ -171,6 +277,10 @@ IMongoDatabase Database(Dictionary<string, string> options)
     return new MongoClient(Required(options, "mongo-uri")).GetDatabase(name);
 }
 
+// Every directory holding key material the app needs: Identity:Keys:Directory and the folders of the identity certificates.
+static string[] KeyDirectories(Dictionary<string, string> options) =>
+    Required(options, "key-directories").Split(';', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries) is { Length: > 0 } directories
+        ? directories : throw new ArgumentException("--key-directories needs at least one directory.");
 static string Required(Dictionary<string, string> options, string name) =>
     options.TryGetValue(name, out var value) && value.Length > 0 ? value : throw new ArgumentException("--" + name + " is required.");
 static string? Optional(Dictionary<string, string> options, string name) => options.GetValueOrDefault(name);
@@ -184,6 +294,8 @@ static Dictionary<string, string> Options(string[] values)
     }
     return options;
 }
+
+sealed record ApiRun(bool Ready, int? ExitCode, bool RefusedKeys);
 
 /// <summary>A throwaway single-node replica set on 127.0.0.1, stopped cleanly so its data files can be copied.</summary>
 sealed class LocalNode : IDisposable

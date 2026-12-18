@@ -3,6 +3,7 @@
 import styles from '../administration/access.module.css';
 import {supplierPdfLabels, type SupplierDocumentPdfMatchObservation, type RememberedSupplierPdfObservation} from './supplier-document-pdf-observations';
 import { Button } from '@/components/workspace-kit/button';
+import { MoreText } from "@/components/workspace-kit/more-text";
 
 function Details({reference}: {reference: SupplierDocumentPdfMatchObservation}) {
   return <details><summary>Rincian rujukan dokumen</summary><p>Hasil pembacaan {reference.candidate.resultId} · sidik hasil {reference.candidate.resultHash}.</p>
@@ -10,7 +11,7 @@ function Details({reference}: {reference: SupplierDocumentPdfMatchObservation}) 
 }
 export function SupplierPdfObservationList({observations}: {observations: SupplierDocumentPdfMatchObservation[]}) {
   return <section className={styles.preview} aria-label="Rujukan PDF tersimpan untuk pencocokan"><h3>Rujukan PDF yang diperiksa</h3>
-    <p>Rujukan halaman melengkapi tinjauan manusia. Nilai dan alokasi pencocokan tetap mengikuti isian manual yang ditampilkan.</p>
+    <MoreText>Rujukan halaman melengkapi tinjauan manusia. Nilai dan alokasi pencocokan tetap mengikuti isian manual yang ditampilkan.</MoreText>
     <ul>{observations.map(reference => <li key={reference.field}>{supplierPdfLabels[reference.field]} · halaman {reference.candidate.pageIndex + 1} · PDF asli diperiksa.
       <Details reference={reference}/></li>)}</ul></section>;
 }
@@ -28,7 +29,7 @@ export function SupplierPdfMatchSelection({candidate, observations, locked, mayU
 }) {
   if (!candidate && observations.length === 0) return null;
   return <section className={styles.preview} aria-label="Rujukan PDF untuk pencocokan"><h3>Bandingkan PDF dengan pencocokan manual</h3>
-    <p>Pilih rujukan setelah memeriksa PDF asli. Setiap isian, sumber, jumlah kemasan dan nilai tetap dipilih atau diisi sendiri.</p>
+    <MoreText>Pilih rujukan setelah memeriksa PDF asli. Setiap isian, sumber, jumlah kemasan dan nilai tetap dipilih atau diisi sendiri.</MoreText>
     {candidate && <section aria-label="Observasi PDF yang akan digunakan"><Comparison observation={candidate}/>
       {!mayUse && <p>Buka pencocokan manual dan perbarui verifikasi sebelum menggunakan rujukan ini.</p>}
       <Button variant="secondary" type="button" disabled={locked || !mayUse} onClick={onUse}>Gunakan rujukan PDF untuk pencocokan</Button></section>}

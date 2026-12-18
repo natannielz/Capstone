@@ -41,7 +41,13 @@ public static class RoleTemplates
         ["procurement-officer"] = New("procurement-officer", Permissions.CatalogRead, Permissions.OrderRead, Permissions.StockRead, Permissions.ProcurementRead),
         ["procurement-approver"] = New("procurement-approver", Permissions.CatalogRead, Permissions.OrderRead, Permissions.StockRead, Permissions.ProcurementRead),
         ["warehouse-receiver"] = New("warehouse-receiver", Permissions.CatalogRead, Permissions.OrderRead, Permissions.StockRead, Permissions.StockCount,
-            Permissions.ProcurementRead)
+            Permissions.ProcurementRead),
+        // R14: a shop-scoped read-only auditor. Lists, records and reports only: no propose, approve, record or export-of-secrets
+        // permission, no detail or original-evidence read (S06), so bank details stay masked and originals stay behind their own grant.
+        ["auditor"] = New("auditor", Permissions.CatalogRead, Permissions.OrderRead, Permissions.BranchOrderRequestRead,
+            Permissions.StockRead, Permissions.StockSourceReconciliationRead, Permissions.ShipmentRead, Permissions.CaseRead,
+            Permissions.ProcurementRead, Permissions.ProcurementStockValuationRead, Permissions.InvoiceRead, Permissions.InvoiceReleaseRead,
+            Permissions.ReportRead, Permissions.AnomalyRead)
     }.ToImmutableDictionary(StringComparer.Ordinal);
 
     public static ImmutableDictionary<string, ImmutableArray<string>> FinancePacks { get; } = new Dictionary<string, ImmutableArray<string>>(StringComparer.Ordinal)
@@ -66,7 +72,8 @@ public static class RoleTemplates
                 Permissions.CreditRequest, Permissions.RefundRequest, Permissions.InvoiceRead],
             ["courier"] = [],
             // The generic finance template offers the proposing side only; the deciding side is offered by finance-checker. Statement staging
-        // (the importer cannot also confirm the receipt or verify the disbursement) is offered by finance-maker alone.
+        // (the importer cannot also confirm the receipt or verify the disbursement) is offered by finance-maker alone; a second person
+        // approves the staged statement with bank.statement.approve, offered by finance-checker.
             ["finance"] = [Permissions.OrganizationAddressRead, Permissions.BankReceiptRead, Permissions.BankReceiptConfirm, Permissions.BankStatementRead, Permissions.PaymentReviewRead, Permissions.PaymentReviewCorrect, Permissions.ReceivingAccountRead, Permissions.ReceivingAccountDetailsRead,
                 Permissions.ReceivingAccountPropose, Permissions.FundingRead,
                 Permissions.SupplierBankRead, Permissions.SupplierBankDetailsRead, Permissions.SupplierBankPropose,
@@ -85,7 +92,7 @@ public static class RoleTemplates
             ["finance-checker"] = [Permissions.InvoiceReleaseApprove, Permissions.PaymentVerify, Permissions.PaymentReviewCorrect, Permissions.DisbursementVerify,
                 Permissions.ProcurementDisbursementRead, Permissions.ProcurementDisbursementEvidenceRead, Permissions.ReceivingAccountRead,
                 Permissions.ReceivingAccountDetailsRead, Permissions.ReceivingAccountVerify, Permissions.ReceivingAccountApprove, Permissions.BankReceiptRead,
-                Permissions.BankReceiptConfirm, Permissions.BankStatementRead,
+                Permissions.BankReceiptConfirm, Permissions.BankStatementRead, Permissions.BankStatementApprove,
                 Permissions.SupplierBankRead, Permissions.SupplierBankApprove, Permissions.ProcurementStockValuationRead, Permissions.ProcurementStockValuationDecide,
                 Permissions.StockReleaseApprove, Permissions.FundingRead, Permissions.FundingApprove, Permissions.OrganizationAddressRead],
             ["procurement-officer"] = [Permissions.ProcurementPrepare, Permissions.SupplierChangePropose, Permissions.ProcurementSupplierDocumentRecord,
@@ -99,7 +106,13 @@ public static class RoleTemplates
                 Permissions.ProcurementAdvanceReturnRead, Permissions.ProcurementAdvanceReturnDecide, Permissions.FundingRead, Permissions.SupplierBankRead,
                 Permissions.OrganizationAddressRead],
             ["warehouse-receiver"] = [Permissions.StockReceive, Permissions.ProcurementContainerReceive, Permissions.ProcurementInspect,
-                Permissions.ProcurementInspectionEvidenceRead, Permissions.StockConvert, Permissions.OrganizationAddressRead]
+                Permissions.ProcurementInspectionEvidenceRead, Permissions.StockConvert, Permissions.OrganizationAddressRead],
+            // Policy, book, payable and money-movement reads stay explicit, as for every other template; each is a masked list read, never a details
+            // or evidence read. Settlements also need the disbursement read.
+            ["auditor"] = [Permissions.StockSourceRead, Permissions.SupplierBankRead, Permissions.ReceivingAccountRead, Permissions.FundingRead,
+                Permissions.ProcurementDisbursementRead, Permissions.ProcurementSettlementRead, Permissions.ProcurementPayableRead,
+                Permissions.ProcurementAdvanceReturnRead, Permissions.ProcurementQualityAcceptanceRead, Permissions.OrderCommercialPolicyRead,
+                Permissions.AccountingBookRead]
         }.ToImmutableDictionary(StringComparer.Ordinal);
 
     public static RoleTemplateSnapshot Materialize(string templateId, IEnumerable<string> financePacks, IEnumerable<string> additionalPermissions)

@@ -17,6 +17,10 @@ internal static class HistoricalReadBson
         { "selection", selection }, { "resultCount", count }, { "correlationId", correlationId }, { "createdAt", now.UtcDateTime }
     };
 
+    /// <summary>A profile's display text, or null when the profile is missing or the stored text is not safe to show.</summary>
+    internal static string? Label(BsonDocument? profile, string field) => profile is not null && profile.TryGetValue(field, out var value) &&
+        value.IsString && value.AsString.Length is > 0 and <= 256 && !value.AsString.Any(char.IsControl) ? value.AsString : null;
+
     internal static HistoricalMetadata Metadata(BsonDocument row) => new(row["_id"].AsInt64,
         row.TryGetValue("publicId", out var publicId) ? publicId.AsString : null,
         row.TryGetValue("displayName", out var displayName) ? displayName.AsString : null);

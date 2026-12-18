@@ -7,7 +7,7 @@
 <p align="center">
   Platform operasional toko koperasi untuk cabang BNI dan akun bisnis yang disetujui.<br>
   <a href="https://github.com/natannielz/Capstone/actions/workflows/quality.yml"><img src="https://github.com/natannielz/Capstone/actions/workflows/quality.yml/badge.svg?event=pull_request" alt="Status CI Focused quality"></a>
-  <a href="#status-saat-ini"><img src="https://img.shields.io/badge/kesiapan-7%2F15_journey-yellow?style=flat" alt="Kesiapan 7/15 journey"></a>
+  <a href="#status-saat-ini"><img src="https://img.shields.io/badge/kesiapan-13%2F15_journey-yellow?style=flat" alt="Kesiapan 13/15 journey"></a>
 </p>
 
 <p align="center">
@@ -19,7 +19,7 @@
 
 <p align="center">
   <a href="https://dotnet.microsoft.com/"><img src="https://img.shields.io/badge/.NET-10.0-512BD4?style=flat&logo=dotnet&logoColor=white" alt=".NET 10.0"></a>
-  <a href="https://nextjs.org/"><img src="https://img.shields.io/badge/Next.js-16.4-000000?style=flat&logo=nextdotjs&logoColor=white" alt="Next.js 16.4"></a>
+  <a href="https://nextjs.org/"><img src="https://img.shields.io/badge/Next.js-16.5-000000?style=flat&logo=nextdotjs&logoColor=white" alt="Next.js 16.5"></a>
   <a href="https://react.dev/"><img src="https://img.shields.io/badge/React-19.3-61DAFB?style=flat&logo=react&logoColor=black" alt="React 19.3"></a>
   <a href="https://tailwindcss.com/"><img src="https://img.shields.io/badge/Tailwind_CSS-4.3-06B6D4?style=flat&logo=tailwindcss&logoColor=white" alt="Tailwind CSS 4.3"></a>
   <a href="https://www.mongodb.com/"><img src="https://img.shields.io/badge/MongoDB-8.2-47A248?style=flat&logo=mongodb&logoColor=white" alt="MongoDB 8.2"></a>
@@ -36,7 +36,7 @@ Unit Toko menggantikan pemesanan lewat WhatsApp, telepon dan berkas terpisah den
 
 ### Siapa yang memakai (persona)
 
-Akses diberikan dari enam templat peran ([izin](docs/architecture/permissions.md)); persetujuan selalu oleh orang yang berbeda dari pengaju.
+Akses diberikan dari tujuh templat peran, termasuk auditor yang hanya bisa membaca ([izin](docs/architecture/permissions.md)); persetujuan selalu oleh orang yang berbeda dari pengaju.
 
 | Persona | Pekerjaan utama |
 | --- | --- |
@@ -51,7 +51,7 @@ Akses diberikan dari enam templat peran ([izin](docs/architecture/permissions.md
 
 ### Status saat ini
 
-Kemajuan diukur dengan journey end-to-end di [docs/readiness.json](docs/readiness.json): **7 dari 15 journey lulus** (1 November 2026). Catatan harian ada di [docs/progress.md](docs/progress.md).
+Kemajuan diukur dengan journey end-to-end di [docs/readiness.json](docs/readiness.json): **13 dari 15 journey lulus** (18 Desember 2026). Catatan harian ada di [docs/progress.md](docs/progress.md).
 
 | ID | Journey | Status |
 | --- | --- | --- |
@@ -61,13 +61,13 @@ Kemajuan diukur dengan journey end-to-end di [docs/readiness.json](docs/readines
 | J04 | Rilis invoice → pembayaran buyer terverifikasi | **lulus** |
 | J05 | Permintaan pengadaan → barang diterima dan dinilai | **lulus** |
 | J06 | Usulan substitusi dan persetujuan buyer | **lulus** |
-| J07 | Retur, penggantian, kredit dan refund | belum |
-| J08 | Permintaan cabang, kebijakan belanja dan persetujuan | belum |
-| J09 | Rekening koran, penerimaan bank dan rekonsiliasi | belum |
-| J10 | Laporan dan auditor baca saja | belum |
-| J11 | Workspace staf: satu shell, satu antrean | belum |
+| J07 | Retur, penggantian, kredit dan refund | **lulus** |
+| J08 | Permintaan cabang, kebijakan belanja dan persetujuan | **lulus** |
+| J09 | Rekening koran, penerimaan bank dan rekonsiliasi | **lulus** |
+| J10 | Laporan dan auditor baca saja | **lulus** |
+| J11 | Workspace staf: satu shell, satu antrean | **lulus** |
 | J12 | Akun, sign-in, delegasi dan tinjauan akses | belum |
-| J13 | Katalog, identifier, foto dan harga dikelola staf | belum |
+| J13 | Katalog, identifier, foto dan harga dikelola staf | **lulus** |
 | J14 | Gudang: pemindaian, sumber stok dan hitung stok | **lulus** |
 | J15 | Operasi: rilis, pemantauan dan restore | belum |
 
@@ -79,7 +79,7 @@ Diambil dari kode: [backend/global.json](backend/global.json), berkas `*.csproj`
 
 | Lapisan | Teknologi | Bahasa |
 | --- | --- | --- |
-| Frontend | Next.js 16.4, React 19.3, Tailwind CSS 4, Base UI / Radix / shadcn, React Hook Form + Zod, `openapi-fetch` | TypeScript, CSS |
+| Frontend | Next.js 16.5, React 19.3, Tailwind CSS 4, Base UI / Radix / shadcn, React Hook Form + Zod, `openapi-fetch` | TypeScript, CSS |
 | Backend API dan worker | ASP.NET Core / .NET SDK 10.0.401 (`UnitToko.Api`, `UnitToko.Worker`, `UnitToko.Modules`, `UnitToko.Platform`), OpenAPI | C# |
 | Database | MongoDB replica set dengan transaksi (MongoDB.Driver 3.12; CI memakai `mongo:8.2.12`) | — |
 | Identitas | Auth0 lewat OpenID Connect, sesi server dengan cookie opak, Auth0 Actions | C#, JavaScript |
@@ -251,7 +251,7 @@ npm --prefix frontend run lint
 npm --prefix frontend test
 ```
 
-Uji backend dijalankan per kelas xUnit yang tepat (bukan seluruh suite) terhadap MongoDB replica set uji; lihat [pengembangan lokal](docs/runbooks/local-development.md). Uji browser memakai Playwright dari kelas `*BrowserTests`.
+Uji backend dijalankan per kelas xUnit yang tepat (bukan seluruh suite) terhadap MongoDB replica set uji; lihat [pengembangan lokal](docs/runbooks/local-development.md). Uji browser memakai Playwright dari kelas `*BrowserTests`. Kasus uji white-box dan lembar UAT ada di [docs/uat/](docs/uat/).
 
 ## Struktur repositori
 
