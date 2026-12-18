@@ -232,7 +232,6 @@ exec(compile(code,helper,'exec'),{'__name__':'__main__','__file__':helper})
                 N(options.Limits.MaximumTotalPixels), N(options.Limits.MaximumOutputBytes), N(absolute.ToUnixTimeMilliseconds())];
             var child = await BoundedProcess.RunAsync(options.PythonExecutable, args, options.MaximumMemoryBytes,
                 remaining, original, expected, 10 * 1024 * 1024, deadline.Token, options.Limits.MaximumOutputBytes, options.Linux);
-            File.AppendAllText(Path.Combine(Environment.GetEnvironmentVariable("UNITTOKO_EVIDENCE_TEST_PARENT") ?? "/tmp", "debug-pdf.txt"), child.Status + " " + child.ExitCode + " [" + child.Error + "] " + child.Output.Length + "\n"); // TEMP-DEBUG
             Remaining(); retained.RequireUnchanged();
             if (child.Status == "decode_timeout") return Failed("pdf_raster_deadline");
             if (child.Status != "exited") return Failed(child.Status == "invalid_media" ? "pdf_raster_source_mismatch" : "pdf_raster_process_failed");
