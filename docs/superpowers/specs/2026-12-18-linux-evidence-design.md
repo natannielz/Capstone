@@ -72,8 +72,8 @@ Model, skrip (`local_ocr.py`, `pdf_preprocess.py`) dan protokol tetap. Yang dita
 
 | Komponen | Windows (tetap) | Linux (baru) |
 | --- | --- | --- |
-| tesserocr 2.11.0 | roda komunitas | roda resmi PyPI `cp312 manylinux`, sha256 `184e682b…f7fb` |
-| Tesseract 5.5.3 | di dalam roda | harus terbukti 5.5.3 dari roda itu; `local_ocr.py` sudah menolak versi lain. Kalau rodanya membawa versi lain: bangun dari tag sumber 5.5.3, bukan paket Ubuntu |
+| tesserocr 2.11.0 | roda komunitas | roda yang dibangun CI (`linux-ocr-wheel.yml`) dari commit sumber terkunci, sha256 `0810b5de…98d1`; butuh cysignals 1.12.6 (`26a79edc…559c`) |
+| Tesseract 5.5.3 | di dalam roda | roda resmi PyPI ternyata membawa 5.5.1, jadi dibangun dari commit sumber 5.5.3 (`db0ec62f`); terbukti `tesseract 5.5.3` di VPS pada 18 Des |
 | Model `ind`, `eng` | hash sekarang | berkas dan hash yang sama |
 | pypdfium2 5.13.0 | `47dcca2a…cedb` | roda `manylinux2014`, sha256 `81df25c1…91d8`; konstanta jadi satu hash per OS |
 | Pillow 12.3.0 | dari konfigurasi | roda `cp312 manylinux`, sha256 `78cb2c68…5d91` |

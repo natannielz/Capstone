@@ -15,7 +15,7 @@
 - Windows code paths and every existing test stay as they are. Do not edit, weaken, rename or delete an existing test or its assertions. Moving shared code out of a `Windows*` class is allowed only when the existing Windows tests pass unchanged.
 - Never loosen a check to make something pass. Every failure is fail-closed with a `storage_*` / `decoder_*` / `ocr_*` reason, as on Windows.
 - Pins: Tesseract 5.5.3, tesserocr 2.11.0, models `ind+eng` (same files and hashes as Windows), pypdfium2 5.13.0, Pillow 12.3.0, Magick.NET 14.17.2. No distro package may stand in for a pinned component.
-- Linux wheel hashes (PyPI): tesserocr `184e682bdf33bc8c22d8e9d787160da5fb773b3020062d74bdd5fb86dc03f7fb`, pypdfium2 `81df25c1ab4c13ff773102d3cbea1967511d079123b067fc077bd0c4d57d91d8`, Pillow `78cb2c6865a35ab8ff8b75fd122f6033b92a62c82801110e48ddd6c936a45d91`.
+- Linux wheel hashes: tesserocr `0810b5deeb7e52c6737d3995ced25e0108184c132661ea86167a2d0e244e98d1` (built by `.github/workflows/linux-ocr-wheel.yml` run 50252084990 against Tesseract 5.5.3; the PyPI wheel bundles 5.5.1 and is not used), cysignals 1.12.6 `26a79edceeee7d74609b0cc73b4c3d93301e488dca28b166b3667049a2ee559c` (tesserocr's one runtime dependency on Linux), Python `cpython-3.12.16+20261215-x86_64-unknown-linux-gnu-install_only.tar.gz` `bcf13b51a5db1de95ae4e72498c0d46f14dd79a7fee55b58cb7f4166687b9093`; from PyPI: pypdfium2 `81df25c1ab4c13ff773102d3cbea1967511d079123b067fc077bd0c4d57d91d8`, Pillow `78cb2c6865a35ab8ff8b75fd122f6033b92a62c82801110e48ddd6c936a45d91`.
 - No new NuGet package and no schema change. The only new project is `backend/src/UnitToko.Confine`.
 - The 60 s transaction limit is never raised.
 - Subtract first: before adding code, check whether removing, simplifying or reusing existing code does the job. Report what was removed or reused.
@@ -132,4 +132,5 @@
 
 ### Task 6: Deploy to the VPS (main session, each install asked first)
 
+- [ ] Login (owner request, 18 Dec): one first owner/admin account only the owner can use; everyone else gets a role from the owner through the existing access screens. Check `docs/runbooks/identity-hosting.md` and the existing identity administration for an official first-admin path before adding code. The owner has not chosen a login provider: explain the options briefly and ask. The owner creates the tenant and enters secrets on the server; never weaken MFA or the different-person approval rules without asking.
 - [ ] Runtime ≥ 10.0.16, MongoDB single-node replica set on localhost, ClamAV, account `unittoko`, assets, units, new Caddy site; mock data only; proof up to the health page and guest page until the Auth0 tenant exists.
