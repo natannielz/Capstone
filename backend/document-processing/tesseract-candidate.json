@@ -10,6 +10,18 @@
     "digestSource": "GitHub release asset digest, checked before installing the local candidate",
     "license": "MIT (tesserocr); bundled native libraries have their own licenses and notices"
   },
+  "linux": {
+    "platform": "Linux x86_64, CPython 3.12.16 (python-build-standalone 20261215)",
+    "wrapper": {
+      "source": "Built in this repository by .github/workflows/linux-ocr-wheel.yml (run 50252084990) against Tesseract 5.5.3; the PyPI wheel bundles 5.5.1 and is not used",
+      "filename": "tesserocr-2.11.0-cp312-cp312-manylinux_2_27_x86_64.manylinux_2_28_x86_64.whl",
+      "sha256": "0810b5deeb7e52c6737d3995ced25e0108184c132661ea86167a2d0e244e98d1"
+    },
+    "dependencies": [
+      { "name": "cysignals", "version": "1.12.6", "sha256": "26a79edceeee7d74609b0cc73b4c3d93301e488dca28b166b3667049a2ee559c" },
+      { "name": "Pillow", "version": "12.3.0", "sha256": "78cb2c6865a35ab8ff8b75fd122f6033b92a62c82801110e48ddd6c936a45d91" }
+    ]
+  },
   "models": {
     "source": "https://github.com/tesseract-ocr/tessdata_fast/tree/87416418657359cb625c412a48b6e1d6d41c29bd",
     "revision": "87416418657359cb625c412a48b6e1d6d41c29bd",

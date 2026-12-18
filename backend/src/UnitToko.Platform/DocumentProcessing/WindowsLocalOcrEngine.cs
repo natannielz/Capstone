@@ -10,13 +10,13 @@ namespace UnitToko.Platform.DocumentProcessing;
 
 public sealed record OcrFilePin(string Path, string Sha256);
 public sealed record LocalOcrOptions(string PythonExecutable, string HelperPath, string PackageRoot, string PillowRoot,
-    string ModelRoot, string ModelVersion, IReadOnlyList<OcrFilePin> Files, EvidenceLimits Limits, long MaximumMemoryBytes, TimeSpan Timeout);
+    string ModelRoot, string ModelVersion, IReadOnlyList<OcrFilePin> Files, EvidenceLimits Limits, long MaximumMemoryBytes, TimeSpan Timeout,
+    LinuxConfinementOptions? Linux = null);
 internal sealed record LocalOcrMeasurement(TimeSpan Elapsed, long? PeakJobMemoryBytes);
 internal sealed record LocalOcrPreprocessing(int OrientationDegrees, decimal DeskewDegrees, bool ContrastApplied,
     int WorkingWidth, int WorkingHeight, decimal OrientationScore, decimal OrientationMargin, IReadOnlyList<string> ReviewReasons);
 
 /// <summary>Selected pinned offline Tesseract engine. Host/egress approval and representative-document acceptance remain separate release gates.</summary>
-[SupportedOSPlatform("windows")]
 internal sealed class WindowsLocalOcrEngine : ILocalOcrEngine
 {
     internal const string Engine = LocalOcrProtocol.Engine;
@@ -45,7 +45,7 @@ internal sealed class WindowsLocalOcrEngine : ILocalOcrEngine
         LastMeasurement = null;
         LastPreprocessing = null;
         if (purpose != this.purpose) return Failed("ocr_unsupported_purpose");
-        if (!OperatingSystem.IsWindows() || RuntimeInformation.ProcessArchitecture != Architecture.X64) return Failed("ocr_unavailable");
+        if (!(OperatingSystem.IsWindows() || OperatingSystem.IsLinux()) || RuntimeInformation.ProcessArchitecture != Architecture.X64) return Failed("ocr_unavailable");
         var pins = new List<FileStream>(); var elapsed = Stopwatch.StartNew();
         try {
             ValidateConfiguration();
@@ -61,7 +61,7 @@ internal sealed class WindowsLocalOcrEngine : ILocalOcrEngine
                 options.Limits.MaximumBytes.ToString(System.Globalization.CultureInfo.InvariantCulture), options.Limits.MaximumWidth.ToString(System.Globalization.CultureInfo.InvariantCulture),
                 options.Limits.MaximumHeight.ToString(System.Globalization.CultureInfo.InvariantCulture), options.Limits.MaximumPixels.ToString(System.Globalization.CultureInfo.InvariantCulture) };
             var result = await BoundedProcess.RunAsync(options.PythonExecutable, args, options.MaximumMemoryBytes, options.Timeout - elapsed.Elapsed,
-                validatedBytes, options.Limits.MaximumBytes, cancellationToken, 131072);
+                validatedBytes, options.Limits.MaximumBytes, cancellationToken, 131072, options.Linux);
             LastMeasurement = new(elapsed.Elapsed, result.PeakJobMemoryBytes);
             cancellationToken.ThrowIfCancellationRequested();
             if (elapsed.Elapsed >= options.Timeout) return Failed("ocr_timeout");
@@ -118,15 +118,15 @@ internal sealed class WindowsLocalOcrEngine : ILocalOcrEngine
         if (options.Limits.MaximumBytes > 10 * 1024 * 1024 || options.Limits.MaximumWidth > 32768 || options.Limits.MaximumHeight > 32768 || options.Limits.MaximumPixels > 25_000_000 ||
             options.MaximumMemoryBytes is < 16 * 1024 * 1024 or > 1024L * 1024 * 1024 || options.Timeout < TimeSpan.FromMilliseconds(100) || options.Timeout > TimeSpan.FromMinutes(1) ||
             options.Files.Count is < 5 or > 256 || options.Files.Select(f => f.Path).Distinct(StringComparer.OrdinalIgnoreCase).Count() != options.Files.Count ||
-            Path.GetFileName(options.PythonExecutable) != "python.exe" || Path.GetFileName(options.HelperPath) != "local_ocr.py") throw new InvalidDataException();
-        var expected = new HashSet<string>(StringComparer.OrdinalIgnoreCase) { options.PythonExecutable, options.HelperPath,
-            Path.Combine(Path.GetDirectoryName(options.PythonExecutable)!, "python312.dll"), Path.Combine(Path.GetDirectoryName(options.PythonExecutable)!, "python3.dll"),
-            Path.Combine(Path.GetDirectoryName(options.PythonExecutable)!, "vcruntime140.dll"), Path.Combine(Path.GetDirectoryName(options.PythonExecutable)!, "vcruntime140_1.dll") };
+            Path.GetFileName(options.PythonExecutable) != (OperatingSystem.IsWindows() ? "python.exe" : "python3.12") || Path.GetFileName(options.HelperPath) != "local_ocr.py") throw new InvalidDataException();
+        var expected = new HashSet<string>(StringComparer.OrdinalIgnoreCase) { options.PythonExecutable, options.HelperPath };
+        // Linux Python is statically linked, so the interpreter is the only runtime file; Windows also loads its runtime DLLs.
+        if (OperatingSystem.IsWindows()) foreach (var name in new[] { "python312.dll", "python3.dll", "vcruntime140.dll", "vcruntime140_1.dll" }) expected.Add(Path.Combine(Path.GetDirectoryName(options.PythonExecutable)!, name));
         // Only these local application directories are added to isolated Python's import path. Pin all executable library code,
         // including optional image plugins, and reject missing/extra code. Standard library/OS acceptance remains a host gate.
-        foreach (var root in new[] { Path.Combine(options.PackageRoot, "tesserocr"), Path.Combine(options.PillowRoot, "PIL") }) {
+        foreach (var root in CodeRoots(options)) {
             LocalPath(root);
-            foreach (var path in Directory.EnumerateFiles(root, "*", SearchOption.AllDirectories).Where(p => Path.GetExtension(p) is ".py" or ".pyc" or ".pyd" or ".dll")) expected.Add(path);
+            foreach (var path in Directory.EnumerateFiles(root, "*", SearchOption.AllDirectories).Where(IsLibraryCode)) expected.Add(path);
         }
         expected.Add(Path.Combine(options.ModelRoot, "eng.traineddata")); expected.Add(Path.Combine(options.ModelRoot, "ind.traineddata"));
         if (!expected.SetEquals(options.Files.Select(f => f.Path))) throw new InvalidDataException();
@@ -134,10 +134,16 @@ internal sealed class WindowsLocalOcrEngine : ILocalOcrEngine
     // Operator health probe: the pinned runtime is complete and every pinned file is present. Hashes stay with each job
     // (hashing the models on every page read is not cheap); nothing is started or written.
     internal bool IsInstalled() {
-        if (!OperatingSystem.IsWindows() || RuntimeInformation.ProcessArchitecture != Architecture.X64) return false;
+        if (!(OperatingSystem.IsWindows() || OperatingSystem.IsLinux()) || RuntimeInformation.ProcessArchitecture != Architecture.X64) return false;
         try { ValidateConfiguration(); foreach (var pin in options.Files) LocalPath(pin.Path); return true; }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or InvalidDataException or ArgumentException) { return false; }
     }
+    // Linux wheels keep their bundled shared libraries in sibling "*.libs" directories, so the whole package root is walked there.
+    internal static string[] CodeRoots(LocalOcrOptions options) => OperatingSystem.IsWindows()
+        ? [Path.Combine(options.PackageRoot, "tesserocr"), Path.Combine(options.PillowRoot, "PIL")] : [options.PackageRoot, options.PillowRoot];
+    internal static bool IsLibraryCode(string path) => OperatingSystem.IsWindows()
+        ? Path.GetExtension(path) is ".py" or ".pyc" or ".pyd" or ".dll"
+        : Path.GetExtension(path) is ".py" or ".pyc" or ".so" || Path.GetFileName(path).Contains(".so.", StringComparison.Ordinal);
     private static void LocalPath(string path) {
         if (!Path.IsPathFullyQualified(path) || path.StartsWith(@"\\", StringComparison.Ordinal) || Path.GetFullPath(path) != path) throw new InvalidDataException();
         FileSystemInfo? item = Directory.Exists(path) ? new DirectoryInfo(path) : new FileInfo(path);

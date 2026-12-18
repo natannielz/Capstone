@@ -19,6 +19,7 @@ public sealed class PdfDocumentOcrRuntime
     public string PipelineId { get; }
     internal PdfDocumentOcrProcessor Processor => processor;
     [SupportedOSPlatform("windows")]
+    [SupportedOSPlatform("linux")]
     private PdfDocumentOcrRuntime(PdfDocumentOcrProcessor processor, CollectionMigrations migrations) {
         this.processor = processor; this.migrations = migrations; SourceKind = processor.SourceKind; PipelineId = processor.PipelineId;
     }
@@ -30,7 +31,7 @@ public sealed class PdfDocumentOcrRuntime
         Create(database, unit, ids, clock, options, Billing.PaymentSupplementBson.SourceKind);
     private static PdfDocumentOcrRuntime Create(IMongoDatabase database, MongoUnitOfWork unit, IdAllocator ids, IClock clock, PdfDocumentOcrRuntimeOptions options, string sourceKind) {
         ArgumentNullException.ThrowIfNull(options);
-        if (!OperatingSystem.IsWindows() || options.Raster is null || options.Engine is null || options.TrustedOperatorSids is null ||
+        if (!(OperatingSystem.IsWindows() || OperatingSystem.IsLinux()) || options.Raster is null || options.Engine is null || options.TrustedOperatorSids is null ||
             options.Raster.Files is null || options.Engine.Files is null || options.Engine.Limits is null ||
             options.Raster.Files.Count is < 20 or > 8192 || options.Engine.Files.Count is < 5 or > 256 ||
             options.Raster.Files.Any(pin => pin is null || string.IsNullOrEmpty(pin.Path) || !PdfRasterProtocol.Hash(pin.Sha256)) ||
@@ -49,7 +50,7 @@ public sealed class PdfDocumentOcrRuntime
         var frozen = options.Raster with { Files = Array.AsReadOnly(options.Raster.Files.OrderBy(pin => pin.Path, StringComparer.OrdinalIgnoreCase).ToArray()) };
         var limits = new PdfRasterLimits(frozen.MaximumPages, frozen.MaximumPagePixels, frozen.MaximumTotalPixels, frozen.MaximumOutputBytes); limits.RequireValid();
         var raster = new PdfRasterOptions(frozen.PythonExecutable, frozen.HelperPath, frozen.PackageRoot, frozen.PillowRoot, frozen.WheelPath, frozen.PillowVersion,
-            frozen.Files.Select(pin => new PdfRasterFilePin(pin.Path, pin.Sha256)).ToArray(), limits, frozen.MaximumMemoryBytes, frozen.Timeout);
+            frozen.Files.Select(pin => new PdfRasterFilePin(pin.Path, pin.Sha256)).ToArray(), limits, frozen.MaximumMemoryBytes, frozen.Timeout, frozen.Linux);
         var engine = options.Engine with { Files = Array.AsReadOnly(options.Engine.Files.ToArray()) };
         var registration = EvidenceStoreRegistration.OpenLocal(options.Root, options.StoreId, options.TrustedOperatorSids);
         if (registration.Store is null) throw new InvalidOperationException("Private original PDF storage is unavailable");
@@ -57,7 +58,7 @@ public sealed class PdfDocumentOcrRuntime
             options.ModelSelectionReference, options.RasterAcceptanceReference), new(database, clock));
     }
     public async Task<string> RunOnceAsync(CancellationToken ct = default) {
-        if (!OperatingSystem.IsWindows()) return "unavailable";
+        if (!(OperatingSystem.IsWindows() || OperatingSystem.IsLinux())) return "unavailable";
         return await migrations.IsCurrentAsync(ct) ? await processor.RunOnceAsync(ct) : "schema_unavailable";
     }
 }

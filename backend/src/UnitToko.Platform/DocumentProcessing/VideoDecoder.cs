@@ -12,7 +12,7 @@ using UnitToko.Platform.Storage;
 namespace UnitToko.Platform.DocumentProcessing;
 
 public sealed record VideoDecoderOptions(string FfprobeExecutable, string FfmpegExecutable, string FfprobeSha256,
-    string FfmpegSha256, long MaximumMemoryBytes, TimeSpan Timeout, int MaximumOutputBytes);
+    string FfmpegSha256, long MaximumMemoryBytes, TimeSpan Timeout, int MaximumOutputBytes, LinuxConfinementOptions? Linux = null);
 
 internal sealed record VideoDecodeResult(string Status, string? Mime = null, string? VideoCodec = null,
     int? Width = null, int? Height = null, decimal? DurationSeconds = null, long? VideoFrames = null,
@@ -20,7 +20,6 @@ internal sealed record VideoDecodeResult(string Status, string? Mime = null, str
     long? AudioSamples = null, long? Length = null, string? Sha256 = null);
 
 /// <summary>Two full local decode passes against one immutable original. No evidence eligibility or host acceptance is granted.</summary>
-[SupportedOSPlatform("windows")]
 internal sealed class WindowsVideoDecoder(VideoDecoderOptions options)
 {
     private const string Codecs = "h264,hevc,vp8,vp9,aac,opus,vorbis";
@@ -35,7 +34,7 @@ internal sealed class WindowsVideoDecoder(VideoDecoderOptions options)
         VideoEvidenceLimits limits, CancellationToken ct)
     {
         ct.ThrowIfCancellationRequested();
-        if (!OperatingSystem.IsWindows() || RuntimeInformation.ProcessArchitecture != Architecture.X64) return new("decoder_unavailable");
+        if (!(OperatingSystem.IsWindows() || OperatingSystem.IsLinux()) || RuntimeInformation.ProcessArchitecture != Architecture.X64) return new("decoder_unavailable");
         if (original is null || expected is null || limits is null || original.Publication != expected ||
             expected.Content.Length > limits.MaximumBytes) return new("invalid_media");
         if (!ValidOptions()) return new("decoder_unavailable");
@@ -54,7 +53,7 @@ internal sealed class WindowsVideoDecoder(VideoDecoderOptions options)
                 "-show_entries", Entries, "-show_optional_fields", "auto", "-noprivate", "-of", "json=string_validation=fail",
                 "-i", "fd:"]);
             var probe = await BoundedProcess.RunAsync(options.FfprobeExecutable, probeArgs, options.MaximumMemoryBytes,
-                Remaining(), original, expected, limits.MaximumBytes, deadline.Token, options.MaximumOutputBytes);
+                Remaining(), original, expected, limits.MaximumBytes, deadline.Token, options.MaximumOutputBytes, options.Linux);
             var failure = Failure(probe, expected.Content);
             if (failure is not null) return new(failure);
             var facts = ParseProbe(probe.Output, expected.Content, limits, header, deadline.Token);
@@ -67,7 +66,7 @@ internal sealed class WindowsVideoDecoder(VideoDecoderOptions options)
             decodeArgs.AddRange(["-i", "fd:", "-map", "0:v:0", "-map", "0:a:0?", "-map_metadata", "-1", "-map_chapters", "-1",
                 "-threads", "1", "-fps_mode", "passthrough", "-f", "null", "-"]);
             var decoded = await BoundedProcess.RunAsync(options.FfmpegExecutable, decodeArgs, options.MaximumMemoryBytes,
-                Remaining(), original, expected, limits.MaximumBytes, deadline.Token);
+                Remaining(), original, expected, limits.MaximumBytes, deadline.Token, linux: options.Linux);
             failure = Failure(decoded, expected.Content);
             if (failure is not null) return new(failure);
             if (decoded.Output.Length != 0) return new("decoder_error");
@@ -103,7 +102,8 @@ internal sealed class WindowsVideoDecoder(VideoDecoderOptions options)
     private bool ValidOptions() => options is not null && options.MaximumMemoryBytes > 0 &&
         options.Timeout > TimeSpan.Zero && options.Timeout.TotalMilliseconds <= uint.MaxValue - 1 &&
         options.MaximumOutputBytes is >= 1 and <= 16 * 1024 * 1024 &&
-        Path.GetFileName(options.FfprobeExecutable) == "ffprobe.exe" && Path.GetFileName(options.FfmpegExecutable) == "ffmpeg.exe" &&
+        Path.GetFileName(options.FfprobeExecutable) == (OperatingSystem.IsWindows() ? "ffprobe.exe" : "ffprobe") &&
+        Path.GetFileName(options.FfmpegExecutable) == (OperatingSystem.IsWindows() ? "ffmpeg.exe" : "ffmpeg") &&
         Hash(options.FfprobeSha256) && Hash(options.FfmpegSha256);
 
     private static List<string> CommonInput(ContainerHeader header, ExpectedPublication expected, VideoEvidenceLimits limits)
@@ -249,6 +249,8 @@ internal sealed class WindowsVideoDecoder(VideoDecoderOptions options)
         internal decimal? LastTimestamp;
     }
     private sealed record ContainerHeader(string Mime, string? Brand = null);
+    [SupportedOSPlatform("windows")]
+    [SupportedOSPlatform("linux")]
     private static async Task<ContainerHeader> HeaderAsync(VerifiedNativeOriginalHandle original, ExpectedPublication expected, long maximum, CancellationToken ct)
     {
         using var lease = original.AcquireInput(expected, maximum);
