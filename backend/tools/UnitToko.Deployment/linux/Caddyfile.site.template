@@ -1,0 +1,45 @@
+# One site block for a Caddy that already serves other sites: add it to the existing Caddyfile, run
+# `caddy validate`, then reload. It changes no global option and no other site. Same routing rules as
+# ../templates/Caddyfile.template, with the frontend on this host instead of Vercel.
+@@PUBLIC_HOST@@ {
+    @maintained path /api/v1 /api/v1/* /auth /auth/*
+    handle @maintained {
+        # Kestrel listens only on IPv4 loopback; the API trusts only 127.0.0.1.
+        reverse_proxy http://127.0.0.1:5080 {
+            header_up -Forwarded
+            header_up -X-Forwarded-*
+            header_up -X-Original-*
+            header_up Host @@PUBLIC_HOST@@
+            header_up X-Forwarded-For {remote_host}
+            header_up X-Forwarded-Proto https
+            header_up X-Forwarded-Host @@PUBLIC_HOST@@
+            lb_retries 0
+        }
+    }
+
+    # Health probes use the private listener; no public OpenAPI.
+    @internal path /health /health/* /openapi /openapi/*
+    handle @internal {
+        respond 404
+    }
+
+    handle {
+        reverse_proxy http://127.0.0.1:3080 {
+            header_up -Forwarded
+            header_up -X-Forwarded-*
+            header_up -X-Original-*
+            header_up X-Forwarded-For {remote_host}
+            header_up X-Forwarded-Proto https
+            header_up X-Forwarded-Host @@PUBLIC_HOST@@
+            # Session credentials belong only to the .NET branch.
+            header_up -Cookie
+            header_up -Authorization
+            header_up -Proxy-Authorization
+            header_up -X-CSRF-Token
+            header_up -X-Expected-Actor-Id
+            header_up -Idempotency-Key
+            header_down -Set-Cookie
+            lb_retries 0
+        }
+    }
+}
