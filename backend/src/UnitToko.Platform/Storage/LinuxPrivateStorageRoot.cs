@@ -10,6 +10,8 @@ internal sealed class LinuxPrivateStorageRoot : IPrivateStorageRoot
 {
     private const int PrivateDirectory = 0b111_000_000, PrivateFile = 0b110_000_000, GroupOrOtherWrite = 0b000_010_010;
     private readonly uint serviceUid = EffectiveUid();
+    /// <summary>Test seam between the exclusive create and its lock; async-local so it never leaks across callers.</summary>
+    internal static readonly AsyncLocal<Action<string>?> AfterExclusiveCreate = new();
     public string Path { get; }
     internal LinuxPrivateStorageRoot(string path, IReadOnlyCollection<string> trustedOperatorSids)
     {
@@ -58,7 +60,7 @@ internal sealed class LinuxPrivateStorageRoot : IPrivateStorageRoot
         if (status.Uid != serviceUid || status.Permissions != PrivateFile) throw new StorageUnavailableException("storage_acl_unsafe");
     }
 
-    public FileStream Open(string path, FileMode mode, FileAccess access, bool shareRead, int bufferBytes)
+    public FileStream Open(string path, FileMode mode, FileAccess access, bool shareRead, int bufferBytes, CancellationToken deadline)
     {
         var flags = O_NOFOLLOW | O_CLOEXEC | O_NONBLOCK | access switch
         {
@@ -78,7 +80,18 @@ internal sealed class LinuxPrivateStorageRoot : IPrivateStorageRoot
                 _ => new IOException("Storage open failed: errno " + error)
             };
             // Advisory only: the 0700 root keeps out everyone except root and the service account.
-            if (!TryLock(handle, shareRead)) throw new IOException("Storage file is in use.");
+            if (mode == FileMode.CreateNew)
+            {
+                AfterExclusiveCreate.Value?.Invoke(path);
+                // Create and lock are two steps: another publisher may lock the new empty file first. Giving up would strand an
+                // empty name that can never be overwritten, so the creator waits until the operation deadline instead.
+                while (!TryLock(handle, shareRead))
+                {
+                    deadline.ThrowIfCancellationRequested();
+                    deadline.WaitHandle.WaitOne(5);
+                }
+            }
+            else if (!TryLock(handle, shareRead)) throw new IOException("Storage file is in use.");
             return new FileStream(handle, access, bufferBytes);
         }
         catch { handle.Dispose(); throw; }

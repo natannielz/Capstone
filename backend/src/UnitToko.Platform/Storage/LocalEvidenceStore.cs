@@ -163,7 +163,7 @@ internal sealed class LocalEvidenceStore : IPrivateEvidenceStore
             var path = OriginalPath(expected.Attempt);
             if (!root.ValidateLeaf(path)) return new NativeOpenOutcome.Rejected(new(InspectionState.Absent));
             // Only this acquisition permits another reader. Write/delete sharing stays denied throughout verification and native use.
-            file = root.Open(path, FileMode.Open, FileAccess.Read, shareRead: true, operation.Budget.BufferBytes);
+            file = root.Open(path, FileMode.Open, FileAccess.Read, shareRead: true, operation.Budget.BufferBytes, operation.Token);
             root.ValidateFile(file); operation.Check();
             var inspection = await VerifyAsync(file, expected.Content, operation);
             if (inspection.State != InspectionState.Matching) return new NativeOpenOutcome.Rejected(inspection);
@@ -189,7 +189,7 @@ internal sealed class LocalEvidenceStore : IPrivateEvidenceStore
     {
         CheckNamespace(operation);
         root.ValidateLeaf(path);
-        var file = root.Open(path, mode, access, shareRead: false, operation.Budget.BufferBytes);
+        var file = root.Open(path, mode, access, shareRead: false, operation.Budget.BufferBytes, operation.Token);
         try { root.ValidateFile(file); operation.Check(); return file; }
         catch { file.Dispose(); throw; } // Closes only; never deletes an ambiguous candidate.
     }

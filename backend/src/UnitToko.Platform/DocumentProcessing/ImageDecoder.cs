@@ -42,7 +42,7 @@ internal sealed class WindowsImageDecoder(ImageDecoderOptions options) : IImageD
             Pin(Path.Combine(Path.GetDirectoryName(options.AssemblyPath)!, "policy.xml"), options.PolicySha256);
             var args = new[] { options.AssemblyPath, limits.MaximumBytes.ToString(CultureInfo.InvariantCulture), limits.MaximumWidth.ToString(CultureInfo.InvariantCulture),
                 limits.MaximumHeight.ToString(CultureInfo.InvariantCulture), limits.MaximumPixels.ToString(CultureInfo.InvariantCulture) };
-            var result = await WindowsBoundedProcess.RunAsync(options.DotnetExecutable, args, options.MaximumMemoryBytes, options.Timeout, original, limits.MaximumBytes, ct);
+            var result = await BoundedProcess.RunAsync(options.DotnetExecutable, args, options.MaximumMemoryBytes, options.Timeout, original, limits.MaximumBytes, ct);
             if (result.Status != "exited") return new(result.Status);
             if (result.ExitCode == 2 && result.Output == "{\"status\":\"invalid_media\"}") return new("invalid_media");
             if (result.ExitCode == 3 && result.Output == "{\"status\":\"decoder_unavailable\"}") return new("decoder_unavailable");

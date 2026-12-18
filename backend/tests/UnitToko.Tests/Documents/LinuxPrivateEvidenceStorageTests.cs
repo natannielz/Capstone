@@ -220,6 +220,63 @@ public sealed class LinuxPrivateEvidenceStorageTests
         Assert.Equal("storage_operator_unsupported", activation.Reason);
     }
 
+    [LinuxStorageFact]
+    public async Task Publish_waits_out_a_reader_that_locked_the_new_original_first()
+    {
+        using var root = new LinuxRoot();
+        var store = root.Open();
+        Assert.IsType<StageOutcome.Sealed>(await store.StageAsync(Attempt(), new MemoryStream("abc"u8.ToArray()), Budget(), default));
+        Task? released = null;
+        LinuxPrivateStorageRoot.AfterExclusiveCreate.Value = path =>
+        {
+            if (!path.EndsWith(".original", StringComparison.Ordinal) || released is not null) return;
+            var reader = SharedLock(path);
+            released = Task.Delay(300).ContinueWith(_ => reader.Dispose());
+        };
+        try
+        {
+            Assert.Equal(PublishState.Published, (await store.PublishAsync(Expected(), Budget(), default)).State);
+        }
+        finally { LinuxPrivateStorageRoot.AfterExclusiveCreate.Value = null; }
+        Assert.NotNull(released);
+        await released!;
+        Assert.Equal("abc", File.ReadAllText(root.Original));
+    }
+
+    [LinuxStorageFact]
+    public async Task Publish_fails_closed_when_a_reader_keeps_the_new_original_locked_past_the_deadline()
+    {
+        using var root = new LinuxRoot();
+        var store = root.Open();
+        Assert.IsType<StageOutcome.Sealed>(await store.StageAsync(Attempt(), new MemoryStream("abc"u8.ToArray()), Budget(), default));
+        FileStream? reader = null;
+        LinuxPrivateStorageRoot.AfterExclusiveCreate.Value = path =>
+        {
+            if (path.EndsWith(".original", StringComparison.Ordinal)) reader ??= SharedLock(path);
+        };
+        try
+        {
+            var outcome = await store.PublishAsync(Expected(), new StorageIoBudget(100, TimeSpan.FromSeconds(1), 128), default);
+            Assert.NotEqual(PublishState.Published, outcome.State);
+            Assert.NotEqual(PublishState.ExistingIdentical, outcome.State);
+            Assert.Equal("storage_cancelled_or_deadline", outcome.Reason);
+        }
+        finally { LinuxPrivateStorageRoot.AfterExclusiveCreate.Value = null; reader?.Dispose(); }
+        Assert.NotNull(reader);
+        Assert.Equal(0, new FileInfo(root.Original).Length);
+        Assert.Equal(PublishState.Incomplete, (await store.PublishAsync(Expected(), Budget(), default)).State);
+    }
+
+    private static FileStream SharedLock(string path)
+    {
+        var reader = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite);
+        if (flock((int)reader.SafeFileHandle.DangerousGetHandle(), 1 | 4) != 0) { reader.Dispose(); throw new IOException("Test reader could not take LOCK_SH."); }
+        return reader;
+    }
+
+    [DllImport("libc", SetLastError = true)]
+    private static extern int flock(int fd, int operation);
+
     [DllImport("libc", SetLastError = true)]
     private static extern int link([MarshalAs(UnmanagedType.LPUTF8Str)] string existing, [MarshalAs(UnmanagedType.LPUTF8Str)] string created);
 

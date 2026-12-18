@@ -60,7 +60,7 @@ internal sealed class WindowsLocalOcrEngine : ILocalOcrEngine
             var args = new[] { "-I", "-S", "-B", options.HelperPath, options.PackageRoot, options.PillowRoot, options.ModelRoot,
                 options.Limits.MaximumBytes.ToString(System.Globalization.CultureInfo.InvariantCulture), options.Limits.MaximumWidth.ToString(System.Globalization.CultureInfo.InvariantCulture),
                 options.Limits.MaximumHeight.ToString(System.Globalization.CultureInfo.InvariantCulture), options.Limits.MaximumPixels.ToString(System.Globalization.CultureInfo.InvariantCulture) };
-            var result = await WindowsBoundedProcess.RunAsync(options.PythonExecutable, args, options.MaximumMemoryBytes, options.Timeout - elapsed.Elapsed,
+            var result = await BoundedProcess.RunAsync(options.PythonExecutable, args, options.MaximumMemoryBytes, options.Timeout - elapsed.Elapsed,
                 validatedBytes, options.Limits.MaximumBytes, cancellationToken, 131072);
             LastMeasurement = new(elapsed.Elapsed, result.PeakJobMemoryBytes);
             cancellationToken.ThrowIfCancellationRequested();

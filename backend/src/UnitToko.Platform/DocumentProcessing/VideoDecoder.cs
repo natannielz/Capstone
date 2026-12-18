@@ -53,7 +53,7 @@ internal sealed class WindowsVideoDecoder(VideoDecoderOptions options)
             probeArgs.AddRange(["-show_frames", "-show_streams", "-show_format", "-show_programs", "-show_stream_groups",
                 "-show_entries", Entries, "-show_optional_fields", "auto", "-noprivate", "-of", "json=string_validation=fail",
                 "-i", "fd:"]);
-            var probe = await WindowsBoundedProcess.RunAsync(options.FfprobeExecutable, probeArgs, options.MaximumMemoryBytes,
+            var probe = await BoundedProcess.RunAsync(options.FfprobeExecutable, probeArgs, options.MaximumMemoryBytes,
                 Remaining(), original, expected, limits.MaximumBytes, deadline.Token, options.MaximumOutputBytes);
             var failure = Failure(probe, expected.Content);
             if (failure is not null) return new(failure);
@@ -66,7 +66,7 @@ internal sealed class WindowsVideoDecoder(VideoDecoderOptions options)
             if (facts.AudioCodec is not null) decodeArgs.AddRange(["-c:a", facts.AudioCodec]);
             decodeArgs.AddRange(["-i", "fd:", "-map", "0:v:0", "-map", "0:a:0?", "-map_metadata", "-1", "-map_chapters", "-1",
                 "-threads", "1", "-fps_mode", "passthrough", "-f", "null", "-"]);
-            var decoded = await WindowsBoundedProcess.RunAsync(options.FfmpegExecutable, decodeArgs, options.MaximumMemoryBytes,
+            var decoded = await BoundedProcess.RunAsync(options.FfmpegExecutable, decodeArgs, options.MaximumMemoryBytes,
                 Remaining(), original, expected, limits.MaximumBytes, deadline.Token);
             failure = Failure(decoded, expected.Content);
             if (failure is not null) return new(failure);

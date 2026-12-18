@@ -60,7 +60,7 @@ internal sealed class WindowsPrivateStorageRoot : IPrivateStorageRoot
         catch (DirectoryNotFoundException) { throw new StorageUnavailableException("storage_namespace_unavailable"); }
     }
     public void ValidateFile(FileStream file) => ValidateSecurity(file.GetAccessControl(), true, false, directory: false);
-    public FileStream Open(string path, FileMode mode, FileAccess access, bool shareRead, int bufferBytes) => new(path, new FileStreamOptions
+    public FileStream Open(string path, FileMode mode, FileAccess access, bool shareRead, int bufferBytes, CancellationToken deadline) => new(path, new FileStreamOptions
     {
         Mode = mode, Access = access, Share = shareRead ? FileShare.Read : FileShare.None, BufferSize = bufferBytes,
         Options = FileOptions.Asynchronous | FileOptions.SequentialScan, PreallocationSize = 0

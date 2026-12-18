@@ -147,7 +147,7 @@ exec(compile(code,helper,'exec'),{'__name__':'__main__','__file__':helper})
             string[] args = ["-I", "-S", "-B", "-c", startup, inventorySha256, options.HelperPath, options.PackageRoot, options.PillowRoot, options.WheelPath,
                 expected.Content.Sha256, N(expected.Content.Length), N(options.Limits.MaximumPages), N(options.Limits.MaximumPagePixels),
                 N(options.Limits.MaximumTotalPixels), N(options.Limits.MaximumOutputBytes), N(absolute.ToUnixTimeMilliseconds())];
-            var child = await WindowsBoundedProcess.RunAsync(options.PythonExecutable, args, options.MaximumMemoryBytes,
+            var child = await BoundedProcess.RunAsync(options.PythonExecutable, args, options.MaximumMemoryBytes,
                 remaining, original, expected, 10 * 1024 * 1024, deadline.Token, options.Limits.MaximumOutputBytes);
             Remaining(); retained.RequireUnchanged();
             if (child.Status == "decode_timeout") return Failed("pdf_raster_deadline");

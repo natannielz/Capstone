@@ -10,7 +10,8 @@ internal interface IPrivateStorageRoot
     bool ValidateLeaf(string path);
     /// <summary>Checks the open handle, not the name.</summary>
     void ValidateFile(FileStream file);
-    FileStream Open(string path, FileMode mode, FileAccess access, bool shareRead, int bufferBytes);
+    /// <summary><paramref name="deadline"/> bounds any wait for a lock on a file this call just created.</summary>
+    FileStream Open(string path, FileMode mode, FileAccess access, bool shareRead, int bufferBytes, CancellationToken deadline);
     bool IsCollision(IOException exception);
     void FlushDirectory();
 }
