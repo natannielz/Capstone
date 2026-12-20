@@ -23,7 +23,7 @@ internal static unsafe class Seccomp
 
     // x86_64 syscall numbers (arch/x86/entry/syscalls/syscall_64.tbl).
     private const uint Socket = 41, Clone = 56, Fork = 57, Vfork = 58, Kill = 62, Ptrace = 101, RtSigqueueinfo = 129, Tkill = 200, Tgkill = 234,
-        RtTgsigqueueinfo = 297, ProcessVmReadv = 310, ProcessVmWritev = 311, Kcmp = 312, IoUringSetup = 425, PidfdOpen = 434, Clone3 = 435,
+        RtTgsigqueueinfo = 297, ProcessVmReadv = 310, ProcessVmWritev = 311, Kcmp = 312, IoUringSetup = 425, PidfdSendSignal = 424, PidfdOpen = 434, Clone3 = 435,
         PidfdGetfd = 438, ProcessMadvise = 440;
     private const long SeccompSyscall = 317;
     private const uint SetModeFilter = 1, FilterFlagTsync = 1;
@@ -55,6 +55,7 @@ internal static unsafe class Seccomp
         If(JumpEqual, ProcessVmWritev, 0, 1), Result(Errno(EPERM)),         // no cross-process memory writes
         If(JumpEqual, ProcessMadvise, 0, 1), Result(Errno(EPERM)),          // no cross-process memory advice
         If(JumpEqual, PidfdOpen, 0, 1), Result(Errno(EPERM)),               // no handles on other processes
+        If(JumpEqual, PidfdSendSignal, 0, 1), Result(Errno(EPERM)),         // no signals through a /proc/<pid> descriptor
         If(JumpEqual, PidfdGetfd, 0, 1), Result(Errno(EPERM)),              // no stealing descriptors from other processes
         If(JumpEqual, Kcmp, 0, 1), Result(Errno(EPERM)),                    // no probing other processes' resources
         If(JumpEqual, Kill, 4, 0),                                          // signals: only to this process; arg0 is the pid (tgid for tg*)

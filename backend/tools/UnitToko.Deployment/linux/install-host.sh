@@ -69,23 +69,27 @@ EOF
 # Passwords reach mongosh only through its environment, read inside --eval, never through argv.
 mongo() { mongosh --quiet --host 127.0.0.1 --port 27017 "$@"; }
 
-if [ ! -f /etc/unittoko/mongo-admin.pass ]; then
+# Guarded on the app password, written last; the admin password is stored before its user exists, so an interrupted run resumes.
+if [ ! -f /etc/unittoko/mongo-app.pass ]; then
   write_conf
   systemctl enable mongod; systemctl restart mongod
   for _ in $(seq 1 30); do mongo --eval 'db.runCommand({ping:1}).ok' >/dev/null 2>&1 && break; sleep 1; done
   # hello needs no authentication; rs.initiate is allowed through the localhost exception before the first user exists.
   mongo --eval 'db.hello().setName || rs.initiate({_id:"unitToko", members:[{_id:0, host:"127.0.0.1:27017"}]}).ok'
   for _ in $(seq 1 30); do [ "$(mongo --eval 'db.hello().isWritablePrimary')" = true ] && break; sleep 1; done
-  admin=$(openssl rand -hex 24); app=$(openssl rand -hex 24)
-  # The first user closes the localhost exception; the app user is then created authenticated as that admin.
+  umask 077
+  [ -f /etc/unittoko/mongo-admin.pass ] || openssl rand -hex 24 > /etc/unittoko/mongo-admin.pass
+  admin=$(cat /etc/unittoko/mongo-admin.pass); app=$(openssl rand -hex 24)
+  # The first user closes the localhost exception; the app user is then created (or reset) authenticated as that admin.
   ADMIN_PASS=$admin APP_PASS=$app DATABASE=$DATABASE mongo --eval '
     const a = db.getSiblingDB("admin");
-    a.createUser({user:"admin", pwd:process.env.ADMIN_PASS, roles:["root"]});
-    a.auth("admin", process.env.ADMIN_PASS);
-    a.createUser({user:"unittoko", pwd:process.env.APP_PASS,
-      roles:[{role:"readWrite", db:process.env.DATABASE}, {role:"dbAdmin", db:process.env.DATABASE}]});'
-  umask 077
-  printf '%s\n' "$admin" > /etc/unittoko/mongo-admin.pass
+    try { a.auth("admin", process.env.ADMIN_PASS); } catch (e) {
+      a.createUser({user:"admin", pwd:process.env.ADMIN_PASS, roles:["root"]});
+      a.auth("admin", process.env.ADMIN_PASS);
+    }
+    const roles = [{role:"readWrite", db:process.env.DATABASE}, {role:"dbAdmin", db:process.env.DATABASE}];
+    if (a.getUser("unittoko")) a.updateUser("unittoko", {pwd:process.env.APP_PASS, roles});
+    else a.createUser({user:"unittoko", pwd:process.env.APP_PASS, roles});'
   printf '%s\n' "$app" > /etc/unittoko/mongo-app.pass
 fi
 for _ in $(seq 1 30); do mongo --eval 'db.runCommand({ping:1}).ok' >/dev/null 2>&1 && break; sleep 1; done

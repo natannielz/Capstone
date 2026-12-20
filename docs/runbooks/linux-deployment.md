@@ -95,7 +95,7 @@ sudo systemd-run --wait --pipe --quiet --uid=unittoko --gid=unittoko \
   bootstrap-access-admins --owner-email EMAIL-PEMILIK --approver-email EMAIL-PENYETUJU
 ```
 
-Jalankan sebagai `unittoko` (bukan root) supaya berkas kunci identitas tetap milik layanan. Hasilnya satu baris per orang: nomor undangan, kode undangan 64 karakter dan batas waktunya (72 jam). Kode hanya muncul sekali; serahkan langsung ke orangnya. Di halaman masuk, centang undangan, isi nomor dan kode, lalu masuk dengan akun Auth0 beremail yang sama. Dua akun bantu yang dibuat perintah ini tidak bisa login dan kedaluwarsa sendiri setelah 72 jam. Kalau kodenya hangus sebelum dipakai, database harus dikosongkan dulu sebelum perintah bisa dijalankan lagi.
+Jalankan sebagai `unittoko` (bukan root) supaya berkas kunci identitas tetap milik layanan. Hasilnya satu baris per orang: nomor undangan, kode undangan 64 karakter dan batas waktunya (72 jam). Kode hanya muncul sekali; serahkan langsung ke orangnya. Di halaman masuk, centang undangan, isi nomor dan kode, lalu masuk dengan akun Auth0 beremail yang sama. Dua akun bantu yang dibuat perintah ini tidak bisa login dan kedaluwarsa sendiri setelah 72 jam. Kedua orang harus memakai kodenya dalam 72 jam. Kalau salah satu atau keduanya hangus, perintah menolak jalan lagi dan pemilik sendirian tidak bisa menyetujui siapa pun; satu-satunya jalan adalah mengosongkan database (`unit_toko_vps`), menjalankan migrasi, lalu menjalankan perintah ini lagi. Jadi jalankan perintah ini hanya saat kedua orang siap login hari itu.
 
 ## Yang belum
 

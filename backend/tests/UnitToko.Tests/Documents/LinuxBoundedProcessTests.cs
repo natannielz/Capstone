@@ -72,6 +72,8 @@ public sealed class LinuxBoundedProcessTests
         Assert.Equal("denied", (await Run(Guarded("os.kill(-1, 0)"), [])).Output.Trim());
         Assert.Equal("denied", (await Run(Guarded("os.kill(0, 0)"), [])).Output.Trim());
         Assert.Equal("denied", (await Run(Guarded("os.pidfd_open(os.getppid())"), [])).Output.Trim());
+        // A /proc/<pid> directory descriptor is also a pidfd for pidfd_send_signal.
+        Assert.Equal("denied", (await Run(Guarded("import signal; signal.pidfd_send_signal(os.open(f'/proc/{os.getppid()}', os.O_RDONLY | os.O_DIRECTORY), 0)"), [])).Output.Trim());
         Assert.Equal("allowed", (await Run(Guarded("os.kill(os.getpid(), 0)"), [])).Output.Trim());
         Assert.Equal("allowed", (await Run(Guarded("import signal; signal.signal(signal.SIGUSR1, lambda *_: None); signal.raise_signal(signal.SIGUSR1)"), [])).Output.Trim());
     }
