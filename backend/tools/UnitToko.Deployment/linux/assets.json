@@ -15,7 +15,7 @@
       "githubRun": "50252084990",
       "artifact": "tesserocr-2.11.0-tesseract-5.5.3-cp312-manylinux_x86_64",
       "file": "tesserocr-2.11.0-cp312-cp312-manylinux_2_27_x86_64.manylinux_2_28_x86_64.whl",
-      "size": null,
+      "size": 5503467,
       "sha256": "0810b5deeb7e52c6737d3995ced25e0108184c132661ea86167a2d0e244e98d1",
       "install": "wheel",
       "to": "ocr-packages"
