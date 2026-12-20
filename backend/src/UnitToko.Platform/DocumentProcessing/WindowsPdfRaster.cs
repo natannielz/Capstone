@@ -268,7 +268,7 @@ exec(compile(code,helper,'exec'),{'__name__':'__main__','__file__':helper})
         options.Limits.RequireValid();
         if (options.MaximumMemoryBytes is < 32 * 1024 * 1024 or > 512L * 1024 * 1024 || options.Timeout <= TimeSpan.Zero || options.Timeout > TimeSpan.FromMinutes(1) ||
             options.Files.Count is < 20 or > 8192 || options.Files.Any(pin => !PdfRasterProtocol.Hash(pin.Sha256)) ||
-            options.Files.Select(pin => pin.Path).Distinct(StringComparer.OrdinalIgnoreCase).Count() != options.Files.Count ||
+            options.Files.Select(pin => pin.Path).Distinct(BoundedProcess.PinPaths).Count() != options.Files.Count ||
             Path.GetFileName(options.PythonExecutable) != (OperatingSystem.IsWindows() ? "python.exe" : "python3.12") || Path.GetFileName(options.HelperPath) != "pdf_preprocess.py" ||
             options.PillowVersion.Length is < 3 or > 32 || options.PillowVersion.Any(c => c is not (>= '0' and <= '9') && c != '.')) throw new InvalidDataException();
         var expected = RuntimeFiles(options, checkpoint);
@@ -278,7 +278,7 @@ exec(compile(code,helper,'exec'),{'__name__':'__main__','__file__':helper})
     // Shared with fixture composition; callers must supply reviewed hashes, never auto-approve this discovered inventory.
     internal static HashSet<string> RuntimeFiles(PdfRasterOptions options, Action? checkpoint = null)
     {
-        var files = new HashSet<string>(StringComparer.OrdinalIgnoreCase) { options.HelperPath, options.WheelPath };
+        var files = new HashSet<string>(BoundedProcess.PinPaths) { options.HelperPath, options.WheelPath };
         var entries = 0; var python = Path.GetDirectoryName(options.PythonExecutable)!; checkpoint?.Invoke(); LocalPath(python);
         if (OperatingSystem.IsLinux())
         {

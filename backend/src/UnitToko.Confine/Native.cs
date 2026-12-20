@@ -52,6 +52,19 @@ internal static class Native
         if (setrlimit(RlimitCpu, ref limit) != 0) throw new InvalidOperationException();
     }
 
+    /// <summary>Landlock and seccomp do not stop root from undoing the rest of the confinement.</summary>
+    internal static void RequireUnprivileged()
+    {
+        if (geteuid() == 0) throw new InvalidOperationException();
+    }
+
+    /// <summary>Under memory pressure the kernel must pick a helper before the service; must run before Landlock denies writes.</summary>
+    internal static void PreferOomKill()
+    {
+        using var adjust = new FileStream("/proc/self/oom_score_adj", FileMode.Open, FileAccess.Write, FileShare.ReadWrite, 0);
+        adjust.Write("1000"u8);
+    }
+
     internal static void NoNewPrivileges()
     {
         if (prctl(PrSetNoNewPrivs, 1, 0, 0, 0) != 0) throw new InvalidOperationException();
@@ -61,6 +74,7 @@ internal static class Native
     internal static void Execute(string executable, string[] argv, string?[] environment) =>
         execve(executable, [.. argv.Select(Marshal.StringToCoTaskMemUTF8), 0], [.. environment.Select(value => value is null ? 0 : Marshal.StringToCoTaskMemUTF8(value))]);
 
+    [DllImport("libc")] private static extern uint geteuid();
     [DllImport("libc", SetLastError = true)] private static extern int open([MarshalAs(UnmanagedType.LPUTF8Str)] string path, int flags);
     [DllImport("libc", SetLastError = true)] private static extern int dup2(int oldFd, int newFd);
     [DllImport("libc")] private static extern int close(int fd);

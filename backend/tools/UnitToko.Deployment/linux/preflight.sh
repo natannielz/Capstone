@@ -32,6 +32,10 @@ runtime_current() {
   local version; version=$("$dotnet" --list-runtimes | awk '$1 == "Microsoft.AspNetCore.App" { print $2 }' | sort -V | tail -1)
   [ -n "$version" ] && [ "$(printf '%s\n%s\n' "$minimum" "$version" | sort -V | head -1)" = "$minimum" ]
 }
+# The helper seccomp filter blocks ptrace itself; Yama >= 1 also keeps same-uid processes from attaching to the service.
+ptrace_restricted() {
+  local scope; scope=$(cat /proc/sys/kernel/yama/ptrace_scope) && [[ $scope =~ ^[0-9]+$ ]] && [ "$scope" -ge 1 ]
+}
 
 # Mirrors the application's own rules for a private root: absolute, ext4 or xfs, every ancestor a real directory owned by
 # root or the service account and not group/world writable, the root itself owned by the service account with mode 0700.
@@ -55,6 +59,7 @@ pin_matches() { [ -f "$1" ] && [ "$(sha256sum "$1" | cut -d' ' -f1)" = "$2" ]; }
 check "x64 host" x64
 check "cgroup v2 with memory and pids" cgroup2_with_limits
 check "ASP.NET Core runtime >= $minimum" runtime_current
+check "Yama ptrace_scope >= 1" ptrace_restricted
 check "service account $user exists" id "$user"
 
 for file in "${envs[@]}"; do

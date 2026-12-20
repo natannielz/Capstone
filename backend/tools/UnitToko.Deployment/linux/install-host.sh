@@ -40,9 +40,10 @@ if ! dpkg -s mongodb-org-server >/dev/null 2>&1; then
   apt-mark hold mongodb-org-server mongodb-mongosh
 fi
 
-# Single-node replica set on loopback only, with access control (keyfile is required for auth on a replica set).
+# Single-node replica set on loopback only, with access control from its first start (keyfile is required for auth on
+# a replica set). The first user is created through the localhost exception, so mongod never runs without auth.
 if [ ! -f /var/lib/mongodb/unittoko.keyfile ]; then
-  openssl rand -base64 756 > /var/lib/mongodb/unittoko.keyfile
+  (umask 077; openssl rand -base64 756 > /var/lib/mongodb/unittoko.keyfile)
   chown mongodb:mongodb /var/lib/mongodb/unittoko.keyfile; chmod 0400 /var/lib/mongodb/unittoko.keyfile
 fi
 write_conf() {
@@ -60,32 +61,35 @@ processManagement:
   timeZoneInfo: /usr/share/zoneinfo
 replication:
   replSetName: unitToko
-$1
+security:
+  authorization: enabled
+  keyFile: /var/lib/mongodb/unittoko.keyfile
 EOF
 }
+# Passwords reach mongosh only through its environment, read inside --eval, never through argv.
 mongo() { mongosh --quiet --host 127.0.0.1 --port 27017 "$@"; }
 
 if [ ! -f /etc/unittoko/mongo-admin.pass ]; then
-  write_conf ""
-  systemctl enable --now mongod
+  write_conf
+  systemctl enable mongod; systemctl restart mongod
   for _ in $(seq 1 30); do mongo --eval 'db.runCommand({ping:1}).ok' >/dev/null 2>&1 && break; sleep 1; done
-  mongo --eval 'try { rs.status().ok } catch (e) { rs.initiate({_id:"unitToko", members:[{_id:0, host:"127.0.0.1:27017"}]}).ok }'
+  # hello needs no authentication; rs.initiate is allowed through the localhost exception before the first user exists.
+  mongo --eval 'db.hello().setName || rs.initiate({_id:"unitToko", members:[{_id:0, host:"127.0.0.1:27017"}]}).ok'
   for _ in $(seq 1 30); do [ "$(mongo --eval 'db.hello().isWritablePrimary')" = true ] && break; sleep 1; done
   admin=$(openssl rand -hex 24); app=$(openssl rand -hex 24)
+  # The first user closes the localhost exception; the app user is then created authenticated as that admin.
   ADMIN_PASS=$admin APP_PASS=$app DATABASE=$DATABASE mongo --eval '
     const a = db.getSiblingDB("admin");
     a.createUser({user:"admin", pwd:process.env.ADMIN_PASS, roles:["root"]});
+    a.auth("admin", process.env.ADMIN_PASS);
     a.createUser({user:"unittoko", pwd:process.env.APP_PASS,
       roles:[{role:"readWrite", db:process.env.DATABASE}, {role:"dbAdmin", db:process.env.DATABASE}]});'
   umask 077
   printf '%s\n' "$admin" > /etc/unittoko/mongo-admin.pass
   printf '%s\n' "$app" > /etc/unittoko/mongo-app.pass
-  write_conf "security:
-  authorization: enabled
-  keyFile: /var/lib/mongodb/unittoko.keyfile"
-  systemctl restart mongod
 fi
 for _ in $(seq 1 30); do mongo --eval 'db.runCommand({ping:1}).ok' >/dev/null 2>&1 && break; sleep 1; done
-mongo -u admin -p "$(cat /etc/unittoko/mongo-admin.pass)" --authenticationDatabase admin \
-  --eval 'print("mongo", db.version(), "primary:", db.hello().isWritablePrimary, "set:", db.hello().setName)'
+ADMIN_PASS=$(cat /etc/unittoko/mongo-admin.pass) mongo --eval '
+  db.getSiblingDB("admin").auth("admin", process.env.ADMIN_PASS);
+  print("mongo", db.version(), "primary:", db.hello().isWritablePrimary, "set:", db.hello().setName)'
 ss -ltn | grep ':27017 '

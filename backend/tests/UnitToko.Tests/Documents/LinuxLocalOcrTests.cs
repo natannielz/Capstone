@@ -124,6 +124,19 @@ public sealed class LinuxLocalOcrTests
             }
         } finally { File.Delete(helper); Directory.Delete(directory, recursive: false); }
     }
+    [LinuxOcrFact]
+    public void Extra_library_file_differing_from_a_pinned_one_only_in_case_is_refused() {
+        var options = Options(); var packages = Path.Combine(Environment.GetEnvironmentVariable("UNITTOKO_EVIDENCE_TEST_PARENT")!, "case-" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(packages); var pinned = Path.Combine(packages, "module.py");
+        try {
+            File.WriteAllText(pinned, "x = 1\n");
+            var files = options.Files.Where(p => !p.Path.StartsWith(options.PackageRoot + "/", StringComparison.Ordinal)).Append(new OcrFilePin(pinned, Hash(File.ReadAllBytes(pinned)))).ToArray();
+            var engine = new WindowsLocalOcrEngine(options with { PackageRoot = packages, Files = files });
+            Assert.True(engine.IsInstalled());
+            File.WriteAllText(Path.Combine(packages, "Module.py"), "x = 2\n");
+            Assert.False(engine.IsInstalled());
+        } finally { Directory.Delete(packages, recursive: true); }
+    }
     internal static LocalOcrOptions Options() {
         // Synthetic local test pin generation only. Production pins must come from a reviewed release manifest.
         var python = Environment.GetEnvironmentVariable("UNITTOKO_OCR_PYTHON")!;

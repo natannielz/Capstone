@@ -22,8 +22,9 @@ internal static unsafe class Seccomp
     private const uint CloneThread = 0x00010000, AfUnix = 1;
 
     // x86_64 syscall numbers (arch/x86/entry/syscalls/syscall_64.tbl).
-    private const uint Socket = 41, Clone = 56, Fork = 57, Vfork = 58, Ptrace = 101,
-        ProcessVmReadv = 310, ProcessVmWritev = 311, IoUringSetup = 425, Clone3 = 435;
+    private const uint Socket = 41, Clone = 56, Fork = 57, Vfork = 58, Kill = 62, Ptrace = 101, RtSigqueueinfo = 129, Tkill = 200, Tgkill = 234,
+        RtTgsigqueueinfo = 297, ProcessVmReadv = 310, ProcessVmWritev = 311, Kcmp = 312, IoUringSetup = 425, PidfdOpen = 434, Clone3 = 435,
+        PidfdGetfd = 438, ProcessMadvise = 440;
     private const long SeccompSyscall = 317;
     private const uint SetModeFilter = 1, FilterFlagTsync = 1;
 
@@ -38,7 +39,8 @@ internal static unsafe class Seccomp
     private static uint Errno(uint errno) => ErrnoBase | errno;
 
     // Each "If(.., 0, 1)" falls through to the Result directly below it when it matches and skips it otherwise.
-    private static readonly Instruction[] Filter =
+    // ownPid is the launcher's pid, which execve keeps for the helper.
+    private static Instruction[] Filter(uint ownPid) =>
     [
         Load(ArchOffset),
         If(JumpEqual, AuditArchX86_64, 1, 0), Result(KillProcess),          // any other ABI (i386 int 0x80 included) is killed
@@ -51,7 +53,20 @@ internal static unsafe class Seccomp
         If(JumpEqual, Ptrace, 0, 1), Result(Errno(EPERM)),                  // no tracing
         If(JumpEqual, ProcessVmReadv, 0, 1), Result(Errno(EPERM)),          // no cross-process memory reads
         If(JumpEqual, ProcessVmWritev, 0, 1), Result(Errno(EPERM)),         // no cross-process memory writes
-        If(JumpEqual, Clone, 0, 4),                                         // clone: only threads of this process
+        If(JumpEqual, ProcessMadvise, 0, 1), Result(Errno(EPERM)),          // no cross-process memory advice
+        If(JumpEqual, PidfdOpen, 0, 1), Result(Errno(EPERM)),               // no handles on other processes
+        If(JumpEqual, PidfdGetfd, 0, 1), Result(Errno(EPERM)),              // no stealing descriptors from other processes
+        If(JumpEqual, Kcmp, 0, 1), Result(Errno(EPERM)),                    // no probing other processes' resources
+        If(JumpEqual, Kill, 4, 0),                                          // signals: only to this process; arg0 is the pid (tgid for tg*)
+        If(JumpEqual, Tkill, 3, 0),
+        If(JumpEqual, Tgkill, 2, 0),
+        If(JumpEqual, RtSigqueueinfo, 1, 0),
+        If(JumpEqual, RtTgsigqueueinfo, 0, 4),
+            // The kernel reads pid_t from the low word only, so the high word cannot smuggle another target;
+            // 0 and negative values (process groups, -1 = everyone) never equal a real pid.
+            Load(FirstArgumentLowOffset),
+            If(JumpEqual, ownPid, 0, 1), Result(Allow), Result(Errno(EPERM)),
+        If(JumpEqual, Clone, 0, 4),                                        // clone: only threads of this process
             Load(FirstArgumentLowOffset),
             If(JumpSet, CloneThread, 0, 1), Result(Allow), Result(Errno(EPERM)),
         If(JumpEqual, Socket, 0, 4),                                        // socket: AF_UNIX only, so no network
@@ -63,9 +78,10 @@ internal static unsafe class Seccomp
     /// <summary>Installs the filter on every thread (TSYNC); no_new_privs must already be set.</summary>
     internal static void Install()
     {
-        fixed (Instruction* filter = Filter)
+        var instructions = Filter((uint)Environment.ProcessId);
+        fixed (Instruction* filter = instructions)
         {
-            var program = new Program { Length = (ushort)Filter.Length, Filter = filter };
+            var program = new Program { Length = (ushort)instructions.Length, Filter = filter };
             // TSYNC returns the id of a thread it could not synchronise, so anything but 0 is a failure.
             if (syscall(SeccompSyscall, SetModeFilter, FilterFlagTsync, (long)&program) != 0) throw new InvalidOperationException("seccomp");
         }

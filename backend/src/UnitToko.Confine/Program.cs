@@ -13,11 +13,13 @@ try
         !ulong.TryParse(args[1], System.Globalization.NumberStyles.None, null, out var cpuSeconds) || cpuSeconds == 0)
         return Fail();
     // /proc/self/environ is exactly what the parent passed; the runtime's own changes never reach it.
+    step = "root"; Native.RequireUnprivileged();
     step = "environment"; var environment = Native.ParentEnvironment();
     step = "cgroup"; Native.JoinCgroup(args[0]);
     if (args[2] != "-") { step = "stdin"; Native.ReplaceStdin(args[2]); }
     step = "descriptors"; Native.CloseAboveStderr();
     step = "cpu"; Native.LimitCpu(cpuSeconds);
+    step = "oom"; Native.PreferOomKill();
     step = "no_new_privs"; Native.NoNewPrivileges();
     step = "landlock"; Landlock.DenyWrites();
     step = "seccomp"; Seccomp.Install();

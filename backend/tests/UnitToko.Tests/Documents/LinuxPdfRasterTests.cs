@@ -90,6 +90,21 @@ public sealed class LinuxPdfRasterTests
         PinsUnlocked(options); await original.DisposeAsync(); Unchanged(root, expected, bytes);
     }
 
+    [LinuxPdfFact]
+    public void Runtime_inventory_keeps_files_differing_only_in_case_apart_so_both_need_a_pin()
+    {
+        var options = Options(); var packages = System.IO.Path.Combine(Environment.GetEnvironmentVariable("UNITTOKO_EVIDENCE_TEST_PARENT")!, "case-" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(packages);
+        try
+        {
+            File.WriteAllText(System.IO.Path.Combine(packages, "module.py"), "x = 1\n");
+            File.WriteAllText(System.IO.Path.Combine(packages, "Module.py"), "x = 2\n");
+            var files = WindowsPdfRaster.RuntimeFiles(options with { PackageRoot = packages });
+            Assert.Equal(2, files.Count(path => path.StartsWith(packages + "/", StringComparison.Ordinal)));
+        }
+        finally { Directory.Delete(packages, recursive: true); }
+    }
+
     internal static PdfRasterOptions Options()
     {
         // Test-only measured hashes. Runtime composition must supply independently reviewed release pins.

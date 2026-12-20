@@ -16,6 +16,8 @@ internal static class LinuxBoundedProcess
 {
     private const string CgroupRoot = "/sys/fs/cgroup";
     private const int HelperPids = 64, MaximumPinBytes = 64 * 1024 * 1024;
+    private static readonly object SweepLock = new();
+    private static bool swept;
 
     internal static async Task<BoundedProcessResult> RunAsync(LinuxConfinementOptions? confinement, string executable, IReadOnlyList<string> args, long memoryBytes,
         TimeSpan timeout, Stream input, long maximumInputBytes, CancellationToken ct, int maximumOutputBytes = 4096, string? cgroupParent = null)
@@ -144,8 +146,12 @@ internal static class LinuxBoundedProcess
     private static string CreateGroup(string parent, long memoryBytes)
     {
         // Delegated means the directory is ours: a root-owned tree (no Delegate=) must never be worked around.
+        // Root could undo Landlock and seccomp from inside the helper, so a root service never runs one.
+        if (LinuxNative.EffectiveUid() == 0) throw new IOException("Helpers never run as root.");
         if (LinuxNative.Lstat(parent, 0, out var status) != 0 || status.Type != LinuxNative.S_IFDIR || status.Uid != LinuxNative.EffectiveUid())
             throw new IOException("Cgroup parent is not delegated.");
+        // Before this process creates its first group, so no group of ours can be mid-setup.
+        lock (SweepLock) { if (!swept) { swept = true; RemoveLeftoverGroups(parent); } }
         var control = Path.Combine(parent, "cgroup.subtree_control");
         var enabled = File.ReadAllText(control).Split(new[] { ' ', '\n' },StringSplitOptions.RemoveEmptyEntries);
         if (!enabled.Contains("memory") || !enabled.Contains("pids")) Write(control, "+memory +pids");
@@ -175,6 +181,13 @@ internal static class LinuxBoundedProcess
 
     private static void Kill(string group) { try { Write(Path.Combine(group, "cgroup.kill"), "1"); } catch { } }
 
+    /// <summary>Empty helper groups left by a crashed earlier process; rmdir only, so a group that still holds a process stays.</summary>
+    internal static void RemoveLeftoverGroups(string parent)
+    {
+        foreach (var leftover in Directory.EnumerateDirectories(parent, "helper-*"))
+            try { Directory.Delete(leftover); } catch (Exception exception) when (exception is IOException or UnauthorizedAccessException) { }
+    }
+
     private static async Task RemoveAsync(string group)
     {
         // rmdir succeeds only once the group is empty; a killed process leaves it within milliseconds.
@@ -184,5 +197,7 @@ internal static class LinuxBoundedProcess
             catch (DirectoryNotFoundException) { return; }
             catch (IOException) { Kill(group); await Task.Delay(10); }
         }
+        // The group name is a random id, nothing private; the next process start removes it once it is empty.
+        Console.Error.WriteLine("helper_cgroup_not_removed " + Path.GetFileName(group));
     }
 }

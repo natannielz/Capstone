@@ -10,6 +10,9 @@ public sealed record LinuxConfinementOptions(string DotnetExecutable, string Lau
 /// <summary>One dispatch point per OS. Windows runs the existing job-object code unchanged; Linux requires <see cref="LinuxConfinementOptions"/>.</summary>
 internal static class BoundedProcess
 {
+    /// <summary>Pin path equality: Windows paths ignore case, but on Linux two case variants are two files and both must be pinned.</summary>
+    internal static StringComparer PinPaths => OperatingSystem.IsWindows() ? StringComparer.OrdinalIgnoreCase : StringComparer.Ordinal;
+
     internal static Task<BoundedProcessResult> RunAsync(string executable, IReadOnlyList<string> args, long memoryBytes, TimeSpan timeout,
         Stream input, long maximumInputBytes, CancellationToken ct, int maximumOutputBytes = 4096, LinuxConfinementOptions? linux = null)
     {

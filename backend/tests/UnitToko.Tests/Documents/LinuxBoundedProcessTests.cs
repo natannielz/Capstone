@@ -66,6 +66,47 @@ public sealed class LinuxBoundedProcessTests
         Assert.Equal("allowed", (await Run(Guarded("import socket; socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)"), [])).Output.Trim());
 
     [LinuxConfinementFact]
+    public async Task Signals_and_process_handles_reach_only_the_helper_itself()
+    {
+        Assert.Equal("denied", (await Run(Guarded("os.kill(os.getppid(), 0)"), [])).Output.Trim());
+        Assert.Equal("denied", (await Run(Guarded("os.kill(-1, 0)"), [])).Output.Trim());
+        Assert.Equal("denied", (await Run(Guarded("os.kill(0, 0)"), [])).Output.Trim());
+        Assert.Equal("denied", (await Run(Guarded("os.pidfd_open(os.getppid())"), [])).Output.Trim());
+        Assert.Equal("allowed", (await Run(Guarded("os.kill(os.getpid(), 0)"), [])).Output.Trim());
+        Assert.Equal("allowed", (await Run(Guarded("import signal; signal.signal(signal.SIGUSR1, lambda *_: None); signal.raise_signal(signal.SIGUSR1)"), [])).Output.Trim());
+    }
+
+    [LinuxConfinementFact]
+    public async Task Helper_is_the_first_choice_of_the_oom_killer() =>
+        Assert.Equal("1000", (await Run("print(open('/proc/self/oom_score_adj').read().strip())", [])).Output.Trim());
+
+    [LinuxConfinementFact]
+    public void Leftover_sweep_removes_only_empty_helper_groups()
+    {
+        var parent = Directory.CreateDirectory(Path.Combine(LinuxBoundedProcess.DelegatedParent()!, "sweep-" + Guid.NewGuid().ToString("N"))).FullName;
+        var empty = Directory.CreateDirectory(Path.Combine(parent, "helper-empty")).FullName;
+        var busy = Directory.CreateDirectory(Path.Combine(parent, "helper-busy")).FullName;
+        var other = Directory.CreateDirectory(Path.Combine(parent, "other")).FullName;
+        using var sleeper = Process.Start("sleep", "60");
+        try
+        {
+            using (var procs = new FileStream(Path.Combine(busy, "cgroup.procs"), FileMode.Open, FileAccess.Write, FileShare.ReadWrite, 0))
+                procs.Write(Encoding.ASCII.GetBytes(sleeper.Id.ToString(System.Globalization.CultureInfo.InvariantCulture)));
+            LinuxBoundedProcess.RemoveLeftoverGroups(parent);
+            Assert.False(Directory.Exists(empty));
+            Assert.True(Directory.Exists(busy));
+            Assert.True(Directory.Exists(other));
+        }
+        finally
+        {
+            sleeper.Kill(); sleeper.WaitForExit();
+            foreach (var group in new[] { busy, other, empty, parent })
+                for (var attempt = 0; Directory.Exists(group) && attempt < 100; attempt++)
+                    try { Directory.Delete(group); } catch (IOException) { Thread.Sleep(10); }
+        }
+    }
+
+    [LinuxConfinementFact]
     public async Task Sleeping_past_the_wall_deadline_times_out_and_the_group_is_removed()
     {
         var watch = Stopwatch.StartNew();

@@ -117,9 +117,9 @@ internal sealed class WindowsLocalOcrEngine : ILocalOcrEngine
     private void ValidateConfiguration() {
         if (options.Limits.MaximumBytes > 10 * 1024 * 1024 || options.Limits.MaximumWidth > 32768 || options.Limits.MaximumHeight > 32768 || options.Limits.MaximumPixels > 25_000_000 ||
             options.MaximumMemoryBytes is < 16 * 1024 * 1024 or > 1024L * 1024 * 1024 || options.Timeout < TimeSpan.FromMilliseconds(100) || options.Timeout > TimeSpan.FromMinutes(1) ||
-            options.Files.Count is < 5 or > 256 || options.Files.Select(f => f.Path).Distinct(StringComparer.OrdinalIgnoreCase).Count() != options.Files.Count ||
+            options.Files.Count is < 5 or > 256 || options.Files.Select(f => f.Path).Distinct(BoundedProcess.PinPaths).Count() != options.Files.Count ||
             Path.GetFileName(options.PythonExecutable) != (OperatingSystem.IsWindows() ? "python.exe" : "python3.12") || Path.GetFileName(options.HelperPath) != "local_ocr.py") throw new InvalidDataException();
-        var expected = new HashSet<string>(StringComparer.OrdinalIgnoreCase) { options.PythonExecutable, options.HelperPath };
+        var expected = new HashSet<string>(BoundedProcess.PinPaths) { options.PythonExecutable, options.HelperPath };
         // Linux Python is statically linked, so the interpreter is the only runtime file; Windows also loads its runtime DLLs.
         if (OperatingSystem.IsWindows()) foreach (var name in new[] { "python312.dll", "python3.dll", "vcruntime140.dll", "vcruntime140_1.dll" }) expected.Add(Path.Combine(Path.GetDirectoryName(options.PythonExecutable)!, name));
         // Only these local application directories are added to isolated Python's import path. Pin all executable library code,
