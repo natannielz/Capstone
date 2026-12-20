@@ -16,7 +16,7 @@ while [ $# -gt 0 ]; do
   esac
 done
 fail() { echo "unit_toko_deployment:$1" >&2; exit 1; }
-[ -n "$source_root" ] && [ -n "$output" ] && [ -n "$commit" ] || fail "source_output_and_commit_required"
+if [ -z "$source_root" ] || [ -z "$output" ] || [ -z "$commit" ]; then fail "source_output_and_commit_required"; fi
 source_root=$(cd "$source_root" && pwd)
 case $(realpath -m "$output")/ in "$source_root"/*) fail "bundle_must_be_outside_source" ;; esac
 [ ! -e "$output" ] || fail "new_bundle_directory_required"

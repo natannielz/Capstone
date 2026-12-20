@@ -130,7 +130,7 @@ pins() {
         "$prefix" "$dest/video/bin/ffprobe" "$prefix" "$(sha256sum "$dest/video/bin/ffprobe" | cut -d' ' -f1)" \
         "$prefix" "$dest/video/bin/ffmpeg" "$prefix" "$(sha256sum "$dest/video/bin/ffmpeg" | cut -d' ' -f1)" ;;
     linux)
-      [ -x "$dotnet" ] && [ -f "$launcher" ] || fail "--dotnet and --launcher are required"
+      if ! { [ -x "$dotnet" ] && [ -f "$launcher" ]; }; then fail "--dotnet and --launcher are required"; fi
       printf '%s__DotnetExecutable=%s\n%s__LauncherPath=%s\n' "$prefix" "$dotnet" "$prefix" "$launcher"
       { echo "$dotnet"; echo "$launcher"
         for side in "${launcher%.dll}.runtimeconfig.json" "${launcher%.dll}.deps.json"; do [ ! -f "$side" ] || echo "$side"; done

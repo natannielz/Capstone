@@ -3,6 +3,7 @@
 # cgroup v2 with memory and pids, the pinned .NET runtime, every private store root, and every configured helper pin.
 # Prints names only, never values from the environment files. Exit 0 only when every check passes.
 #   preflight.sh [--service-user unittoko] [--dotnet /opt/unittoko/dotnet/dotnet] [--minimum-runtime 10.0.16] [--env /etc/unittoko/api.env]...
+# shellcheck disable=SC2317  # check() runs these functions indirectly
 set -uo pipefail
 
 user=unittoko dotnet=/opt/unittoko/dotnet/dotnet minimum=10.0.16 envs=()
