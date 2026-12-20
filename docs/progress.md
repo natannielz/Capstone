@@ -1,8 +1,8 @@
 # Unit Toko progress
 
-- **Done:** 18 Dec on feat/finish-journeys-ui: J07, J09, J10 and J11 pass on the merged code (13/15). J07 replacement delivery is merged (migration 125). The merged test round found and fixed: stock from a second carton of one source lot could not be ordered; any case reader was shown the replacement approval hash; the payment audit trail refused to load once a payment was allocated or refunded; a long action label pushed its card off a phone screen.
-- **Next:** (1) owner review of PR 10 into staging; dispatch Focused quality on the branch for the Mongo authority regression before merging. (2) J12 steps 1 and 3 need the Auth0 tenant. (3) J15 needs a hosting choice, a hosted run and named responders.
-- **Blockers:** Phase F (D01–D08) needs owner inputs: hosting, Auth0 tenant, named responders. The host must run .NET runtime 10.0.16 or later (CVE-2026-128145); the pinned SDK 10.0.401 still brings 10.0.12. Open review notes: aging reports have no read audit of their own; the payment audit trail leaves out procurement settlement, disbursement and supplier-bank decisions.
+- **Done:** 20 Dec on feat/linux-evidence (PR 11 into staging, contains PR 10): private evidence storage and OCR/PDF/image/video helpers run on Linux with the same guarantees (cgroup v2, Landlock, seccomp, owner+mode storage, pinned Tesseract 5.5.3); all 8 Linux test classes green in CI, Windows classes unchanged. Unit Toko runs on the owner's Ubuntu VPS (https://unittoko.222.167.203.79.sslip.io, release1, login and evidence off, empty database). Still 13/15.
+- **Next:** (1) merge PR 10, then PR 11, after dispatching Focused quality for the authority regression. (2) Owner decisions: Auth0 tenant, first-admin invitation command, sample data on the VPS, tesserocr wheel as a release asset, PdfRasterProtocol.WheelSha256 schema fix, the Linux-failing Unsupported_host test. (3) Then switch evidence/OCR on in the VPS.
+- **Blockers:** login needs the Auth0 tenant (owner). The VPS has no MongoDB backup schedule yet. Open review notes: aging reports have no read audit of their own; the payment audit trail leaves out procurement settlement, disbursement and supplier-bank decisions.
 
 ## 13/15 passing
 
