@@ -47,9 +47,46 @@ Bukti pemasangan 20 Desember ada di `tmp/evidence/linux-evidence/deploy-vps/` di
 
 Publish versi baru, salin ke direktori `.new`, tukar direktorinya, jalankan migrasi (langkah 5) bila ada migrasi baru, lalu `systemctl restart unittoko-api unittoko-worker`. Untuk frontend: build ulang (langkah 7), lalu `systemctl restart unittoko-web`. Simpan direktori lama sampai versi baru terbukti sehat.
 
+## Mengaktifkan login (Auth0)
+
+Sudah disiapkan di server (20 Desember): sertifikat kunci identitas `/etc/unittoko/identity-keys.pfx` (milik `unittoko`, 0400, password acak hanya di `api.env`), direktori kunci `/var/lib/unittoko/identity-keys` (0700) dan `Identity__TrustedProxies__0=127.0.0.1` untuk Caddy. Sisanya dikerjakan pemilik, karena berisi secret:
+
+1. Buat tenant Auth0. Di **Applications**, buat *Regular Web Application* "Unit Toko VPS":
+   - Allowed Callback URLs: `https://unittoko.222.167.203.79.sslip.io/auth/callback`
+   - Allowed Logout URLs: `https://unittoko.222.167.203.79.sslip.io/auth/signed-out`
+   - Advanced → Grant Types: hanya *Authorization Code*. Token Endpoint Authentication: *Client Secret (Post)*. Algoritma tanda tangan RS256.
+   - Connections: hanya database `Username-Password-Authentication`; matikan Google/social.
+2. **Authentication → Database → Username-Password-Authentication**: matikan *Sign Ups*. Catat *Identifier* koneksi (`con_...`).
+3. **Security → Multi-factor Auth**: nyalakan *One-time Password*, kebijakan *Always*.
+4. **Actions → Library → Create Action** (trigger *Login / Post Login*) dua kali, isi dari `backend/integrations/auth0/v1/01-request-otp.cjs` lalu `02-assert-otp.cjs`. Di kedua Action, tambahkan secret:
+   - `UNIT_TOKO_CLIENT_ID` = Client ID aplikasi
+   - `UNIT_TOKO_CONNECTION_ID` = `con_...` dari langkah 2
+   - `UNIT_TOKO_CALLBACK_URI` = `https://unittoko.222.167.203.79.sslip.io/auth/callback`
+   - `UNIT_TOKO_CLAIMS_NAMESPACE` = `https://unittoko.222.167.203.79.sslip.io/`
+   - `UNIT_TOKO_POLICY_VERSION` = `unit-toko-otp-v1`
+
+   Deploy keduanya, lalu di **Actions → Triggers → post-login** pasang `01` lalu `02`, urut.
+5. **User Management → Users**: buat akun pemilik, lalu pastikan emailnya terverifikasi (klik tautan verifikasi). Login ditolak kalau `email_verified` belum `true`.
+6. Di server, `sudo nano /etc/unittoko/api.env`, ganti `Identity__Auth0__Enabled=false` dengan:
+
+   ```
+   Identity__Auth0__Enabled=true
+   Identity__Auth0__Issuer=https://NAMA-TENANT.REGION.auth0.com/
+   Identity__Auth0__PublicOrigin=https://unittoko.222.167.203.79.sslip.io
+   Identity__Auth0__ClientId=...
+   Identity__Auth0__ClientSecret=...
+   Identity__Auth0__ConnectionId=con_...
+   Identity__Auth0__ConnectionName=Username-Password-Authentication
+   Identity__Auth0__ClaimsNamespace=https://unittoko.222.167.203.79.sslip.io/
+   ```
+
+   Issuer wajib diakhiri `/`. Simpan, lalu `sudo systemctl restart unittoko-api` dan `systemctl is-active unittoko-api`. Kalau tidak `active`, `journalctl -u unittoko-api -n 30` menunjukkan setelan mana yang ditolak (tanpa menampilkan secret).
+
+Setelah ini halaman masuk Auth0 dan OTP bisa dicoba. Masuk ke ruang kerja tetap butuh admin pertama (di bawah).
+
 ## Yang belum
 
-- **Login:** butuh tenant Auth0 dengan Actions OTP sesuai [identity-hosting.md](identity-hosting.md); pemilik membuat tenant dan memasukkan secret sendiri ke `/etc/unittoko/api.env`. Kunci identitas (`Identity__Keys__*`, sertifikat PKCS#12) juga belum dibuat.
+- **Login:** langkah pemilik di bagian sebelumnya belum dijalankan.
 - **Admin pertama:** belum ada jalur resmi; undangan hanya bisa dibuat orang yang sudah punya akses.
 - **Bukti dan OCR:** kode Linux sudah lulus tes di CI, tetapi belum dinyalakan di server ini (butuh aset terkunci, ClamAV dan konfigurasi `Evidence:*`).
 - **Cadangan:** belum ada jadwal cadangan MongoDB dan `/var/lib/unittoko`.
