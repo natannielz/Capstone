@@ -78,7 +78,7 @@ builder.Services.AddSingleton<CatalogPriceService>();
 builder.Services.AddSingleton<CatalogPublicSampleService>();
 builder.Services.AddSingleton<CatalogDefinitionQueryService>();
 builder.Services.AddSingleton(sp => {
-    var options = sp.GetRequiredService<IConfiguration>().GetSection("Evidence:PrivateWindows");
+    var options = EvidenceSections.Private(sp.GetRequiredService<IConfiguration>());
     var root = options["Root"]; var storeId = options["StoreId"]; var operators = options.GetSection("TrustedOperatorSids").Get<string[]>() ?? [];
     CatalogPhotoStorageOptions? storage = null;
     if (root is not null || storeId is not null || operators.Length > 0) {
@@ -92,6 +92,7 @@ if (builder.Configuration.GetSection("Evidence:ImageRevalidation").Exists())
     builder.Services.AddSingleton(sp => {
         var options = sp.GetRequiredService<IConfiguration>().GetSection("Evidence:ImageRevalidation")
             .Get<EvidenceImageRevalidationOptions>() ?? throw new InvalidOperationException("Image revalidation is unconfigured");
+        options = LinuxConfinementGate.Require(options, o => o.Decoder?.Linux) ?? throw new InvalidOperationException("Image revalidation has no Linux helper confinement");
         return EvidenceImageRevalidationRuntime.Create(sp.GetRequiredService<IMongoDatabase>(),
             sp.GetRequiredService<MongoUnitOfWork>(), sp.GetRequiredService<IdAllocator>(),
             sp.GetRequiredService<IClock>(), options);
@@ -129,7 +130,7 @@ builder.Services.AddSingleton<ReturnEntitlementService>();
 builder.Services.AddSingleton<ReturnFinancialApprovalService>();
 builder.Services.AddSingleton<RefundPayoutService>();
 builder.Services.AddSingleton(sp => {
-    var options = sp.GetRequiredService<IConfiguration>().GetSection("Evidence:PrivateWindows");
+    var options = EvidenceSections.Private(sp.GetRequiredService<IConfiguration>());
     var root = options["Root"]; var storeId = options["StoreId"]; var operators = options.GetSection("TrustedOperatorSids").Get<string[]>() ?? [];
     PaymentEvidenceStorageOptions? storage = null;
     if (root is not null || storeId is not null || operators.Length > 0) {
@@ -140,7 +141,7 @@ builder.Services.AddSingleton(sp => {
         sp.GetRequiredService<IClock>(), sp.GetRequiredService<RefundPayoutService>(), storage);
 });
 builder.Services.AddSingleton(sp => {
-    var options = sp.GetRequiredService<IConfiguration>().GetSection("Evidence:PrivateWindows");
+    var options = EvidenceSections.Private(sp.GetRequiredService<IConfiguration>());
     var root = options["Root"]; var storeId = options["StoreId"]; var operators = options.GetSection("TrustedOperatorSids").Get<string[]>() ?? [];
     PaymentEvidenceStorageOptions? storage = null;
     if (root is not null || storeId is not null || operators.Length > 0) {
@@ -151,7 +152,7 @@ builder.Services.AddSingleton(sp => {
         sp.GetRequiredService<IClock>(), sp.GetRequiredService<PaymentDraftService>(), storage);
 });
 builder.Services.AddSingleton(sp => {
-    var options = sp.GetRequiredService<IConfiguration>().GetSection("Evidence:PrivateWindows");
+    var options = EvidenceSections.Private(sp.GetRequiredService<IConfiguration>());
     var root = options["Root"]; var storeId = options["StoreId"]; var operators = options.GetSection("TrustedOperatorSids").Get<string[]>() ?? [];
     PaymentEvidenceStorageOptions? storage = null;
     if (root is not null || storeId is not null || operators.Length > 0) {
@@ -202,7 +203,7 @@ builder.Services.AddSingleton<ProcurementSupplierPayableService>();
 builder.Services.AddSingleton<ProcurementAdvanceReturnService>();
 builder.Services.AddSingleton<ProcurementQualityAcceptanceService>();
 builder.Services.AddSingleton(sp => {
-    var options = sp.GetRequiredService<IConfiguration>().GetSection("Evidence:PrivateWindows");
+    var options = EvidenceSections.Private(sp.GetRequiredService<IConfiguration>());
     var root = options["Root"]; var storeId = options["StoreId"]; var operators = options.GetSection("TrustedOperatorSids").Get<string[]>() ?? [];
     PaymentEvidenceStorageOptions? storage = null;
     if (root is not null || storeId is not null || operators.Length > 0) {
@@ -213,7 +214,7 @@ builder.Services.AddSingleton(sp => {
         sp.GetRequiredService<IClock>(), sp.GetRequiredService<SupplierDocumentService>(), storage);
 });
 builder.Services.AddSingleton(sp => {
-    var options = sp.GetRequiredService<IConfiguration>().GetSection("Evidence:PrivateVideoWindows");
+    var options = EvidenceSections.PrivateVideo(sp.GetRequiredService<IConfiguration>());
     var root = options["Root"]; var storeId = options["StoreId"]; var operators = options.GetSection("TrustedOperatorSids").Get<string[]>() ?? [];
     PaymentEvidenceStorageOptions? storage = null;
     if (root is not null || storeId is not null || operators.Length > 0) {
@@ -224,7 +225,7 @@ builder.Services.AddSingleton(sp => {
         sp.GetRequiredService<IClock>(), sp.GetRequiredService<ProcurementInspectionService>(), storage);
 });
 builder.Services.AddSingleton(sp => {
-    var options = sp.GetRequiredService<IConfiguration>().GetSection("Evidence:PrivateWindows");
+    var options = EvidenceSections.Private(sp.GetRequiredService<IConfiguration>());
     var root = options["Root"]; var storeId = options["StoreId"]; var operators = options.GetSection("TrustedOperatorSids").Get<string[]>() ?? [];
     PaymentEvidenceStorageOptions? storage = null;
     if (root is not null || storeId is not null || operators.Length > 0) {

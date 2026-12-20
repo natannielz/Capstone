@@ -31,12 +31,12 @@ public sealed class OperatorDependencyChecks
             ("identityKeys", identityKeys ?? absent),
             ("provenanceSeals", _ => Task.FromResult(ProvenanceSealRing.Current is not null ? Working
                 : configuration.GetValue<bool>("Integrity:SealsRequired") ? Failing : NotConfigured)),
-            ("evidenceStorage", Storage(configuration.GetSection("Evidence:PrivateWindows"))),
-            ("videoStorage", Storage(configuration.GetSection("Evidence:PrivateVideoWindows"))),
+            ("evidenceStorage", Storage(() => EvidenceSections.Private(configuration))),
+            ("videoStorage", Storage(() => EvidenceSections.PrivateVideo(configuration))),
             ("virusScanner", async ct => First(configuration, ScannerSections) is { } section
                 ? await new LocalClamdScanner(section.Get<LocalClamdOptions>()!, clock).IsReadyAsync(ct) ? Working : Failing : NotConfigured),
             ("ocrRuntime", _ => Task.FromResult(First(configuration, OcrSections) is { } section
-                ? OperatingSystem.IsWindows() && new WindowsLocalOcrEngine(section.Get<LocalOcrOptions>()!).IsInstalled() ? Working : Failing : NotConfigured)),
+                ? (OperatingSystem.IsWindows() || OperatingSystem.IsLinux()) && new WindowsLocalOcrEngine(section.Get<LocalOcrOptions>()!).IsInstalled() ? Working : Failing : NotConfigured)),
         ];
     }
 
@@ -57,9 +57,11 @@ public sealed class OperatorDependencyChecks
     private static IConfigurationSection? First(IConfiguration configuration, string[] sections) =>
         sections.Select(configuration.GetSection).FirstOrDefault(section => section.Exists());
 
-    // The upload services' own activation: root path, its ancestry, NTFS and ACLs are validated; nothing is created or written.
-    private static DependencyCheck Storage(IConfigurationSection section) => _ =>
+    // The upload services' own activation (NTFS and ACLs on Windows, mount, owner and mode on Linux): root and ancestry are validated;
+    // nothing is created or written. A misnamed section throws inside the check, so it reads as failing.
+    private static DependencyCheck Storage(Func<IConfigurationSection> pick) => _ =>
     {
+        var section = pick();
         var root = section["Root"]; var storeId = section["StoreId"];
         var operators = section.GetSection("TrustedOperatorSids").Get<string[]>() ?? [];
         if (root is null && storeId is null && operators.Length == 0) return Task.FromResult(NotConfigured);

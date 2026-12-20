@@ -26,15 +26,22 @@ builder.Services.AddSingleton<IdAllocator>();
 builder.Services.AddSingleton<IdempotencyStore>();
 builder.Services.AddSingleton<OutboxStore>();
 builder.Services.AddSingleton<CollectionMigrations>();
-var evidenceOptions = migrate ? null : builder.Configuration.GetSection("Evidence:Validation").Get<EvidenceValidationRuntimeOptions>();
-var imageRevalidationOptions = migrate ? null : builder.Configuration.GetSection("Evidence:ImageRevalidation").Get<EvidenceImageRevalidationOptions>();
-var videoOptions = migrate ? null : builder.Configuration.GetSection("Evidence:VideoValidation").Get<VideoValidationRuntimeOptions>();
-var pdfOptions = migrate ? null : PdfEvidenceWorkerConfiguration.Read(builder.Configuration);
-var ocrOptions = migrate ? null : builder.Configuration.GetSection("Evidence:PaymentOcr").Get<PaymentOcrRuntimeOptions>();
-var supplierOcrOptions = migrate ? null : builder.Configuration.GetSection("Evidence:SupplierDocumentOcr").Get<SupplierDocumentOcrRuntimeOptions>();
+// On Linux a pipeline without helper confinement is switched off (and reported below), never run unconfined.
+var withoutConfinement = new List<string>();
+T? Confined<T>(string name, T? options, params Func<T, LinuxConfinementOptions?>[] linux) where T : class {
+    var kept = LinuxConfinementGate.Require(options, linux);
+    if (options is not null && kept is null) withoutConfinement.Add(name);
+    return kept;
+}
+var evidenceOptions = migrate ? null : Confined("Evidence:Validation", builder.Configuration.GetSection("Evidence:Validation").Get<EvidenceValidationRuntimeOptions>(), o => o.Decoder?.Linux);
+var imageRevalidationOptions = migrate ? null : Confined("Evidence:ImageRevalidation", builder.Configuration.GetSection("Evidence:ImageRevalidation").Get<EvidenceImageRevalidationOptions>(), o => o.Decoder?.Linux);
+var videoOptions = migrate ? null : Confined("Evidence:VideoValidation", builder.Configuration.GetSection("Evidence:VideoValidation").Get<VideoValidationRuntimeOptions>(), o => o.Decoder?.Linux);
+var pdfOptions = migrate ? null : Confined("Evidence:PdfValidation", PdfEvidenceWorkerConfiguration.Read(builder.Configuration), o => o.Raster?.Linux);
+var ocrOptions = migrate ? null : Confined("Evidence:PaymentOcr", builder.Configuration.GetSection("Evidence:PaymentOcr").Get<PaymentOcrRuntimeOptions>(), o => o.Engine?.Linux);
+var supplierOcrOptions = migrate ? null : Confined("Evidence:SupplierDocumentOcr", builder.Configuration.GetSection("Evidence:SupplierDocumentOcr").Get<SupplierDocumentOcrRuntimeOptions>(), o => o.Engine?.Linux);
 if (!migrate) PdfDocumentOcrWorkerConfiguration.RejectUnsupportedPayment(builder.Configuration);
-var supplierPdfOcrOptions = migrate ? null : PdfDocumentOcrWorkerConfiguration.ReadSupplierInvoice(builder.Configuration);
-var paymentSupplementPdfOcrOptions = migrate ? null : PdfDocumentOcrWorkerConfiguration.ReadPaymentSupplement(builder.Configuration);
+var supplierPdfOcrOptions = migrate ? null : Confined("Evidence:SupplierDocumentPdfOcr", PdfDocumentOcrWorkerConfiguration.ReadSupplierInvoice(builder.Configuration), o => o.Raster?.Linux, o => o.Engine?.Linux);
+var paymentSupplementPdfOcrOptions = migrate ? null : Confined("Evidence:PaymentSupplementPdfOcr", PdfDocumentOcrWorkerConfiguration.ReadPaymentSupplement(builder.Configuration), o => o.Raster?.Linux, o => o.Engine?.Linux);
 var paymentNotices = !migrate && builder.Configuration.GetValue<bool>("Notifications:PaymentReviewInApp:Enabled");
 if (evidenceOptions is not null) {
     builder.Services.AddSingleton(sp => EvidenceValidationRuntime.Create(sp.GetRequiredService<IMongoDatabase>(), sp.GetRequiredService<MongoUnitOfWork>(),
@@ -94,6 +101,7 @@ if (migrate)
     return;
 }
 
+foreach (var name in withoutConfinement) logger.LogWarning("{Section} has no Linux helper confinement configured; its pipeline is off and no jobs will be claimed.", name);
 if (evidenceOptions is null) logger.LogWarning("Evidence validation is unconfigured; validation jobs will not be claimed.");
 else logger.LogInformation("Evidence validation pipeline configured: {PipelineId}; current store and worker approvals remain required", host.Services.GetRequiredService<EvidenceValidationRuntime>().PipelineId);
 if (imageRevalidationOptions is null) logger.LogWarning("Image revalidation is unconfigured; revalidation jobs will not be claimed.");

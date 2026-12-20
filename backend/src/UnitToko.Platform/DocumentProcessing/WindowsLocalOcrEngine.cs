@@ -135,6 +135,7 @@ internal sealed class WindowsLocalOcrEngine : ILocalOcrEngine
     // (hashing the models on every page read is not cheap); nothing is started or written.
     internal bool IsInstalled() {
         if (!(OperatingSystem.IsWindows() || OperatingSystem.IsLinux()) || RuntimeInformation.ProcessArchitecture != Architecture.X64) return false;
+        if (OperatingSystem.IsLinux() && options.Linux is null) return false; // jobs would refuse to run unconfined
         try { ValidateConfiguration(); foreach (var pin in options.Files) LocalPath(pin.Path); return true; }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or InvalidDataException or ArgumentException) { return false; }
     }
