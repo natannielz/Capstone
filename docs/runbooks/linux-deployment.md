@@ -82,11 +82,23 @@ Sudah disiapkan di server (20 Desember): sertifikat kunci identitas `/etc/unitto
 
    Issuer wajib diakhiri `/`. Simpan, lalu `sudo systemctl restart unittoko-api` dan `systemctl is-active unittoko-api`. Kalau tidak `active`, `journalctl -u unittoko-api -n 30` menunjukkan setelan mana yang ditolak (tanpa menampilkan secret).
 
-Setelah ini halaman masuk Auth0 dan OTP bisa dicoba. Masuk ke ruang kerja tetap butuh admin pertama (di bawah).
+Setelah ini halaman masuk Auth0 dan OTP bisa dicoba.
+
+## Admin pertama
+
+Setiap pemberian akses diajukan satu orang dan disetujui orang lain, jadi database baru butuh dua admin awal: pemilik (pengaju akses) dan satu orang kepercayaan (penyetuju akses, tidak bisa mengajukan). Perintah ini hanya jalan sekali, di database yang belum punya akun, dan setelah Auth0 aktif:
+
+```
+sudo systemd-run --wait --pipe --quiet --uid=unittoko --gid=unittoko \
+  -p EnvironmentFile=/etc/unittoko/api.env \
+  /opt/unittoko/dotnet/dotnet /opt/unittoko/api/UnitToko.Api.dll \
+  bootstrap-access-admins --owner-email EMAIL-PEMILIK --approver-email EMAIL-PENYETUJU
+```
+
+Jalankan sebagai `unittoko` (bukan root) supaya berkas kunci identitas tetap milik layanan. Hasilnya satu baris per orang: nomor undangan, kode undangan 64 karakter dan batas waktunya (72 jam). Kode hanya muncul sekali; serahkan langsung ke orangnya. Di halaman masuk, centang undangan, isi nomor dan kode, lalu masuk dengan akun Auth0 beremail yang sama. Dua akun bantu yang dibuat perintah ini tidak bisa login dan kedaluwarsa sendiri setelah 72 jam. Kalau kodenya hangus sebelum dipakai, database harus dikosongkan dulu sebelum perintah bisa dijalankan lagi.
 
 ## Yang belum
 
 - **Login:** langkah pemilik di bagian sebelumnya belum dijalankan.
-- **Admin pertama:** belum ada jalur resmi; undangan hanya bisa dibuat orang yang sudah punya akses.
 - **Bukti dan OCR:** kode Linux sudah lulus tes di CI, tetapi belum dinyalakan di server ini (butuh aset terkunci, ClamAV dan konfigurasi `Evidence:*`).
 - **Cadangan:** belum ada jadwal cadangan MongoDB dan `/var/lib/unittoko`.
