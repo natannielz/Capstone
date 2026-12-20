@@ -48,6 +48,13 @@ if (args is ["provision-seal-keys", ..])
     Console.WriteLine("Provenance seal key ring ready (current key " + IdentityKeyMaterial.ProvisionSealKeys(provisioning) + ").");
     return;
 }
+if (args is [FirstAdminBootstrapCommand.Name, ..])
+{
+    // Operator command, once per fresh database: the first two access administrators' invitations (owner and a second person), read
+    // from the same configuration the API uses. Prints each person's invitation number and code, then exits.
+    Environment.ExitCode = await FirstAdminBootstrapCommand.RunAsync(WebApplication.CreateBuilder(args[1..]).Configuration, args[1..], Console.Out, Console.Error);
+    return;
+}
 
 var builder = WebApplication.CreateBuilder(args);
 builder.Services.ConfigureHttpJsonOptions(options =>
