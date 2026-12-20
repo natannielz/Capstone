@@ -71,7 +71,12 @@ Kemajuan diukur dengan journey end-to-end di [docs/readiness.json](docs/readines
 | J14 | Gudang: pemindaian, sumber stok dan hitung stok | **lulus** |
 | J15 | Operasi: rilis, pemantauan dan restore | belum |
 
-[Frontend di Vercel](https://unit-toko-bni.vercel.app/) masih berupa pratinjau; API, worker, MongoDB dan Auth0 hosted belum diterima untuk produksi. Identitas dan data contoh bersifat sintetis.
+Ada dua tempat yang bisa dibuka, keduanya belum diterima untuk produksi:
+
+- [Frontend di Vercel](https://unit-toko-bni.vercel.app/): pratinjau frontend saja.
+- [VPS Ubuntu pemilik](https://unittoko.222.167.203.79.sslip.io/): frontend, API, worker dan MongoDB dalam satu server ([runbook](docs/runbooks/linux-deployment.md)). Login belum aktif karena tenant Auth0 belum ada, unggah bukti dan OCR masih dimatikan, dan database masih kosong.
+
+Identitas dan data contoh bersifat sintetis.
 
 ## Teknologi dan bahasa
 
@@ -83,10 +88,10 @@ Diambil dari kode: [backend/global.json](backend/global.json), berkas `*.csproj`
 | Backend API dan worker | ASP.NET Core / .NET SDK 10.0.401 (`UnitToko.Api`, `UnitToko.Worker`, `UnitToko.Modules`, `UnitToko.Platform`), OpenAPI | C# |
 | Database | MongoDB replica set dengan transaksi (MongoDB.Driver 3.12; CI memakai `mongo:8.2.12`) | — |
 | Identitas | Auth0 lewat OpenID Connect, sesi server dengan cookie opak, Auth0 Actions | C#, JavaScript |
-| Dokumen dan OCR | Tesseract 5.5.3 / tesserocr 2.11.0 (model `ind+eng`) sebagai saran untuk pemeriksa manusia, preprocessing PDF, Magick.NET untuk decode gambar, ClamAV (`clamd`) untuk pemindaian berkas | Python, C# |
-| Penyimpanan bukti | Penyimpanan privat di sistem berkas lokal yang diperiksa izinnya ([runbook](docs/runbooks/private-evidence-storage.md)) | C# |
+| Dokumen dan OCR | Tesseract 5.5.3 / tesserocr 2.11.0 (model `ind+eng`) sebagai saran untuk pemeriksa manusia, preprocessing PDF, Magick.NET untuk decode gambar, ffmpeg untuk video, ClamAV (`clamd`) untuk pemindaian berkas. Jalan di Windows dan Linux; di Linux tiap proses pembantu dibatasi cgroup v2, Landlock dan seccomp lewat `UnitToko.Confine` | Python, C# |
+| Penyimpanan bukti | Penyimpanan privat di sistem berkas lokal yang diperiksa izinnya: ACL NTFS di Windows, pemilik dan mode berkas di ext4/xfs Linux ([runbook](docs/runbooks/private-evidence-storage.md)) | C# |
 | Pengujian | xUnit, `Microsoft.AspNetCore.Mvc.Testing`, Playwright (uji browser dari xUnit dan skrip `frontend/scripts`), uji unit frontend | C#, TypeScript, JavaScript |
-| Deployment dan CI | Vercel (frontend, region `sin1`, otomatis hanya dari `main`), GitHub Actions | YAML |
+| Deployment dan CI | Vercel (frontend, region `sin1`, otomatis hanya dari `main`), VPS Ubuntu 24.04 dengan systemd dan Caddy, GitHub Actions | YAML, Bash |
 | Skrip operasi | Pilot lokal, restore drill, build rilis | PowerShell |
 
 Tidak ada WebSocket/SignalR: tampilan memuat ulang data dari API.
@@ -240,6 +245,7 @@ flowchart LR
 | Instalasi, API lokal, regenerasi kontrak | [docs/runbooks/local-development.md](docs/runbooks/local-development.md) |
 | Pilot lokal (Windows) | [docs/runbooks/local-pilot-release1.md](docs/runbooks/local-pilot-release1.md) |
 | OCR lokal | [docs/runbooks/local-document-processing.md](docs/runbooks/local-document-processing.md) |
+| Deploy ke server Linux | [docs/runbooks/linux-deployment.md](docs/runbooks/linux-deployment.md) |
 | Alur per peran | [docs/runbooks/user-workflows.md](docs/runbooks/user-workflows.md) |
 | Runbook lain (pembayaran, pengadaan, gudang, restore, …) | [docs/runbooks/](docs/runbooks/) |
 
