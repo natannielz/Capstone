@@ -67,7 +67,7 @@ Sudah disiapkan di server (20 Desember): sertifikat kunci identitas `/etc/unitto
    - Advanced → Grant Types: hanya *Authorization Code*. Token Endpoint Authentication: *Client Secret (Post)*. Algoritma tanda tangan RS256.
    - Connections: hanya database `Username-Password-Authentication`; matikan Google/social.
 2. **Authentication → Database → Username-Password-Authentication**: matikan *Sign Ups*. Catat *Identifier* koneksi (`con_...`).
-3. **Security → Multi-factor Auth**: nyalakan *One-time Password*, kebijakan *Always*.
+3. **Security → Multi-factor Auth**: nyalakan *One-time Password*, kebijakan *Always*. Di *Additional Settings*, nyalakan *Customize MFA Factors using Actions* (dipakai `challengeWith`/`enrollWith`) dan matikan *Allow Users to Skip MFA on Trusted Browsers* (Action 02 menuntut OTP baru setiap login). Dashboard memberi label *PRO MFA* pada OTP; cek lagi setelah masa trial habis.
 4. **Actions → Library → Create Action** (trigger *Login / Post Login*) dua kali, isi dari `backend/integrations/auth0/v1/01-request-otp.cjs` lalu `02-assert-otp.cjs`. Di kedua Action, tambahkan secret:
    - `UNIT_TOKO_CLIENT_ID` = Client ID aplikasi
    - `UNIT_TOKO_CONNECTION_ID` = `con_...` dari langkah 2
