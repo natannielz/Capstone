@@ -59,7 +59,7 @@ Password admin MongoDB diganti 23 Desember (pernah terlihat di daftar proses saa
 
 ## Mengaktifkan login (Auth0)
 
-Sudah disiapkan di server (20 Desember): sertifikat kunci identitas `/etc/unittoko/identity-keys.pfx` (milik `unittoko`, 0400, password acak hanya di `api.env`), direktori kunci `/var/lib/unittoko/identity-keys` (0700) dan `Identity__TrustedProxies__0=127.0.0.1` untuk Caddy. Sisanya dikerjakan pemilik, karena berisi secret:
+Sudah disiapkan di server (20 Desember): sertifikat kunci identitas `/etc/unittoko-identity/identity-keys.pfx` (milik `unittoko`, 0400, di folder `root:unittoko` 0750, karena `/etc/unittoko` 0700 tidak bisa dimasuki layanan; password acak hanya di `api.env`), direktori kunci `/var/lib/unittoko/identity-keys` (0700) dan `Identity__TrustedProxies__0=127.0.0.1` untuk Caddy. Sisanya dikerjakan pemilik, karena berisi secret:
 
 1. Buat tenant Auth0. Di **Applications**, buat *Regular Web Application* "Unit Toko VPS":
    - Allowed Callback URLs: `https://unittoko.222.167.203.79.sslip.io/auth/callback`
