@@ -10,3 +10,4 @@
 
 - `PaymentSupplementReviewPanel.tsx` masih menampilkan waktu lampiran mentah (`attachedAt`), karena `frontend/tests/payment-pdf-supplement.test.ts` mengunci daftar impor panel itu. Perbaiki dengan `formatDateTime` begitu tes itu boleh mengizinkan `@/lib/format`.
 - `/ordering/history`: satu pesanan yang isinya tidak cocok dengan sidik jarinya menutup seluruh halaman itu, jadi pesanan yang lebih lama di cabang yang sama ikut tidak terbuka. Aman (tidak ada yang bocor), tapi bila terjadi pada data nyata, tampilkan baris itu sebagai rusak dan lanjutkan.
+- `FirstAdminBootstrap.cs`: entri audit `identity.bootstrap.authority` tidak mencatat daftar izin dan izin delegasi akun bantu. Bukan celah keamanan; lengkapi bila riwayat akses perlu diaudit penuh.
