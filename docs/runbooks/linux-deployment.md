@@ -47,6 +47,16 @@ Bukti pemasangan 20 Desember ada di `tmp/evidence/linux-evidence/deploy-vps/` di
 
 Publish versi baru, salin ke direktori `.new`, tukar direktorinya, jalankan migrasi (langkah 5) bila ada migrasi baru, lalu `systemctl restart unittoko-api unittoko-worker`. Untuk frontend: build ulang (langkah 7), lalu `systemctl restart unittoko-web`. Simpan direktori lama sampai versi baru terbukti sehat.
 
+## Cadangan MongoDB
+
+Sejak 23 Desember, `unittoko-mongo-backup.timer` jalan setiap hari sekitar 19:30 UTC (02:30 WIB). Skrip `/usr/local/sbin/unittoko-mongo-backup` mengunci tulis sebentar (`fsyncLock`), mengarsip `/var/lib/mongodb` ke `/var/backups/unittoko/mongo-<waktu>.tar.gz` (hanya root, 0600), membuka kunci, lalu menghapus arsip yang lebih tua dari 7 hari. Cadangan ini ada di disk yang sama; salin ke tempat lain untuk perlindungan dari kerusakan server.
+
+- Jalankan sekarang: `systemctl start unittoko-mongo-backup.service`, hasil di `journalctl -u unittoko-mongo-backup -n 3`.
+- Memulihkan: `systemctl stop unittoko-api unittoko-worker mongod`, pindahkan `/var/lib/mongodb` ke nama lain, ekstrak arsip dengan `tar -C /var/lib -xzf <arsip>`, `chown -R mongodb:mongodb /var/lib/mongodb`, lalu `systemctl start mongod unittoko-api unittoko-worker` dan cek `/health/ready`.
+- Uji baca 23 Desember: arsip pertama dibuka di instance sementara (port 27099) dan 373 koleksi terbaca, lalu instance itu dihapus.
+
+Password admin MongoDB diganti 23 Desember (pernah terlihat di daftar proses saat pengecekan). Gunakan password hanya lewat variabel lingkungan atau berkas, jangan sebagai argumen `-p`.
+
 ## Mengaktifkan login (Auth0)
 
 Sudah disiapkan di server (20 Desember): sertifikat kunci identitas `/etc/unittoko/identity-keys.pfx` (milik `unittoko`, 0400, password acak hanya di `api.env`), direktori kunci `/var/lib/unittoko/identity-keys` (0700) dan `Identity__TrustedProxies__0=127.0.0.1` untuk Caddy. Sisanya dikerjakan pemilik, karena berisi secret:
@@ -101,4 +111,4 @@ Jalankan sebagai `unittoko` (bukan root) supaya berkas kunci identitas tetap mil
 
 - **Login:** langkah pemilik di bagian sebelumnya belum dijalankan.
 - **Bukti dan OCR:** kode Linux sudah lulus tes di CI, tetapi belum dinyalakan di server ini (butuh aset terkunci, ClamAV dan konfigurasi `Evidence:*`).
-- **Cadangan:** belum ada jadwal cadangan MongoDB dan `/var/lib/unittoko`.
+- **Cadangan `/var/lib/unittoko`:** folder bukti dan kunci identitas belum ikut dicadangkan; baru MongoDB (lihat bagian Cadangan).
