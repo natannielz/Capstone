@@ -74,7 +74,7 @@ Kemajuan diukur dengan journey end-to-end di [docs/readiness.json](docs/readines
 Ada dua tempat yang bisa dibuka, keduanya belum diterima untuk produksi:
 
 - [Frontend di Vercel](https://unit-toko-bni.vercel.app/): pratinjau frontend saja.
-- [VPS Ubuntu pemilik](https://unittoko.222.167.203.79.sslip.io/): frontend, API, worker dan MongoDB dalam satu server ([runbook](docs/runbooks/linux-deployment.md)). Login belum aktif karena tenant Auth0 belum ada, unggah bukti dan OCR masih dimatikan, dan database masih kosong.
+- [VPS Ubuntu pemilik](https://unittoko.222.167.203.79.sslip.io/): frontend, API, worker dan MongoDB dalam satu server ([runbook](docs/runbooks/linux-deployment.md)). Berjalan dengan profil `full` dan login Auth0 aktif. Unggah bukti dan OCR masih dimatikan, dan belum ada data toko.
 
 Identitas dan data contoh bersifat sintetis.
 

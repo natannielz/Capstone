@@ -1,6 +1,6 @@
 # Deploy ke server Linux (Ubuntu 24.04)
 
-Status per 20 Desember 2026: terpasang di VPS pemilik, `https://unittoko.222.167.203.79.sslip.io`, dari commit `e44b4e2e` dengan profil `release1`. Login belum aktif (tenant Auth0 belum ada), unggah bukti dan OCR dimatikan, database kosong. Ini bukan penerimaan produksi.
+Status per 24 Desember 2026: terpasang di VPS pemilik, `https://unittoko.222.167.203.79.sslip.io`, dengan profil `full` (API dan worker dari commit `28147701`). Login Auth0 aktif, unggah bukti dan OCR dimatikan, database baru berisi dua undangan admin pertama. Ini bukan penerimaan produksi.
 
 Berkas sumbernya ada di [backend/tools/UnitToko.Deployment/linux](../../backend/tools/UnitToko.Deployment/linux). Server ini dipakai bersama layanan lain; jangan mengubah layanan atau situs yang bukan milik Unit Toko.
 
@@ -105,10 +105,12 @@ sudo systemd-run --wait --pipe --quiet --uid=unittoko --gid=unittoko \
   bootstrap-access-admins --owner-email EMAIL-PEMILIK --approver-email EMAIL-PENYETUJU
 ```
 
+Sebelum menjalankannya, pastikan API (`Release__Profile`) dan frontend (`NEXT_PUBLIC_UNIT_TOKO_RELEASE`) sudah memakai profil `full`. Profil `release1` menyembunyikan isian undangan di halaman masuk dan menutup pengaturan akses, jadi kode akan hangus tanpa bisa dipakai. Build `full` ada di `.next-full`, terpisah dari `.next`.
+
 Jalankan sebagai `unittoko` (bukan root) supaya berkas kunci identitas tetap milik layanan. Hasilnya satu baris per orang: nomor undangan, kode undangan 64 karakter dan batas waktunya (72 jam). Kode hanya muncul sekali; serahkan langsung ke orangnya. Di halaman masuk, centang undangan, isi nomor dan kode, lalu masuk dengan akun Auth0 beremail yang sama. Dua akun bantu yang dibuat perintah ini tidak bisa login dan kedaluwarsa sendiri setelah 72 jam. Kedua orang harus memakai kodenya dalam 72 jam. Kalau salah satu atau keduanya hangus, perintah menolak jalan lagi dan pemilik sendirian tidak bisa menyetujui siapa pun; satu-satunya jalan adalah mengosongkan database (`unit_toko_vps`), menjalankan migrasi, lalu menjalankan perintah ini lagi. Jadi jalankan perintah ini hanya saat kedua orang siap login hari itu.
 
 ## Yang belum
 
-- **Login:** langkah pemilik di bagian sebelumnya belum dijalankan.
+- **Login:** Auth0 aktif dan dua undangan admin pertama sudah dibuat; login pertama kedua orang itu belum diuji.
 - **Bukti dan OCR:** kode Linux sudah lulus tes di CI, tetapi belum dinyalakan di server ini (butuh aset terkunci, ClamAV dan konfigurasi `Evidence:*`).
 - **Cadangan `/var/lib/unittoko`:** folder bukti dan kunci identitas belum ikut dicadangkan; baru MongoDB (lihat bagian Cadangan).
