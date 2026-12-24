@@ -14,7 +14,7 @@ OIDC state stores a protected random transaction reference. A separate challenge
 
 The drafts in `v1/` run in this order:
 
-1. `01-request-otp.cjs`: requires the reviewed client, database connection, exact callback, verified email and code flow. It records transaction metadata and the previous MFA-method fingerprints, then requests OTP challenge or enrollment.
+1. `01-request-otp.cjs`: requires the reviewed client, database connection, exact callback, verified email and code flow. It records transaction metadata (a JSON string, because Auth0 accepts only primitive values) and the previous MFA-method fingerprints, then requests OTP challenge or enrollment.
 2. `02-assert-otp.cjs`: requires the same transaction binding, a newly completed OTP method with an actual timestamp, and valid policy metadata. It emits the controlled namespaced assurance object in the signed ID token. It does not use the clock, token issue time, enrollment flag, user metadata, or a request flag as factor-completion evidence.
 
 Auth0 documents that challenge requests delay subsequent Actions until completion; the later Action can inspect updated method evidence. Transaction metadata carries the first-stage binding. The strict baseline comparison intentionally denies remembered/previous methods and an enrollment that produces no new completed-method evidence. The real tenant must prove the observed ordering and timestamp shape before acceptance; if its behavior differs, keep the integration disabled and review the contract rather than weakening the check. [Auth0 Action API](https://auth0.com/docs/actions/reference/post-login/post-login-api-object), [factor selection](https://auth0.com/docs/secure/multi-factor-authentication/customize-mfa/customize-mfa-selection-universal-login)
