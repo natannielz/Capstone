@@ -23,6 +23,11 @@
     }
 
     handle {
+        # The sign-in guard needs to know that a session cookie exists; it gets a marker, never the value.
+        @session header_regexp Cookie (^|;\s*)__Host-ut_session=[^;\s]
+        @guest not header_regexp Cookie (^|;\s*)__Host-ut_session=[^;\s]
+        request_header @session Cookie "__Host-ut_session=1"
+        request_header @guest -Cookie
         reverse_proxy http://127.0.0.1:3080 {
             header_up -Forwarded
             header_up -X-Original-*
@@ -30,7 +35,6 @@
             header_up X-Forwarded-Proto https
             header_up X-Forwarded-Host @@PUBLIC_HOST@@
             # Session credentials belong only to the .NET branch.
-            header_up -Cookie
             header_up -Authorization
             header_up -Proxy-Authorization
             header_up -X-CSRF-Token

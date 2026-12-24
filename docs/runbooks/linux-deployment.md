@@ -19,7 +19,7 @@ Berkas sumbernya ada di [backend/tools/UnitToko.Deployment/linux](../../backend/
 
 MongoDB memakai kontrol akses: akun `admin` (root) dan akun aplikasi `unittoko` (readWrite + dbAdmin hanya di database `unit_toko_vps`). Kata sandinya dibuat di server oleh `install-host.sh` dan hanya ada di `/etc/unittoko`. Jangan menyalinnya ke chat atau Git.
 
-Caddy meneruskan `/api/v1` dan `/auth` ke API, menyembunyikan `/health` dan `/openapi` (404), dan meneruskan sisanya ke Next.js tanpa cookie sesi. Aturannya sama dengan [templat Windows](../../backend/tools/UnitToko.Deployment/templates/Caddyfile.template).
+Caddy meneruskan `/api/v1` dan `/auth` ke API, menyembunyikan `/health` dan `/openapi` (404), dan meneruskan sisanya ke Next.js tanpa isi cookie sesi. Next.js hanya menerima penanda `__Host-ut_session=1` kalau pengunjung punya sesi; tanpa penanda itu halaman kerja dan halaman login saling mengalihkan tanpa henti. Aturannya sama dengan [templat Windows](../../backend/tools/UnitToko.Deployment/templates/Caddyfile.template).
 
 ## Pemasangan pertama
 
