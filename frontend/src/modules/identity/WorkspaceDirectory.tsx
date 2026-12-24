@@ -9,9 +9,13 @@ import { StateView } from '@/components/workspace-kit/state-view';
 import { workspaceDirectory } from './workspace-directory';
 import styles from './workspace-home.module.css';
 
+/** An account with more tasks than fit one screen gets one closed box per area; a search opens the matching boxes. */
+const FOLD_ABOVE = 12;
+
 export function WorkspaceDirectory({ actions, accessState }: { actions: readonly string[]; accessState: 'denied' | 'unavailable' | null }) {
   const [query, setQuery] = useState('');
   const available = accessState === null ? workspaceDirectory(actions) : [], groups = accessState === null ? workspaceDirectory(actions, query) : [];
+  const folded = available.reduce((total, group) => total + group.items.length, 0) > FOLD_ABOVE;
   return <Section title="Ruang kerja tersedia" id="workspace-heading" variant="plain" focusable
     description="Pilih tugas sesuai penugasan akun Anda. Cakupan dan tindakan diperiksa kembali di setiap ruang kerja."
     actions={<a href="/identity/account#profile-heading" className={buttonClassName({ variant: 'secondary' })}>Sesi dan verifikasi akun</a>}>
@@ -26,12 +30,15 @@ export function WorkspaceDirectory({ actions, accessState }: { actions: readonly
         </div>
         {groups.length === 0 ? <StateView kind="empty" title="Tidak ada tugas yang cocok. Coba kata lain atau hapus pencarian untuk melihat tugas yang tersedia." />
           : <>
-            <nav className={styles.chips} aria-label="Bidang kerja">{groups.map(group => <a key={group.id} href={'#workspace-' + group.id}>{group.label}</a>)}</nav>
-            <nav className={styles.groups} aria-label="Ruang kerja akun">{groups.map(group => <section className={styles.group} key={group.id} aria-labelledby={'workspace-' + group.id}>
-              <header><h3 id={'workspace-' + group.id} tabIndex={-1}>{group.label}</h3><p className={styles.help}>{group.description}</p></header>
-              <div className={styles.grid}>{group.items.map(item => <Link prefetch={false} href={item.href} key={item.href} className={styles.destination}>
-                <h4 className={styles.destinationTitle}>{item.label}</h4><p>{item.description}</p></Link>)}</div>
-            </section>)}</nav>
+            {!folded && <nav className={styles.chips} aria-label="Bidang kerja">{groups.map(group => <a key={group.id} href={'#workspace-' + group.id}>{group.label}</a>)}</nav>}
+            <nav className={folded ? styles.boxes : styles.groups} aria-label="Ruang kerja akun">{groups.map(group => {
+              const items = <div className={styles.grid}>{group.items.map(item => <Link prefetch={false} href={item.href} key={item.href} className={styles.destination}>
+                <h4 className={styles.destinationTitle}>{item.label}</h4><p>{item.description}</p></Link>)}</div>;
+              return folded ? <details className={'disclosure ' + styles.box} key={group.id} open={query.trim() !== ''}>
+                <summary><span className={styles.boxText}><h3 id={'workspace-' + group.id}>{group.label}</h3><span className={styles.help}>{group.items.length} tugas</span></span></summary>{items}</details>
+                : <section className={styles.group} key={group.id} aria-labelledby={'workspace-' + group.id}>
+                  <header><h3 id={'workspace-' + group.id} tabIndex={-1}>{group.label}</h3><p className={styles.help}>{group.description}</p></header>{items}</section>;
+            })}</nav>
           </>}
       </>}
   </Section>;

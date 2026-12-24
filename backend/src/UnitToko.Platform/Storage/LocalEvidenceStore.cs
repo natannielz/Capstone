@@ -6,18 +6,21 @@ namespace UnitToko.Platform.Storage;
 
 /// <summary>Local protocol only: no automatic production registration, deletion, overwrite or authority.</summary>
 [SupportedOSPlatform("windows")]
-internal sealed class WindowsLocalEvidenceStore : IPrivateEvidenceStore
+[SupportedOSPlatform("linux")]
+internal sealed class LocalEvidenceStore : IPrivateEvidenceStore
 {
-    private readonly WindowsPrivateStorageRoot root;
+    private readonly IPrivateStorageRoot root;
     private readonly string storeId;
-    private WindowsLocalEvidenceStore(WindowsPrivateStorageRoot root, string storeId) { this.root = root; this.storeId = storeId; }
+    private LocalEvidenceStore(IPrivateStorageRoot root, string storeId) { this.root = root; this.storeId = storeId; }
     internal static StoreActivation TryOpen(string root, string storeId, IReadOnlyCollection<string> trustedOperatorSids)
     {
-        if (!OperatingSystem.IsWindows()) return new(null, "storage_platform_unsupported");
         try
         {
             StorageValidation.Token(storeId);
-            return new(new WindowsLocalEvidenceStore(new WindowsPrivateStorageRoot(root, trustedOperatorSids), storeId), "storage_local_observed_only");
+            IPrivateStorageRoot storageRoot = OperatingSystem.IsWindows() ? new WindowsPrivateStorageRoot(root, trustedOperatorSids) :
+                OperatingSystem.IsLinux() ? new LinuxPrivateStorageRoot(root, trustedOperatorSids) :
+                throw new StorageUnavailableException("storage_platform_unsupported");
+            return new(new LocalEvidenceStore(storageRoot, storeId), "storage_local_observed_only");
         }
         catch (Exception exception) when (IsStorageFailure(exception) || exception is ArgumentException) { return new(null, Reason(exception)); }
     }
@@ -160,11 +163,7 @@ internal sealed class WindowsLocalEvidenceStore : IPrivateEvidenceStore
             var path = OriginalPath(expected.Attempt);
             if (!root.ValidateLeaf(path)) return new NativeOpenOutcome.Rejected(new(InspectionState.Absent));
             // Only this acquisition permits another reader. Write/delete sharing stays denied throughout verification and native use.
-            file = new FileStream(path, new FileStreamOptions
-            {
-                Mode = FileMode.Open, Access = FileAccess.Read, Share = FileShare.Read, BufferSize = operation.Budget.BufferBytes,
-                Options = FileOptions.Asynchronous | FileOptions.SequentialScan, PreallocationSize = 0
-            });
+            file = root.Open(path, FileMode.Open, FileAccess.Read, shareRead: true, operation.Budget.BufferBytes, operation.Token);
             root.ValidateFile(file); operation.Check();
             var inspection = await VerifyAsync(file, expected.Content, operation);
             if (inspection.State != InspectionState.Matching) return new NativeOpenOutcome.Rejected(inspection);
@@ -190,18 +189,15 @@ internal sealed class WindowsLocalEvidenceStore : IPrivateEvidenceStore
     {
         CheckNamespace(operation);
         root.ValidateLeaf(path);
-        var file = new FileStream(path, new FileStreamOptions
-        {
-            Mode = mode, Access = access, Share = FileShare.None, BufferSize = operation.Budget.BufferBytes,
-            Options = FileOptions.Asynchronous | FileOptions.SequentialScan, PreallocationSize = 0
-        });
+        var file = root.Open(path, mode, access, shareRead: false, operation.Budget.BufferBytes, operation.Token);
         try { root.ValidateFile(file); operation.Check(); return file; }
         catch { file.Dispose(); throw; } // Closes only; never deletes an ambiguous candidate.
     }
-    private static void Flush(FileStream file, StorageOperation operation)
+    private void Flush(FileStream file, StorageOperation operation)
     {
         operation.Check();
         file.Flush(flushToDisk: true); // Synchronous OS call: no hard wall-time cancellation guarantee.
+        root.FlushDirectory(); // Makes the created name durable, not only its bytes.
         operation.Check();
     }
     private async ValueTask<PublishOutcome> RecoverPendingAsync(string path, StorageContent content, StorageOperation operation)
@@ -263,7 +259,7 @@ internal sealed class WindowsLocalEvidenceStore : IPrivateEvidenceStore
         operation.Check();
         return new StorageContent(length, Convert.ToHexString(hash.GetHashAndReset()).ToLowerInvariant());
     }
-    private static bool IsCollision(IOException exception) => (exception.HResult & 0xffff) is 80 or 183;
+    private bool IsCollision(IOException exception) => root.IsCollision(exception);
     private static bool IsStorageFailure(Exception exception) =>
         exception is IOException or UnauthorizedAccessException or SecurityException or OperationCanceledException or StorageLimitException or StorageUnavailableException or StorageSourceException;
     private static string Reason(Exception exception) => exception switch

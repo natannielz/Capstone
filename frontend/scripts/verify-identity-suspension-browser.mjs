@@ -80,21 +80,30 @@ async function post(page, path, actorId, body, extra = {}) {
 async function access(page) {
   await page.goto(new URL('/administration/access', origin).href);
   await page.getByRole('heading', {name: 'Kelola akses', exact: true}).waitFor();
-  await page.waitForFunction(() => { const button = [...document.querySelectorAll('button')].find(el => el.textContent === 'Tampilkan akun'); return button && !document.querySelector('input[inputmode="numeric"]')?.disabled; });
+  await page.waitForFunction(() => { const button = [...document.querySelectorAll('button')].find(el => el.textContent === 'Cari orang'); return button && !document.querySelector('#access-subject-person')?.disabled; });
 }
-async function subject(page, id) {
-  await page.getByLabel('Referensi akun', {exact: true}).fill(id);
+const labels = {[config.adminId]: 'admin', [config.targetId]: 'target', [config.scopedId]: 'scoped', [config.outsideId]: 'outside', [config.otherAdminId]: 'otherAdmin'};
+// People are picked by name from the scoped directory. Someone outside the actor's scope is not listed; the server must still refuse a direct read.
+async function subject(page, id, actorId) {
+  const name = 'Akun R11 SINTETIS ' + labels[id];
+  await page.getByLabel('Nama atau email', {exact: true}).fill(labels[id] + '@example.invalid');
+  await page.getByRole('button', {name: 'Cari orang', exact: true}).click();
+  const pick = page.getByRole('button', {name: 'Pilih ' + name, exact: true}), none = page.getByText('Tidak ada orang yang cocok dalam cakupan Anda.', {exact: true});
+  await pick.or(none).waitFor();
+  if (!await pick.count()) return {...await get(page, '/api/v1/access/subjects/' + id, actorId), listed: false};
   const response = page.waitForResponse(res => new URL(res.url()).pathname === '/api/v1/access/subjects/' + id && res.request().method() === 'GET');
-  await page.getByRole('button', {name: 'Tampilkan akun', exact: true}).click();
+  await pick.click();
   const actual = await response; const data = await actual.json();
-  if (actual.status() === 200) await page.getByText('Akun ' + id, {exact: true}).first().waitFor();
-  return {status: actual.status(), data};
+  if (actual.status() === 200) await page.getByText(name, {exact: true}).first().waitFor();
+  return {status: actual.status(), data, listed: true};
 }
 const journal = page => page.evaluate(() => Object.keys(localStorage).filter(key => key.startsWith('unit-toko:pending:v1:')).map(key => JSON.parse(localStorage.getItem(key))));
 async function history(page) {
   await page.goto(new URL('/administration/history', origin).href);
   await page.getByRole('heading', {name: 'Riwayat perubahan akses', exact: true}).waitFor();
-  await page.getByLabel(/^Referensi subjek/).fill(config.targetId);
+  await page.getByLabel('Nama atau email', {exact: true}).fill('target@example.invalid');
+  await page.getByRole('button', {name: 'Cari orang', exact: true}).click();
+  await page.getByRole('button', {name: 'Pilih Akun R11 SINTETIS target', exact: true}).click();
   const response = page.waitForResponse(res => new URL(res.url()).pathname === '/api/v1/access/history/query' && res.request().method() === 'POST');
   await page.getByRole('button', {name: 'Tampilkan riwayat', exact: true}).click();
   const actual = await response; assert.equal(actual.status(), 200); const data = await actual.json();
@@ -133,7 +142,7 @@ try {
     {'If-Match': '"1"', 'Idempotency-Key': 'r11-scoped-refusal'});
   assert.equal(scopedDenied.status, 403); assert.equal(scopedDenied.data.code, 'scope_denied');
   const outside = await user('outside'); await access(outside.page);
-  const outsideDenied = await subject(outside.page, config.targetId); assert.equal(outsideDenied.status, 403);
+  const outsideDenied = await subject(outside.page, config.targetId, config.outsideId); assert.equal(outsideDenied.listed, false); assert.equal(outsideDenied.status, 403);
   assert.equal(await outside.page.getByRole('button', {name: 'Nonaktifkan akun', exact: true}).count(), 0);
   await outside.page.getByRole('alert').first().waitFor();
   const admin = await user('admin'); await access(admin.page);
@@ -153,7 +162,7 @@ try {
   assert.equal(active.data.memberships.length, 2); assert.equal(active.data.grants.length, 2);
   await admin.page.getByRole('button', {name: 'Nonaktifkan akun', exact: true}).click();
   const form = admin.page.getByRole('form', {name: 'Konfirmasi penonaktifan akun', exact: true});
-  await form.getByRole('heading', {name: 'Nonaktifkan akun ' + config.targetId, exact: true}).waitFor();
+  await form.getByRole('heading', {name: 'Nonaktifkan akun Akun R11 SINTETIS target', exact: true}).waitFor();
   const finalButton = form.getByRole('button', {name: 'Pastikan dan nonaktifkan akun', exact: true});
   assert.equal(await finalButton.isDisabled(), true);
   await form.getByLabel('Alasan keputusan', {exact: true}).fill(reason); assert.equal(await finalButton.isDisabled(), true);
@@ -188,7 +197,7 @@ try {
   assert.equal(event.subjectId, config.targetId); assert.equal(event.reason, reason); assert.equal(event.scope.kind, 'system');
   await admin.page.screenshot({path: resolve(directory, 'suspension-history-desktop.png'), fullPage: true});
   const mobile = await user('admin', true); await access(mobile.page); const mobileSubject = await subject(mobile.page, config.targetId);
-  assert.deepEqual(mobileSubject.data, suspended.data); await mobile.page.getByRole('link', {name: 'Unit Toko', exact: true}).waitFor();
+  assert.deepEqual(mobileSubject.data, suspended.data); await mobile.page.getByRole('button', {name: 'Buka menu ruang kerja', exact: true}).waitFor();
   assert.equal(await mobile.page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1), true);
   await mobile.page.screenshot({path: resolve(directory, 'suspension-persisted-mobile.png'), fullPage: true});
   assert.deepEqual(await history(mobile.page), actualHistory); assert.equal(await mobile.page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1), true);

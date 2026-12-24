@@ -1,0 +1,136 @@
+name: Linux evidence
+
+# Storage and helper-confinement tests need a real Linux host with a delegated cgroup, so they run here
+# on a disposable runner instead of on a shared server. Manual, plus pushes that touch this code.
+on:
+  workflow_dispatch:
+  push:
+    branches: [feat/linux-evidence]
+    paths:
+      - .github/workflows/linux-evidence.yml
+      - backend/src/UnitToko.Confine/**
+      - backend/src/UnitToko.ImageDecoder/**
+      - backend/src/UnitToko.Platform/Storage/**
+      - backend/src/UnitToko.Platform/DocumentProcessing/**
+      - backend/src/UnitToko.Platform/Operations/**
+      - backend/src/UnitToko.Worker/**
+      - backend/tools/UnitToko.Deployment/linux/**
+      - backend/tests/DocumentProcessing/**
+      - backend/document-processing/**
+      - backend/tests/UnitToko.Tests/Documents/Linux*.cs
+      - backend/tests/UnitToko.Tests/Operations/EvidenceSection*.cs
+
+permissions:
+  contents: read
+  actions: read # downloads the in-repo tesserocr wheel artifact
+
+concurrency:
+  group: linux-evidence-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  ASSETS: /opt/unittoko-test/assets
+  FIXTURES: /opt/unittoko-test/fixtures
+  PDFIUM_WHEEL: pypdfium2-5.13.0-py3-none-manylinux_2_17_x86_64.manylinux2014_x86_64.whl
+
+jobs:
+  linux:
+    name: Storage and confinement on Ubuntu
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@a98b56852c35b8e3190ac28c8c2271da59106c68 # v6.0.0
+        with:
+          global-json-file: backend/global.json
+      - name: Shellcheck deployment scripts
+        run: shellcheck backend/tools/UnitToko.Deployment/linux/*.sh
+      - name: Pinned helper assets (the deployment script, so CI proves it)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          sudo env GH_TOKEN="$GH_TOKEN" GITHUB_REPOSITORY="$GITHUB_REPOSITORY" bash backend/tools/UnitToko.Deployment/linux/provision-assets.sh --dest "$ASSETS" install
+          for d in ocr-packages pillow pdfium/packages; do echo "$d: $(find "$ASSETS/$d" -type f | wc -l) files"; done
+      - name: Pin lines and preflight on the provisioned assets
+        run: |
+          set -euo pipefail
+          S=backend/tools/UnitToko.Deployment/linux/provision-assets.sh
+          {
+            bash "$S" --dest "$ASSETS" pins ocr Evidence__SupplierDocumentOcr__Engine --helper "$PWD/backend/document-processing/local_ocr.py"
+            bash "$S" --dest "$ASSETS" pins raster Evidence__PdfValidation__Raster --helper "$PWD/backend/document-processing/pdf_preprocess.py"
+            bash "$S" --dest "$ASSETS" pins video Evidence__VideoValidation__Decoder
+          } > /tmp/pins.env
+          echo "pinned files: $(grep -c '__Files__.*__Path=' /tmp/pins.env)"
+          # Runner runtime and account differ from the production host's, so only those two expectations are relaxed.
+          bash backend/tools/UnitToko.Deployment/linux/preflight.sh --env /tmp/pins.env --service-user "$USER" \
+            --dotnet "$(readlink -f "$(command -v dotnet)")" --minimum-runtime 10.0.0
+      - name: Synthetic fixtures
+        run: |
+          set -euo pipefail
+          PY="$ASSETS/python/bin/python3.12"; export PYTHONDONTWRITEBYTECODE=1
+          FONT=/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf; test -f "$FONT"
+          sudo mkdir -p "$FIXTURES/ocr" "$FIXTURES/video"
+          sudo env PYTHONDONTWRITEBYTECODE=1 PYTHONPATH="$ASSETS/pillow" "$PY" -B backend/tests/DocumentProcessing/generate-synthetic.py --output "$FIXTURES/ocr" --font "$FONT"
+          # Same generation as docs/runbooks/private-video-validation.md.
+          FF="$ASSETS/video/bin/ffmpeg"; PROBE="$ASSETS/video/bin/ffprobe"; V="$FIXTURES/video"
+          inputs=(-hide_banner -loglevel error -nostdin -n -f lavfi -i color=c=blue:s=64x48:r=10:d=0.5 -f lavfi -i sine=frequency=1000:sample_rate=48000:duration=0.5 -map 0:v:0 -map 1:a:0)
+          sudo "$FF" "${inputs[@]}" -c:v libopenh264 -pix_fmt yuv420p -threads 1 -c:a aac -ac 1 -shortest "$V/synthetic-blue-h264-aac.mp4"
+          sudo "$FF" "${inputs[@]}" -c:v libvpx-vp9 -threads 1 -c:a libopus -ac 1 -shortest "$V/synthetic-blue-vp9-opus.webm"
+          entries='format=format_name,duration,size:format_tags=major_brand:stream=index,codec_name,codec_type,width,height,sample_rate,channels,time_base,duration_ts,duration,nb_frames:stream_disposition=attached_pic:stream_tags=:stream_side_data=:frame=media_type,stream_index,best_effort_timestamp_time,duration_time,width,height,nb_samples,channels:frame_tags=:frame_side_data=:program=program_id:program_tags=:stream_group=index,id,nb_streams'
+          for f in "$V"/*.mp4 "$V"/*.webm; do
+            out=$("$PROBE" -hide_banner -v error -show_frames -show_streams -show_format -show_programs -show_stream_groups -show_entries "$entries" -show_optional_fields auto -noprivate -of 'json=string_validation=fail' -i "$f" 2> /tmp/probe.stderr)
+            test ! -s /tmp/probe.stderr
+            printf '%s' "$out" | sudo tee "$f.probe.json" > /dev/null
+          done
+          sudo chmod -R a+rX "$FIXTURES"
+          ls -l "$FIXTURES/ocr" "$FIXTURES/video"
+      - name: Build
+        working-directory: backend
+        run: |
+          set -euo pipefail
+          for p in src/UnitToko.Confine src/UnitToko.ImageDecoder tests/UnitToko.Tests; do dotnet build "$p" -c Debug -v q --nologo; done
+      - name: Host facts
+        run: |
+          uname -sr; systemctl --version | head -1; cat /sys/fs/cgroup/cgroup.controllers
+          cat /sys/kernel/security/lsm; echo; findmnt -no FSTYPE -T /var/lib || true
+      - name: Test classes
+        run: |
+          set -uo pipefail
+          DOTNET=$(readlink -f "$(command -v dotnet)")
+          sudo chmod -R a+rX "$(dirname "$DOTNET")" "$GITHUB_WORKSPACE" "$HOME"
+          cat > /tmp/test.env <<EOF
+          UNITTOKO_CONFINE_DOTNET=$DOTNET
+          UNITTOKO_CONFINE_LAUNCHER=$GITHUB_WORKSPACE/backend/src/UnitToko.Confine/bin/Debug/net10.0/UnitToko.Confine.dll
+          UNITTOKO_OCR_PYTHON=$ASSETS/python/bin/python3.12
+          UNITTOKO_OCR_HELPER=$GITHUB_WORKSPACE/backend/document-processing/local_ocr.py
+          UNITTOKO_OCR_PACKAGES=$ASSETS/ocr-packages
+          UNITTOKO_OCR_PILLOW=$ASSETS/pillow
+          UNITTOKO_OCR_MODELS=$ASSETS/models
+          UNITTOKO_OCR_FIXTURES=$FIXTURES/ocr
+          UNITTOKO_PDF_PACKAGES=$ASSETS/pdfium/packages
+          UNITTOKO_PDF_WHEEL=$ASSETS/pdfium/$PDFIUM_WHEEL
+          UNITTOKO_VIDEO_FFPROBE=$ASSETS/video/bin/ffprobe
+          UNITTOKO_VIDEO_FFMPEG=$ASSETS/video/bin/ffmpeg
+          UNITTOKO_VIDEO_FIXTURE_MP4=$FIXTURES/video/synthetic-blue-h264-aac.mp4
+          UNITTOKO_VIDEO_FIXTURE_WEBM=$FIXTURES/video/synthetic-blue-vp9-opus.webm
+          UNITTOKO_VIDEO_PROBE_JSON=$FIXTURES/video/synthetic-blue-h264-aac.mp4.probe.json
+          EOF
+          sed -i 's/^ *//' /tmp/test.env
+          status=0
+          for class in LinuxPrivateEvidenceStorageTests LinuxBoundedProcessTests LinuxImageDecoderTests LinuxLocalOcrTests LinuxPdfRasterTests LinuxVideoDecoderTests LinuxConfinementConfigurationTests EvidenceSectionNameTests; do
+            sudo bash backend/tests/DocumentProcessing/run-linux-class.sh "$GITHUB_WORKSPACE/backend" "$DOTNET" /tmp/test.env "$class" | tee "/tmp/$class.txt" || status=1
+            grep -q "Test Run Successful" "/tmp/$class.txt" || status=1
+            # A class where tests were skipped (missing asset variable) is not a pass.
+            grep -Eq '^ *Skipped:' "/tmp/$class.txt" && status=1
+            grep -Eq '^Total tests: [1-9]' "/tmp/$class.txt" || status=1
+          done
+          exit $status
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        if: always()
+        with:
+          name: linux-evidence-test-output
+          path: /tmp/*Tests.txt
+          retention-days: 30

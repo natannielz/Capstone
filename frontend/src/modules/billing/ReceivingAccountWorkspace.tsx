@@ -23,6 +23,7 @@ import { DataList } from '@/components/workspace-kit/data-list';
 import { Field } from '@/components/workspace-kit/field';
 import { Facts } from '@/components/workspace-kit/facts';
 import { Badge } from '@/components/workspace-kit/badge';
+import { MoreText } from "@/components/workspace-kit/more-text";
 
 type Account = { actorId: string; actions: readonly string[]; session: IdentitySession; observedAt: number };
 const at = (value: string) => dateTimeFormatter.format(new Date(value));
@@ -139,7 +140,7 @@ function ReceivingDesk({ account, fresh, onDenied }: { account: Account; fresh: 
       {page.hasMore && <Button variant="secondary" disabled={locked} onClick={() => void work(() => loadPage(page.items.at(-1)!.proposalId))}>Usulan berikutnya</Button>}
     </Section>
     {draft && <Section title={draft.accountId ? 'Ajukan perubahan rekening ' + draft.accountId : 'Ajukan rekening penerimaan'} label="Usulan rekening baru"
-      description="Persetujuan menggunakan kanal pemeriksaan yang sudah ditetapkan Finance. Kontak yang diberikan pengusul tidak menetapkan sumber tepercaya.">
+      description={<>Persetujuan menggunakan kanal pemeriksaan yang sudah ditetapkan Finance. Kontak yang diberikan pengusul tidak menetapkan sumber tepercaya.</>}>
       <form className="ui-form" onSubmit={event => { event.preventDefault(); if (chosen) preview(() => prepareReceivingProposal(account.actorId, chosen, values, reason.trim(), draft.accountId, draft.baseVersion)); }}>
         <Field id="receiving-policy" label="Kebijakan pemeriksaan bank"><select required value={policyId} disabled={commandLocked || !!confirmation} onChange={event => { setPolicyId(event.target.value); setValues({ ...values, bankCode: policyOptions.find(p => p.id === event.target.value)?.bankCode ?? '' }); }}>
           <option value="">Pilih kebijakan yang disetujui</option>{policyOptions.map(p => <option key={p.id} value={p.id} disabled={!p.active}>{p.bankName} · Toko {p.scope.shopId} · Kanal {p.scope.channelId} · Kebijakan {p.id}/{p.revision}{!p.active ? ' (nonaktif)' : ''}</option>)}</select></Field>
@@ -161,7 +162,7 @@ function ReceivingDesk({ account, fresh, onDenied }: { account: Account; fresh: 
       {stale && pendingView && <StateView kind="unknown" title="Rekening aktif telah berubah sejak usulan ini dibuat. Usulan dapat ditolak atau ditarik; persetujuan memerlukan usulan baru." />}
       {full && allowed('propose') && <Button variant="secondary" disabled={commandLocked} onClick={() => void work(() => startDraft(true))}>Ajukan perubahan rekening ini</Button>}
       {pendingView && !own && allowed('verify') && !view.observation && !stale && <form className="ui-form" aria-label="Pemeriksaan melalui bank" onSubmit={event => { event.preventDefault(); preview(() => prepareReceivingObservation(account.actorId, view, observed, source.trim(), observationReason.trim(), attested)); }}>
-        <h3>Catat hasil pemeriksaan melalui bank</h3><p>Gunakan kanal pada kebijakan di atas. Masukkan apa yang Anda amati dari bank; isian ini tidak diisi dari usulan.</p>
+        <h3>Catat hasil pemeriksaan melalui bank</h3><MoreText>Gunakan kanal pada kebijakan di atas. Masukkan apa yang Anda amati dari bank; isian ini tidak diisi dari usulan.</MoreText>
         <DetailFields prefix="observed" value={observed} onChange={setObserved} disabled={commandLocked || !fresh || !!confirmation} />
         <Field id="bank-source" label="Referensi konfirmasi atau catatan bank"><input required maxLength={256} autoComplete="off" value={source} disabled={commandLocked || !fresh || !!confirmation} onChange={event => setSource(event.target.value)} /></Field>
         <Field id="observation-reason" label="Catatan pemeriksaan"><textarea required maxLength={1000} value={observationReason} disabled={commandLocked || !fresh || !!confirmation} onChange={event => setObservationReason(event.target.value)} /></Field>

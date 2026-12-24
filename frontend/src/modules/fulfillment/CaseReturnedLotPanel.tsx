@@ -9,6 +9,7 @@ import type { InspectionView } from './inspection-client';
 import { createReturnLotGateway, prepareReturnLot, returnLotOperation, type ReturnLotCommand, type ReturnLotView } from './return-lot-client';
 import styles from '../administration/access.module.css';
 import { recordNumber } from '@/lib/document-numbers';
+import { MoreText } from "@/components/workspace-kit/more-text";
 
 function message(failure: unknown) {
   if (failure instanceof AccessFailure && failure.code === 'invalid_return_lot_verification') return 'Pilih lot pengiriman asli dan jumlah kemasan utuh yang sudah dicocokkan secara fisik. Isi label yang terlihat dan catatan petugas.';
@@ -55,7 +56,7 @@ export function CaseReturnedLotPanel({ actorId, owner, inspection, fresh, locked
         <p>{item.explanation}</p></li>;
     })}</ul>
       {view.revision === '1' && <p role="status">Pernyataan petugas sudah tersimpan. Seluruh barang tetap dikarantina; jumlah yang belum dicocokkan memerlukan penanganan manual.</p>}
-      {view.revision === '0' && view.lines.every(item => item.choices.length === 0) && <p>Belum ada varian dan kemasan utuh yang dapat dicocokkan. Periksa kembali hasil pemeriksaan fisik bersama penanggung jawab; unit lepas dan identitas yang berbeda tetap ditangani secara manual.</p>}
+      {view.revision === '0' && view.lines.every(item => item.choices.length === 0) && <MoreText>Belum ada varian dan kemasan utuh yang dapat dicocokkan. Periksa kembali hasil pemeriksaan fisik bersama penanggung jawab; unit lepas dan identitas yang berbeda tetap ditangani secara manual.</MoreText>}
     </>}
     {view?.revision === '0' && view.lines.some(item => item.choices.length > 0) && !review && <form className={styles.form} onSubmit={event => {
       event.preventDefault(); if (!admitted() || disabled || !selected) return;
@@ -72,7 +73,7 @@ export function CaseReturnedLotPanel({ actorId, owner, inspection, fresh, locked
         {choice && <p>{choice.packageLabel} berisi {choice.baseUnitsPerPackage} {choice.baseUnitCode}. Batas pengiriman lot: {choice.dispatchedBaseUnits} {choice.baseUnitCode}; diterima pada retur ini: {selected!.receivedBaseUnits} {choice.baseUnitCode}.</p>}
         <label>Jumlah kemasan utuh yang cocok<input required inputMode="numeric" pattern="[1-9][0-9]*" maxLength={7} value={packages} onChange={event => setPackages(event.target.value)} /></label>
         <label>Label lot yang terlihat dan dicocokkan<input required maxLength={160} value={observedLotLabel} onChange={event => setObservedLotLabel(event.target.value)} /></label>
-        <p>Label ini bersifat internal. Sistem menyimpan pernyataan pencocokan petugas; label yang diketik tidak menjadi pembuktian otomatis lot atau kedaluwarsa.</p>
+        <MoreText>Label ini bersifat internal. Sistem menyimpan pernyataan pencocokan petugas; label yang diketik tidak menjadi pembuktian otomatis lot atau kedaluwarsa.</MoreText>
         <label>Catatan petugas internal<textarea required maxLength={1000} value={reason} onChange={event => setReason(event.target.value)} /></label>
       </fieldset><div className={styles.actions}><button className={styles.primary} disabled={disabled || !fresh || !choice}>Tinjau pencocokan lot</button></div></form>}
     {review && <section className={styles.review} aria-label="Konfirmasi pencocokan lot"><h4 ref={heading} tabIndex={-1}>Catat pernyataan pencocokan manual</h4>

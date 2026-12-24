@@ -29,7 +29,8 @@ public sealed class BankStatementBrowserTests(MongoFixture fixture, ITestOutputH
         var root = Root(); var node = Environment.GetEnvironmentVariable("UNITTOKO_BROWSER_NODE"); var playwright = Environment.GetEnvironmentVariable("UNITTOKO_BROWSER_PLAYWRIGHT_PACKAGE");
         Assert.True(Path.IsPathFullyQualified(node ?? "") && File.Exists(node)); Assert.True(Path.IsPathFullyQualified(playwright ?? "") && File.Exists(playwright)); Assert.True(File.Exists(Path.Combine(root, "frontend", ".next-full", "BUILD_ID")));
         await using var data = await BankStatementTestData.CreateAsync(fixture);
-        foreach (var actor in new[] { data.Maker, data.Reader, data.Other })
+        await data.SeedPeopleAsync(data.Maker.UserId, data.Approver.UserId);
+        foreach (var actor in new[] { data.Maker, data.Reader, data.Other, data.Approver })
             await data.Rows("accountProfiles").InsertOneAsync(new BsonDocument { { "_id", actor.UserId }, { "schemaVersion", 1 }, { "version", 1L },
                 { "displayName", "Bank statement fixture " + actor.UserId }, { "verifiedEmail", "statement-" + actor.UserId + "@example.invalid" },
                 { "verifiedAt", data.Accounts.Catalog.Clock.UtcNow.UtcDateTime }, { "updatedAt", data.Accounts.Catalog.Clock.UtcNow.UtcDateTime } });
@@ -47,7 +48,7 @@ public sealed class BankStatementBrowserTests(MongoFixture fixture, ITestOutputH
         using var tls = certificate.CreateSelfSigned(DateTimeOffset.UtcNow.AddMinutes(-5), DateTimeOffset.UtcNow.AddHours(1)); var password = Convert.ToHexString(RandomNumberGenerator.GetBytes(24));
         var input = new { apiAddress, origin, pfx = Convert.ToBase64String(tls.Export(X509ContentType.Pfx, password)), password, playwrightPackage = playwright,
             makerToken = data.Accounts.Catalog.Issued[data.Maker.UserId].OpaqueToken, readerToken = data.Accounts.Catalog.Issued[data.Reader.UserId].OpaqueToken,
-            otherToken = data.Accounts.Catalog.Issued[data.Other.UserId].OpaqueToken, otherId = data.Other.UserId.ToString(),
+            otherToken = data.Accounts.Catalog.Issued[data.Other.UserId].OpaqueToken, approverToken = data.Accounts.Catalog.Issued[data.Approver.UserId].OpaqueToken, otherId = data.Other.UserId.ToString(),
             accountVersionId = data.Selection.AccountVersionId.ToString(), original = Convert.ToBase64String(BankStatementTestData.Original()) };
         var start = new ProcessStartInfo(node!) { WorkingDirectory = Path.Combine(root, "frontend"), UseShellExecute = false, CreateNoWindow = true, RedirectStandardInput = true, RedirectStandardOutput = true, RedirectStandardError = true };
         start.ArgumentList.Add(Path.Combine(root, "frontend", "scripts", "verify-bank-statement-browser.mjs")); start.Environment["NODE_ENV"] = "production"; start.Environment["NEXT_TELEMETRY_DISABLED"] = "1"; start.Environment["NEXT_PUBLIC_UNIT_TOKO_RELEASE"] = "full";
@@ -60,6 +61,8 @@ public sealed class BankStatementBrowserTests(MongoFixture fixture, ITestOutputH
         Assert.Equal(1, await data.Rows(B.Imports).CountDocumentsAsync(new BsonDocument()));
         var saved = await data.Rows(B.Imports).Find(new BsonDocument()).SingleAsync(); Assert.Equal(BankStatementTestData.Original(), saved["original"].AsByteArray);
         Assert.Equal(data.Maker.UserId, saved["actorId"].AsInt64);
+        var decision = await data.Rows("bankStatementDecisions").Find(new BsonDocument()).SingleAsync();
+        Assert.Equal("approved", decision["decision"].AsString); Assert.Equal(data.Approver.UserId, decision["actorId"].AsInt64);
         foreach (var name in new[] { "bankReceipts", "journalEntries", "paymentAllocations" }) Assert.Equal(0, await data.Rows(name).CountDocumentsAsync(new BsonDocument()));
     }
     private static string Root() {

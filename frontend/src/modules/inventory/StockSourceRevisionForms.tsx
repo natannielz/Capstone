@@ -6,6 +6,7 @@ import type { RevisionDraft } from "./stock-source-revision-editor-state";
 import common from "../administration/access.module.css";
 import styles from "./stock-source-revision.module.css";
 import { numberFormatter } from "@/lib/format";
+import { MoreText } from "@/components/workspace-kit/more-text";
 
 type Settings = CurrentSource["settings"];
 export const revisionStatus = { proposed: "Menunggu peninjauan", approved: "Disetujui · belum aktif", rejected: "Ditolak", withdrawn: "Ditarik" };
@@ -44,7 +45,7 @@ export function RevisionDraftForm({ draft, disabled, onChange, onReview }: { dra
       onChange={event => onChange(field, event.target.value)} /></label>;
   }
   return <form className={styles.form} onSubmit={event => { event.preventDefault(); onReview(); }}>
-    <p className={common.help}>Kode fisik serta kepemilikan gudang dan kanal tetap. Gunakan pengaturan yang telah disepakati penanggung jawab persediaan.</p>
+    <MoreText className={common.help}>Kode fisik serta kepemilikan gudang dan kanal tetap. Gunakan pengaturan yang telah disepakati penanggung jawab persediaan.</MoreText>
     {input("label", "Nama alokasi")}
     <div className={styles.formPair}><label><span id="revision-mode-label">Cara pencatatan</span><select aria-labelledby="revision-mode-label" required disabled={disabled} value={draft.mode} onChange={event => onChange("mode", event.target.value)}>
       <option value="">Pilih cara pencatatan</option><option value="webLedger">Catatan stok web</option><option value="externalLedger">Catatan stok sistem lain</option></select></label>
@@ -53,7 +54,7 @@ export function RevisionDraftForm({ draft, disabled, onChange, onReview }: { dra
           <option value="sharedWebLedger">Catatan bersama pada web</option></> : draft.mode === "externalLedger" ? <option value="externalHold">Pemesanan ditahan di sistem lain</option> : null}</select></label></div>
     <div className={styles.formPair}>{input("maximumAgeSeconds", "Batas usia data (detik)", 23, "decimal")}
       {input("safetyBufferBaseUnits", "Cadangan pengaman (satuan dasar)", 19, "numeric")}</div>
-    <p className={common.help}>Batas usia dapat memakai titik hingga tiga angka desimal, misalnya 60.001 detik. Cadangan memakai satuan dasar bulat mulai dari 0.</p>
+    <MoreText className={common.help}>Batas usia dapat memakai titik hingga tiga angka desimal, misalnya 60.001 detik. Cadangan memakai satuan dasar bulat mulai dari 0.</MoreText>
     {draft.mode === "externalLedger" && <>{input("externalNamespace", "Kode sumber sistem lain", 64)}{input("reservationProtocolReference", "Acuan protokol penahanan pesanan")}</>}
     {input("discrepancyOwnerReference", "Penanggung jawab selisih")}{input("handoffReference", "Acuan serah terima")}
     <label><span id="revision-reason-label">Alasan perubahan</span><textarea aria-labelledby="revision-reason-label" required disabled={disabled} maxLength={1000} rows={3} value={draft.reason} onChange={event => onChange("reason", event.target.value)} /></label>

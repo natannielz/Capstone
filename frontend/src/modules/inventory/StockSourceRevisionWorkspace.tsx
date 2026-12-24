@@ -25,6 +25,7 @@ import { Section } from '@/components/workspace-kit/section';
 import { StateView } from '@/components/workspace-kit/state-view';
 import { DataList } from '@/components/workspace-kit/data-list';
 import { Badge } from '@/components/workspace-kit/badge';
+import { MoreText } from "@/components/workspace-kit/more-text";
 
 const path = "/inventory/sources/revisions";
 const factorHref = "/identity/account?operation=stock.source.approve&returnPath=" + encodeURIComponent(path);
@@ -125,7 +126,7 @@ function RevisionDesk({ loaded, onRefresh }: { loaded: Loaded; onRefresh: () => 
         <Link href={factorHref} aria-disabled={busy} onClick={event => { if (busy) event.preventDefault(); }}>Verifikasi untuk peninjauan</Link></p>}
     </Section>
     <aside className={styles.notice}><strong>Persetujuan menyimpan pengaturan yang belum aktif.</strong>
-      <p>Saldo dan jumlah tersedia belum berubah. Pengoperasian sumber memerlukan pemeriksaan kesiapan dan serah terima tersendiri.</p></aside>
+      <MoreText>Saldo dan jumlah tersedia belum berubah. Pengoperasian sumber memerlukan pemeriksaan kesiapan dan serah terima tersendiri.</MoreText></aside>
     {state.sending && <p role="status">Menyimpan permintaan… Tunggu hasil sebelum melanjutkan.</p>}
     {state.error !== null && <StateView kind="error" title={message(state.error)} />}
     {state.recoveryError !== null && <StateView kind="error" title={message(state.recoveryError)} />}

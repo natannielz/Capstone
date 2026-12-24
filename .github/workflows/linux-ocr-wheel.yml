@@ -1,0 +1,55 @@
+name: Linux OCR wheel
+
+# The official tesserocr 2.11.0 manylinux wheel bundles Tesseract 5.5.1. The OCR contract pins 5.5.3,
+# so this builds tesserocr 2.11.0 against Tesseract 5.5.3 from pinned source commits. The wheel's
+# SHA-256 printed at the end is what backend/tools/UnitToko.Deployment/linux/assets.json pins.
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - .github/workflows/linux-ocr-wheel.yml
+
+permissions:
+  contents: read
+
+env:
+  TESSEROCR_COMMIT: d27f2e394c79739c75b062fc150b08f420300ab6 # v2.11.0
+  TESSERACT_COMMIT: db0ec62f81b0737fbbe184d8fea40af5738f8eef # 5.5.3
+  TESSERACT_VERSION: 5.5.3
+
+jobs:
+  build:
+    name: tesserocr 2.11.0 / Tesseract 5.5.3, cp312 manylinux x86_64
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: sirfz/tesserocr
+          ref: ${{ env.TESSEROCR_COMMIT }}
+          persist-credentials: false
+      - name: Point the upstream build script at the pinned Tesseract commit
+        run: |
+          set -euo pipefail
+          script=.github/build-scripts/common-install-tesseract.sh
+          grep -q '^TESSERACT_VERSION="5.5.1"$' "$script"
+          sed -i "s|^TESSERACT_VERSION=\"5.5.1\"$|TESSERACT_VERSION=\"${TESSERACT_COMMIT}\"|" "$script"
+          sed -i 's|archive/refs/tags/${TESSERACT_VERSION}.tar.gz|archive/${TESSERACT_VERSION}.tar.gz|' "$script"
+          grep -q "archive/\${TESSERACT_VERSION}.tar.gz" "$script"
+          git diff
+      - name: Build
+        env:
+          CIBW_BUILD: cp312-manylinux_x86_64
+          CIBW_ARCHS: x86_64
+          CIBW_TEST_COMMAND: >-
+            python -c "import tesserocr,sys;
+            v=tesserocr.tesseract_version(); print(v);
+            sys.exit(0 if tesserocr.__version__=='2.11.0' and v.startswith('tesseract ${{ env.TESSERACT_VERSION }}') else 1)"
+        run: pipx run cibuildwheel==3.2.0
+      - name: Hashes
+        run: sha256sum wheelhouse/*.whl | tee wheelhouse/SHA256SUMS
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        with:
+          name: tesserocr-2.11.0-tesseract-5.5.3-cp312-manylinux_x86_64
+          path: wheelhouse/
+          retention-days: 90

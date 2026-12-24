@@ -82,7 +82,7 @@ internal sealed class PdfEvidenceValidationProcessor
             if (scan.Length != start.Original.Publication.Content.Length || scan.Sha256 != start.Original.Publication.Content.Sha256) failure = "integrity_mismatch";
             else if (scan.Status == "infected") failure = "infected_media";
             else {
-                if (!OperatingSystem.IsWindows()) throw new ProcessingUnavailable("decoder_unavailable");
+                if (!(OperatingSystem.IsWindows() || OperatingSystem.IsLinux())) throw new ProcessingUnavailable("decoder_unavailable");
                 await using var original = await OpenRasterAsync(start.Original, window.Token);
                 decoded = await raster.RasterizeAsync(original, start.Original.Publication, until, window.Token);
                 window.Check();

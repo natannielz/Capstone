@@ -22,7 +22,7 @@ public sealed class VideoValidationRuntime
     private VideoValidationRuntime(VideoValidationProcessor processor, CollectionMigrations migrations) { this.processor = processor; this.migrations = migrations; }
     public static VideoValidationRuntime Create(IMongoDatabase database, MongoUnitOfWork unit, IdAllocator ids, IClock clock, VideoValidationRuntimeOptions options) {
         ArgumentNullException.ThrowIfNull(options);
-        if (!OperatingSystem.IsWindows() || options.Decoder is null || options.Scanner is null || options.Limits is null ||
+        if (!(OperatingSystem.IsWindows() || OperatingSystem.IsLinux()) || options.Decoder is null || options.Scanner is null || options.Limits is null ||
             options.TrustedOperatorSids is null || options.ClaimPolicy is null || !Reference(options.HostAcceptanceReference) ||
             !Reference(options.ClamdConfigurationAcceptanceReference) || options.Scanner.MaximumBytes != options.Limits.MaximumBytes ||
             !options.ClaimPolicy.Kinds.SequenceEqual([VideoValidationRecords.Kind]) || options.Decoder.Timeout > options.ClaimPolicy.Lease ||

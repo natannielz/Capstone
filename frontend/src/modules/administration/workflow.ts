@@ -130,3 +130,8 @@ export function accessMessage(error: unknown): string {
  *  never hides the page as lost access. */
 const independenceCodes = new Set(['independent_person_required', 'independent_actor_required', 'independent_recipient_required']);
 export const businessRefusal = (code: string) => independenceCodes.has(code);
+
+const accessStatuses: Record<string, string> = { active: "Aktif", pending: "Menunggu persetujuan", approved: "Disetujui", suspended: "Ditangguhkan", revoked: "Dicabut",
+  rejected: "Ditolak", withdrawn: "Ditarik pengaju", redeemed: "Dipakai" };
+/** Indonesian label for a stored access status; an unknown code is named as unknown instead of shown as if it were a label. */
+export function accessStatusLabel(value: string) { return accessStatuses[value] ?? `Status tidak dikenal (${value})`; }

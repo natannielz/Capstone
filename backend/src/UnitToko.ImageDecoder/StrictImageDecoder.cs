@@ -6,9 +6,9 @@ namespace UnitToko.ImageDecoder;
 internal static class StrictImageDecoder
 {
     static StrictImageDecoder() {
-        if (!OperatingSystem.IsWindows() || RuntimeInformation.ProcessArchitecture != Architecture.X64) throw new PlatformNotSupportedException();
+        if (!(OperatingSystem.IsWindows() || OperatingSystem.IsLinux()) || RuntimeInformation.ProcessArchitecture != Architecture.X64) throw new PlatformNotSupportedException();
         System.Environment.SetEnvironmentVariable("MAGICK_CONFIGURE_PATH", AppContext.BaseDirectory);
-        MagickNET.SetNativeLibraryDirectory(Path.Combine(AppContext.BaseDirectory, "runtimes", "win-x64", "native"));
+        MagickNET.SetNativeLibraryDirectory(Path.Combine(AppContext.BaseDirectory, "runtimes", OperatingSystem.IsWindows() ? "win-x64" : "linux-x64", "native"));
     }
     internal static (int Width, int Height) Decode(byte[] bytes, string mime, int maximumWidth, int maximumHeight, long maximumPixels) {
         ResourceLimits.Width = (ulong)maximumWidth; ResourceLimits.Height = (ulong)maximumHeight;

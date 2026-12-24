@@ -18,6 +18,7 @@ import { stockLocationKey, type StockPackageChoice } from './stock-count-workflo
 import common from '../administration/access.module.css';
 import styles from './stock-count.module.css';
 import { formatDateTime, numberFormatter } from '@/lib/format';
+import { MoreText } from "@/components/workspace-kit/more-text";
 
 const path = '/inventory/pack-conversions';
 type Loaded = { actorId: string; actions: string[]; session: IdentitySession; observedAt: number; generation: number };
@@ -106,7 +107,7 @@ function RuleDesk({ loaded, onRefresh }: { loaded: Loaded; onRefresh: () => Prom
       {state.loadingWarehouses ? <p role='status'>Memuat lokasi yang ditugaskan…</p> : !state.warehouses.length && <p className={common.help}>Belum ada gudang untuk izin ini. Periksa penugasan akun Anda.</p>}
       <button type='button' className={common.secondary} disabled={locked || state.loadingWarehouses} onClick={() => void editor.loadWarehouses()}>Muat ulang lokasi</button>
     </section>
-    <aside className={styles.conversion}><strong>Persetujuan aturan tidak memindahkan stok.</strong><p>Pelaksanaan tersedia melalui Pelaksanaan buka kemasan setelah memilih lot sumber yang tersedia dan meninjau jumlah serta nilai. Layar aturan ini tidak mengubah saldo, ketersediaan, reservasi, atau nilai barang.</p></aside>
+    <aside className={styles.conversion}><strong>Persetujuan aturan tidak memindahkan stok.</strong><MoreText>Pelaksanaan tersedia melalui Pelaksanaan buka kemasan setelah memilih lot sumber yang tersedia dan meninjau jumlah serta nilai. Layar aturan ini tidak mengubah saldo, ketersediaan, reservasi, atau nilai barang.</MoreText></aside>
     {state.error !== null && <p role='alert' className={common.alert}>{message(state.error)}</p>}
     {state.recoveryError !== null && <p role='alert' className={common.alert}>{message(state.recoveryError)}</p>}
     {state.sending && <p role='status'>Menyimpan permintaan… Tunggu hasil sebelum melanjutkan.</p>}

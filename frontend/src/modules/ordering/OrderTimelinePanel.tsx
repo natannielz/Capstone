@@ -8,6 +8,8 @@ import common from '../administration/access.module.css';
 import styles from './order-draft.module.css';
 import {formatDate, formatDateTime} from '@/lib/format';
 import { recordNumber } from '@/lib/document-numbers';
+import { OrderReplacementRow } from './OrderReplacementRow';
+import { MoreText } from "@/components/workspace-kit/more-text";
 
 type Context = {actorId: string; orderId: string; isCurrent: () => boolean; onFailure: (error: unknown) => void};
 const date = (value: string) => formatDateTime(value);
@@ -32,7 +34,7 @@ export function OrderTimelinePanel(props: Context & {actions: readonly string[]}
   }, []);
   return <section aria-label="Riwayat pemenuhan dan penyelesaian" className={common.accountSection}>
     <h3>Riwayat pemenuhan dan penyelesaian</h3>
-    <p>Setiap bagian memuat catatan yang tersedia untuk akun Anda. Invoice dapat menggabungkan beberapa pesanan; pembayaran dan retur ditampilkan sesuai invoice asalnya.</p>
+    <MoreText>Setiap bagian memuat catatan yang tersedia untuk akun Anda. Invoice dapat menggabungkan beberapa pesanan; pembayaran dan retur ditampilkan sesuai invoice asalnya.</MoreText>
     <button className={common.secondary} onClick={() => setReload(value => value + 1)}>Perbarui seluruh riwayat</button>
     <div key={props.orderId + ':' + reload}>
       <TimelineSection {...props} title="Pengiriman" allowed={props.actions.includes('shipment.read')} load={gateway.shipments}
@@ -54,6 +56,8 @@ export function OrderTimelinePanel(props: Context & {actions: readonly string[]}
           <strong>Kasus {recordNumber('case', row.id)}</strong><p>{caseStatus[row.state]} · {date(row.requestedAt)} · Invoice {row.invoiceId}</p>
           <TimelineDetail {...props} recordId={row.id} label={'Periksa kasus ' + recordNumber('case', row.id)} load={gateway.case} render={outcome => <CaseOutcome row={outcome} />} />
         </>} />
+      <TimelineSection {...props} title="Penggantian barang" allowed={props.actions.includes('case.read')} load={gateway.replacements}
+        href="/fulfillment/cases" linkLabel="Buka kasus dan retur" render={row => <OrderReplacementRow actorId={props.actorId} item={row} canConfirm={props.actions.includes('order.submit')} />} />
     </div>
   </section>;
 }

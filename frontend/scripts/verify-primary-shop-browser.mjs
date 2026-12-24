@@ -278,7 +278,8 @@ export async function verifyPrimaryShopBrowser({ config, user, origin, directory
     await page.goto(origin.origin + '/'); transitionActive = false; actionStage = 'after_home';
     // The header links fold away on narrow screens; the hero's own catalog link is there at every width.
     const homeLink = page.getByRole('main').getByRole('link', { name: 'Lihat katalog', exact: true }).locator('visible=true').first(); await homeLink.waitFor();
-    assert.equal(await homeLink.getAttribute('href'), '/shop');
+    // The landing points at the guest catalog, which replaces itself with /shop for a signed-in buyer.
+    assert.equal(await homeLink.getAttribute('href'), '/katalog');
     await navigate('home_link_catalog', () => homeLink.click(), '');
     actionStage = 'before_back_home'; await drainReads(); actionGeneration++; actionStage = 'back_home'; transitionActive = true;
     await page.goBack(); await page.waitForURL(origin.origin + '/'); transitionActive = false; actionStage = 'after_back_home';
@@ -395,7 +396,7 @@ export async function verifyPrimaryShopBrowser({ config, user, origin, directory
   await page.screenshot({ path: resolve(directory, 'primary-draft-approved-addresses-mobile.png'), fullPage: true });
   const foreign = await user('foreign');
   // Active branch permissions do not replace an independently approved catalog entitlement.
-  await foreign.page.getByText('Katalog ini belum tersedia untuk akun Anda. Hubungi pengelola akun.', { exact: true }).waitFor();
+  await foreign.page.getByRole('note').filter({ hasText: 'Akun Anda tidak mencakup katalog organisasi, jadi Anda melihat contoh barang untuk tamu.' }).waitFor();
   assert.equal(await foreign.page.getByRole('button', { name: 'Rincian PRIMARY-12 Dus dua belas', exact: true }).count(), 0);
   const unavailable = await foreign.page.evaluate(async ({ id, actor }) => {
     const csrf = await fetch('/api/v1/identity/csrf', { credentials: 'same-origin', cache: 'no-store' });

@@ -48,6 +48,13 @@ if (args is ["provision-seal-keys", ..])
     Console.WriteLine("Provenance seal key ring ready (current key " + IdentityKeyMaterial.ProvisionSealKeys(provisioning) + ").");
     return;
 }
+if (args is [FirstAdminBootstrapCommand.Name, ..])
+{
+    // Operator command, once per fresh database: the first two access administrators' invitations (owner and a second person), read
+    // from the same configuration the API uses. Prints each person's invitation number and code, then exits.
+    Environment.ExitCode = await FirstAdminBootstrapCommand.RunAsync(WebApplication.CreateBuilder(args[1..]).Configuration, args[1..], Console.Out, Console.Error);
+    return;
+}
 
 var builder = WebApplication.CreateBuilder(args);
 builder.Services.ConfigureHttpJsonOptions(options =>
@@ -78,7 +85,7 @@ builder.Services.AddSingleton<CatalogPriceService>();
 builder.Services.AddSingleton<CatalogPublicSampleService>();
 builder.Services.AddSingleton<CatalogDefinitionQueryService>();
 builder.Services.AddSingleton(sp => {
-    var options = sp.GetRequiredService<IConfiguration>().GetSection("Evidence:PrivateWindows");
+    var options = EvidenceSections.Private(sp.GetRequiredService<IConfiguration>());
     var root = options["Root"]; var storeId = options["StoreId"]; var operators = options.GetSection("TrustedOperatorSids").Get<string[]>() ?? [];
     CatalogPhotoStorageOptions? storage = null;
     if (root is not null || storeId is not null || operators.Length > 0) {
@@ -92,6 +99,7 @@ if (builder.Configuration.GetSection("Evidence:ImageRevalidation").Exists())
     builder.Services.AddSingleton(sp => {
         var options = sp.GetRequiredService<IConfiguration>().GetSection("Evidence:ImageRevalidation")
             .Get<EvidenceImageRevalidationOptions>() ?? throw new InvalidOperationException("Image revalidation is unconfigured");
+        options = LinuxConfinementGate.Require(options, o => o.Decoder?.Linux) ?? throw new InvalidOperationException("Image revalidation has no Linux helper confinement");
         return EvidenceImageRevalidationRuntime.Create(sp.GetRequiredService<IMongoDatabase>(),
             sp.GetRequiredService<MongoUnitOfWork>(), sp.GetRequiredService<IdAllocator>(),
             sp.GetRequiredService<IClock>(), options);
@@ -121,6 +129,7 @@ builder.Services.AddSingleton<AfterSalesCaseService>();
 builder.Services.AddSingleton<PaymentDraftService>();
 builder.Services.AddSingleton<ReceivingAccountService>();
 builder.Services.AddSingleton<BankStatementService>();
+builder.Services.AddSingleton<PaymentAuditTrailService>();
 builder.Services.AddSingleton<BankReceiptService>();
 builder.Services.AddSingleton<PaymentVerificationService>();
 builder.Services.AddSingleton<PaymentAllocationService>();
@@ -128,7 +137,7 @@ builder.Services.AddSingleton<ReturnEntitlementService>();
 builder.Services.AddSingleton<ReturnFinancialApprovalService>();
 builder.Services.AddSingleton<RefundPayoutService>();
 builder.Services.AddSingleton(sp => {
-    var options = sp.GetRequiredService<IConfiguration>().GetSection("Evidence:PrivateWindows");
+    var options = EvidenceSections.Private(sp.GetRequiredService<IConfiguration>());
     var root = options["Root"]; var storeId = options["StoreId"]; var operators = options.GetSection("TrustedOperatorSids").Get<string[]>() ?? [];
     PaymentEvidenceStorageOptions? storage = null;
     if (root is not null || storeId is not null || operators.Length > 0) {
@@ -139,7 +148,7 @@ builder.Services.AddSingleton(sp => {
         sp.GetRequiredService<IClock>(), sp.GetRequiredService<RefundPayoutService>(), storage);
 });
 builder.Services.AddSingleton(sp => {
-    var options = sp.GetRequiredService<IConfiguration>().GetSection("Evidence:PrivateWindows");
+    var options = EvidenceSections.Private(sp.GetRequiredService<IConfiguration>());
     var root = options["Root"]; var storeId = options["StoreId"]; var operators = options.GetSection("TrustedOperatorSids").Get<string[]>() ?? [];
     PaymentEvidenceStorageOptions? storage = null;
     if (root is not null || storeId is not null || operators.Length > 0) {
@@ -150,7 +159,7 @@ builder.Services.AddSingleton(sp => {
         sp.GetRequiredService<IClock>(), sp.GetRequiredService<PaymentDraftService>(), storage);
 });
 builder.Services.AddSingleton(sp => {
-    var options = sp.GetRequiredService<IConfiguration>().GetSection("Evidence:PrivateWindows");
+    var options = EvidenceSections.Private(sp.GetRequiredService<IConfiguration>());
     var root = options["Root"]; var storeId = options["StoreId"]; var operators = options.GetSection("TrustedOperatorSids").Get<string[]>() ?? [];
     PaymentEvidenceStorageOptions? storage = null;
     if (root is not null || storeId is not null || operators.Length > 0) {
@@ -201,7 +210,7 @@ builder.Services.AddSingleton<ProcurementSupplierPayableService>();
 builder.Services.AddSingleton<ProcurementAdvanceReturnService>();
 builder.Services.AddSingleton<ProcurementQualityAcceptanceService>();
 builder.Services.AddSingleton(sp => {
-    var options = sp.GetRequiredService<IConfiguration>().GetSection("Evidence:PrivateWindows");
+    var options = EvidenceSections.Private(sp.GetRequiredService<IConfiguration>());
     var root = options["Root"]; var storeId = options["StoreId"]; var operators = options.GetSection("TrustedOperatorSids").Get<string[]>() ?? [];
     PaymentEvidenceStorageOptions? storage = null;
     if (root is not null || storeId is not null || operators.Length > 0) {
@@ -212,7 +221,7 @@ builder.Services.AddSingleton(sp => {
         sp.GetRequiredService<IClock>(), sp.GetRequiredService<SupplierDocumentService>(), storage);
 });
 builder.Services.AddSingleton(sp => {
-    var options = sp.GetRequiredService<IConfiguration>().GetSection("Evidence:PrivateVideoWindows");
+    var options = EvidenceSections.PrivateVideo(sp.GetRequiredService<IConfiguration>());
     var root = options["Root"]; var storeId = options["StoreId"]; var operators = options.GetSection("TrustedOperatorSids").Get<string[]>() ?? [];
     PaymentEvidenceStorageOptions? storage = null;
     if (root is not null || storeId is not null || operators.Length > 0) {
@@ -223,7 +232,7 @@ builder.Services.AddSingleton(sp => {
         sp.GetRequiredService<IClock>(), sp.GetRequiredService<ProcurementInspectionService>(), storage);
 });
 builder.Services.AddSingleton(sp => {
-    var options = sp.GetRequiredService<IConfiguration>().GetSection("Evidence:PrivateWindows");
+    var options = EvidenceSections.Private(sp.GetRequiredService<IConfiguration>());
     var root = options["Root"]; var storeId = options["StoreId"]; var operators = options.GetSection("TrustedOperatorSids").Get<string[]>() ?? [];
     PaymentEvidenceStorageOptions? storage = null;
     if (root is not null || storeId is not null || operators.Length > 0) {
@@ -234,6 +243,8 @@ builder.Services.AddSingleton(sp => {
         sp.GetRequiredService<IClock>(), sp.GetRequiredService<ProcurementDisbursementService>(), storage);
 });
 var identityEnabled = builder.Services.AddUnitTokoIdentityRuntime(builder.Configuration);
+builder.Services.AddSingleton(sp => new OperatorDependencyChecks(sp.GetRequiredService<IConfiguration>(), sp.GetRequiredService<IClock>(),
+    OperatorHealthIdentityChecks.SignInProvider(sp, identityEnabled), OperatorHealthIdentityChecks.IdentityKeys(sp, identityEnabled)));
 builder.Services.PostConfigure<Auth0Options>(options => {
     if (ReleaseProfile.IsPilot(builder.Configuration))
         options.AllowedReturnPaths = options.AllowedReturnPaths.Intersect(ReleaseProfile.PilotReturnPaths, StringComparer.Ordinal).ToArray();
@@ -513,6 +524,7 @@ app.MapOrderSpendingPolicyEndpoints();
 app.MapOrderCommercialPolicyEndpoints();
 app.MapAccountingBookSetupEndpoints();
 app.MapAccountingReportEndpoints();
+app.MapAgingReportEndpoints();
 app.MapOperationalAnomalyEndpoints();
 app.MapProcurementRequestEndpoints();
 app.MapSupplierEndpoints();
@@ -566,6 +578,7 @@ app.MapReturnFinancialApprovalEndpoints();
 app.MapRefundPayoutEndpoints();
 app.MapReceivingAccountEndpoints();
 app.MapBankStatementEndpoints();
+app.MapPaymentAuditEndpoints();
 app.MapBankReceiptEndpoints();
 app.MapStockCountEndpoints();
 app.MapReplenishmentEndpoints();

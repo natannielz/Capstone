@@ -11,7 +11,7 @@ import {accountingReportBookKey, createAccountingReportGateway, formatAccounting
   type AccountingReportBook, type AccountingReportSnapshot} from './accounting-report-client';
 import common from '../administration/access.module.css';
 import styles from './reporting.module.css';
-import { dateTimeFormatter, jakartaDateKey } from "@/lib/format";
+import { dateTimeFormatter, jakartaDateKey, formatDate } from "@/lib/format";
 import { SessionAccessState } from "@/components/workspace-kit/session-access-state";
 import { Button } from '@/components/workspace-kit/button';
 import { PageHeader } from '@/components/workspace-kit/page-header';
@@ -20,6 +20,7 @@ import { StateView } from '@/components/workspace-kit/state-view';
 import { Field } from '@/components/workspace-kit/field';
 import { Facts } from '@/components/workspace-kit/facts';
 import { DataTable } from '@/components/workspace-kit/data-table';
+import { MoreText } from "@/components/workspace-kit/more-text";
 
 type Account = {actorId: string; session: IdentitySession; observedAt: number};
 const path = '/reporting/accounts', pageSize = 20;
@@ -180,13 +181,13 @@ function ReportDesk({account, onDenied, header}: {account: Account; onDenied: (e
       <section className="ui-section" aria-labelledby="report-result-heading"><div className="ui-stack">
         <div className="ui-form"><h2 id="report-result-heading" tabIndex={-1} ref={reportHeading}>Neraca saldo kumulatif</h2><Scope book={report.book} />
           <p>Dari awal buku sampai tanggal bisnis {report.endDate}, termasuk tanggal tersebut. Zona waktu: Asia/Jakarta.</p>
-          <p className={common.scopeSummary}>Laporan dari jurnal tersimpan. Laporan ini bukan penutupan buku yang disetujui, dan tidak menerbitkan transaksi atau mengubah saldo.</p>
+          <MoreText className={common.scopeSummary}>Laporan dari jurnal tersimpan. Laporan ini bukan penutupan buku yang disetujui, dan tidak menerbitkan transaksi atau mengubah saldo.</MoreText>
           <Facts items={[{term: 'Dibaca pada', value: when(report.capturedAt)}, {term: 'Batas unduhan', value: when(report.expiresAt)},
             {term: 'Total debit', value: formatAccountingReportMoney(report.debit, currency)}, {term: 'Total kredit', value: formatAccountingReportMoney(report.credit, currency)},
             {term: 'Referensi laporan', value: report.readId}]} />
           {expired && <p role="status" className={common.help}>Masa berlaku unduhan laporan telah berakhir. Tampilkan laporan baru untuk memperoleh CSV terbaru.</p>}
           <Button variant="secondary" type="button" disabled={busy !== null || !online || expired} onClick={() => void download()}>Unduh CSV lengkap</Button>
-          <p className={common.help}>CSV memuat seluruh akun dan jurnal dari laporan tersimpan yang sama. Tampilan jurnal dibagi per halaman; unduhan tidak mengikuti halaman yang sedang terbuka. Batas: 500 jurnal, 10.000 baris, 2.000 akun dan 8 MiB CSV.</p>
+          <MoreText className={common.help}>CSV memuat seluruh akun dan jurnal dari laporan tersimpan yang sama. Tampilan jurnal dibagi per halaman; unduhan tidak mengikuti halaman yang sedang terbuka. Batas: 500 jurnal, 10.000 baris, 2.000 akun dan 8 MiB CSV.</MoreText>
         </div>
       </div></section>
       <section className="ui-section" data-variant="plain" aria-label="Saldo akun"><div className="ui-stack">
@@ -204,7 +205,7 @@ function ReportDesk({account, onDenied, header}: {account: Account; onDenied: (e
           : <>
             <p className={common.help}>Menampilkan jurnal {page * pageSize + 1}–{Math.min((page + 1) * pageSize, report.journals.length)} dari {report.journals.length}. Jumlah saldo mencakup seluruh laporan.</p>
             <ol className={styles.journals} start={page * pageSize + 1} aria-label="Rincian jurnal laporan">
-              {journals.map(row => <li key={row.id}><details><summary>Jurnal {row.id} · {row.businessDate} · {row.description}</summary>
+              {journals.map(row => <li key={row.id}><details><summary>Jurnal {row.id} · {formatDate(row.businessDate)} · {row.description}</summary>
                 <div className={styles.journalBody}>
                   <Facts items={[{term: 'Sumber', value: <>{row.source.namespace} · {row.source.documentId}</>}, {term: 'Peristiwa dan kejadian', value: <>{row.source.eventKind} · {row.source.occurrence}</>},
                     {term: 'Bagan tersimpan', value: <>{row.chartId}, versi {row.chartVersion}</>}, {term: 'Pembalikan', value: row.reversalOf === null ? 'Bukan jurnal pembalikan' : `Membalik jurnal ${row.reversalOf}`}]} />

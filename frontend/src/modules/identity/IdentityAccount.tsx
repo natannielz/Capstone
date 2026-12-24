@@ -19,6 +19,7 @@ import { PageHeader } from "@/components/workspace-kit/page-header";
 import styles from "./identity.module.css";
 import { isPilotRelease } from '../../lib/release-scope';
 import { dateTimeFormatter } from "@/lib/format";
+import { MoreText } from "@/components/workspace-kit/more-text";
 
 const displayTime = (value: string | null) => value ? dateTimeFormatter.format(new Date(value)) : "—";
 const availableStepUp = (session: IdentitySession) => session.stepUpOperations.filter(operation => !isPilotRelease || ['catalog.manage', 'order.request.submit', 'order.request.decide', 'order.request.read'].includes(operation));
@@ -132,18 +133,18 @@ export function IdentityAccount({ variant = "account" }: { variant?: "account" |
             <ProtectedNavigationForm action="/auth/logout" fields={{ expectedActorId: session.account.userId }} label="Keluar dari Unit Toko" secondary />
           </section>
           <section className={styles.card} aria-labelledby="factor-heading"><span className={timing.fresh ? styles.status : styles.neutralStatus}>{timing.fresh ? "Verifikasi masih baru" : "Verifikasi tambahan dapat diperlukan"}</span>
-            <h2 id="factor-heading">Verifikasi tindakan penting</h2><p>Beberapa tindakan memerlukan verifikasi dua langkah terbaru. Pilih tindakan yang akan Anda kerjakan, lalu selesaikan verifikasi melalui layanan akun.</p>
+            <h2 id="factor-heading">Verifikasi tindakan penting</h2><MoreText>Beberapa tindakan memerlukan verifikasi dua langkah terbaru. Pilih tindakan yang akan Anda kerjakan, lalu selesaikan verifikasi melalui layanan akun.</MoreText>
             {availableStepUp(session).length > 0 ? <>
               <label htmlFor="step-up-operation">Tindakan<select id="step-up-operation" value={operation} onChange={event => setOperation(event.target.value)}>
                 {availableStepUp(session).map(item => <option key={item} value={item}>{permissionLabel(item)}</option>)}
               </select></label>
               <ProtectedNavigationForm action="/auth/step-up" fields={verificationFields ?? {}} disabled={!verificationFields} label="Verifikasi dua langkah" />
-              <p className={styles.help}>Verifikasi tidak menyetujui atau mengirim tindakan bisnis. Anda tetap perlu memeriksa dan mengirim tindakan tersebut setelah kembali.</p>
+              <MoreText className={styles.help}>Verifikasi tidak menyetujui atau mengirim tindakan bisnis. Anda tetap perlu memeriksa dan mengirim tindakan tersebut setelah kembali.</MoreText>
             </> : <p className={styles.help}>Belum ada tindakan dalam penugasan Anda yang memerlukan verifikasi tambahan melalui halaman ini.</p>}
           </section>
         </div>
         {!isPilotRelease && <AccountContactPanel key={"contact:" + session.account.userId} actorId={session.account.userId} />}
-        <aside className={styles.support}><h2>Perlu memulihkan akses?</h2><p>Hubungi pengelola organisasi untuk memulai pemulihan melalui proses resmi. Anda sendiri yang menetapkan kembali akses di layanan akun. Pengelola tidak perlu mengetahui kata sandi atau kode verifikasi Anda.</p></aside></>}
+        <aside className={styles.support}><h2>Perlu memulihkan akses?</h2><MoreText>Hubungi pengelola organisasi untuk memulai pemulihan melalui proses resmi. Anda sendiri yang menetapkan kembali akses di layanan akun. Pengelola tidak perlu mengetahui kata sandi atau kode verifikasi Anda.</MoreText></aside></>}
       </>}
     </div>
     <footer className={styles.footer}>Unit Toko. Akses khusus organisasi yang disetujui.</footer>

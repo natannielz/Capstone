@@ -2,6 +2,8 @@
 import assert from 'node:assert/strict';
 import { resolve } from 'node:path';
 const recordNo = (prefix, id) => prefix + '-' + String(id).padStart(6, '0');
+// Pick a receipt the way a person does: by the return number written in its option, never by its internal id.
+async function chooseReceipt(select, returnId) { const label = await select.locator('option', { hasText: recordNo('RTR', returnId) }).first().textContent(); await select.selectOption({ label }); }
 
 export async function verifyRefundPayoutBrowser({ config, recorder, user, origin, directory, draftWrites, payoutWrites, payoutRecoveries,
   dropNext, dropped, validateEvidence }) {
@@ -12,7 +14,7 @@ export async function verifyRefundPayoutBrowser({ config, recorder, user, origin
     const panel = page.getByRole('region', { name: 'Pencatatan bukti refund', exact: true }); await panel.waitFor();
     assert.equal(await page.getByRole('region', { name: 'Persetujuan finansial retur independen', exact: true }).count(), 0);
     await panel.getByRole('button', { name: 'Muat retur untuk pencatatan refund', exact: true }).click();
-    await panel.getByRole('combobox', { name: 'Penerimaan barang retur untuk refund', exact: true }).selectOption(config.returnId);
+    await chooseReceipt(panel.getByRole('combobox', { name: 'Penerimaan barang retur untuk refund', exact: true }), config.returnId);
     await panel.getByRole('button', { name: 'Buka persetujuan refund', exact: true }).click();
     return panel;
   }

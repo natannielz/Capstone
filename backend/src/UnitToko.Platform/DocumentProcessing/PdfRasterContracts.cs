@@ -14,7 +14,7 @@ internal sealed record PdfRasterLimits(int MaximumPages, int MaximumPagePixels, 
 }
 internal sealed record PdfRasterOptions(string PythonExecutable, string HelperPath, string PackageRoot, string PillowRoot,
     string WheelPath, string PillowVersion, IReadOnlyList<PdfRasterFilePin> Files, PdfRasterLimits Limits,
-    long MaximumMemoryBytes, TimeSpan Timeout);
+    long MaximumMemoryBytes, TimeSpan Timeout, LinuxConfinementOptions? Linux = null);
 internal sealed record PdfRasterProvenance(string Pipeline, string Wrapper, string Pdfium, string WheelSha256, string Pillow, string RuntimeSha256);
 internal sealed record PdfRasterPoint(double X, double Y);
 

@@ -36,10 +36,26 @@ public static class ScopePolicy
         if (!skipAssurance && !AssurancePolicy.Satisfies(actor, requiredEvidence, now)) return Deny("step_up_required");
         if (snapshot.Grants.IsDefaultOrEmpty || snapshot.Memberships.IsDefaultOrEmpty) return Deny("permission_denied");
         if (snapshot.Grants.Select(grant => grant.Id).Distinct().Count() != snapshot.Grants.Length) return Deny("invalid_authorization_snapshot");
+        var clauses = GrantClauses(snapshot, definition, permission, now);
+        return clauses.IsEmpty ? Deny("permission_denied") : new(permission, actor.UserId, snapshot.GrantVersion,
+            clauses, requirement, snapshot.Directory);
+    }
+
+    /// <summary>The access a stored person's own grants and memberships carry for one permission, without any session or
+    /// factor: the access review lists exactly what <see cref="Compile"/> would allow once that person signs in.</summary>
+    public static ImmutableArray<ScopeClause> EffectiveClauses(AuthorizationSnapshot snapshot, string permission, DateTimeOffset now) =>
+        Permissions.Find(permission) is not { } definition || snapshot.Status != AuthorizationStatus.Active ||
+        snapshot.Grants.IsDefaultOrEmpty || snapshot.Memberships.IsDefaultOrEmpty ||
+        snapshot.Grants.Select(grant => grant.Id).Distinct().Count() != snapshot.Grants.Length
+            ? [] : GrantClauses(snapshot, definition, permission, now);
+
+    private static ImmutableArray<ScopeClause> GrantClauses(AuthorizationSnapshot snapshot, PermissionDefinition definition, string permission,
+        DateTimeOffset now)
+    {
         var clauses = ImmutableArray.CreateBuilder<ScopeClause>();
         foreach (var grant in snapshot.Grants)
         {
-            if (!IsGrantActive(grant, actor.UserId, now) || !grant.Permissions.Contains(permission, StringComparer.Ordinal) ||
+            if (!IsGrantActive(grant, snapshot.UserId, now) || !grant.Permissions.Contains(permission, StringComparer.Ordinal) ||
                 !definition.AllowedScopes.Contains(grant.Scope.Kind) || !IsScopeActive(grant.Scope, snapshot.Directory)) continue;
             if (grant.Scope.Kind is GrantScopeKind.BuyingBranch or GrantScopeKind.BuyingDivision &&
                 !grant.Permissions.Contains(Permissions.BranchPic, StringComparer.Ordinal) && !IsDelegationPermission(permission)) continue;
@@ -48,16 +64,19 @@ public static class ScopePolicy
             var memberships = snapshot.Memberships.Where(membership => membership.Id == grant.MembershipId).ToArray();
             if (memberships.Length != 1) continue;
             var membership = memberships[0];
-            if (membership.UserId != actor.UserId || membership.Id <= 0 || membership.Version <= 0 ||
-                membership.ApprovedBy <= 0 || membership.ApprovedBy == membership.UserId ||
-                !IsEffective(membership.Status, membership.EffectiveAt, membership.ExpiresAt, membership.RevokedAt, now) ||
-                !IsScopeActive(membership.Scope, snapshot.Directory) || !ContainsScope(membership.Scope, grant.Scope)) continue;
-            clauses.Add(new(grant.Id, membership.Id, actor.UserId, grant.Scope,
+            if (!IsMembershipEffective(membership, snapshot, now) || !ContainsScope(membership.Scope, grant.Scope)) continue;
+            clauses.Add(new(grant.Id, membership.Id, snapshot.UserId, grant.Scope,
                 RequiredNodes(grant.Scope, snapshot.Directory).Concat(RequiredNodes(membership.Scope, snapshot.Directory)).Distinct().ToImmutableArray()));
         }
-        return clauses.Count == 0 ? Deny("permission_denied") : new(permission, actor.UserId, snapshot.GrantVersion,
-            clauses.ToImmutable(), requirement, snapshot.Directory);
+        return clauses.ToImmutable();
     }
+
+    /// <summary>An approved, current membership of the snapshot's own person in an active unit: the bound every grant needs.</summary>
+    public static bool IsMembershipEffective(Membership membership, AuthorizationSnapshot snapshot, DateTimeOffset now) =>
+        snapshot.Status == AuthorizationStatus.Active && membership.UserId == snapshot.UserId && membership.Id > 0 && membership.Version > 0 &&
+        membership.ApprovedBy > 0 && membership.ApprovedBy != membership.UserId &&
+        IsEffective(membership.Status, membership.EffectiveAt, membership.ExpiresAt, membership.RevokedAt, now) &&
+        IsScopeActive(membership.Scope, snapshot.Directory);
 
     public static AuthorizationDecision Authorize(ActorContext actor, AuthorizationSnapshot snapshot, string permission,
         ResourceScope resource, DateTimeOffset now, ApprovalRequest? approval = null)

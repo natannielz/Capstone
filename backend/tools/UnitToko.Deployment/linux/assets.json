@@ -1,0 +1,77 @@
+{
+  "formatVersion": 1,
+  "assets": [
+    {
+      "name": "python",
+      "url": "https://github.com/astral-sh/python-build-standalone/releases/download/20261215/cpython-3.12.16%2B20261215-x86_64-unknown-linux-gnu-install_only.tar.gz",
+      "size": 59846364,
+      "sha256": "bcf13b51a5db1de95ae4e72498c0d46f14dd79a7fee55b58cb7f4166687b9093",
+      "install": "tar-gz",
+      "to": "."
+    },
+    {
+      "name": "tesserocr",
+      "note": "The PyPI wheel bundles Tesseract 5.5.1; this one is built by .github/workflows/linux-ocr-wheel.yml against 5.5.3.",
+      "githubRun": "50252084990",
+      "artifact": "tesserocr-2.11.0-tesseract-5.5.3-cp312-manylinux_x86_64",
+      "file": "tesserocr-2.11.0-cp312-cp312-manylinux_2_27_x86_64.manylinux_2_28_x86_64.whl",
+      "size": 5503467,
+      "sha256": "0810b5deeb7e52c6737d3995ced25e0108184c132661ea86167a2d0e244e98d1",
+      "install": "wheel",
+      "to": "ocr-packages"
+    },
+    {
+      "name": "cysignals",
+      "url": "https://files.pythonhosted.org/packages/fc/4c/ef1a4d2a0383a3b258ee2d2c67acc3a31f57ea7ff219354f4d920aecd5c3/cysignals-1.12.6-cp312-cp312-manylinux2014_x86_64.manylinux_2_17_x86_64.manylinux_2_28_x86_64.whl",
+      "size": 270698,
+      "sha256": "26a79edceeee7d74609b0cc73b4c3d93301e488dca28b166b3667049a2ee559c",
+      "install": "wheel",
+      "to": "ocr-packages"
+    },
+    {
+      "name": "pillow",
+      "url": "https://files.pythonhosted.org/packages/84/21/a35af28dcc61f37ed850a2d64c65c701321dfbf25085e469d5559360cbbf/pillow-12.3.0-cp312-cp312-manylinux_2_27_x86_64.manylinux_2_28_x86_64.whl",
+      "size": 6940830,
+      "sha256": "78cb2c6865a35ab8ff8b75fd122f6033b92a62c82801110e48ddd6c936a45d91",
+      "install": "wheel",
+      "to": "pillow"
+    },
+    {
+      "name": "pypdfium2",
+      "url": "https://files.pythonhosted.org/packages/d3/7c/74a2fb48e5b0d2402d9ca64b39074c722d67e9a8a2c58449a843a8c2329a/pypdfium2-5.13.0-py3-none-manylinux_2_17_x86_64.manylinux2014_x86_64.whl",
+      "size": 3730077,
+      "sha256": "81df25c1ab4c13ff773102d3cbea1967511d079123b067fc077bd0c4d57d91d8",
+      "install": "wheel",
+      "to": "pdfium/packages",
+      "keepWheelIn": "pdfium"
+    },
+    {
+      "name": "eng.traineddata",
+      "url": "https://raw.githubusercontent.com/tesseract-ocr/tessdata_fast/87416418657359cb625c412a48b6e1d6d41c29bd/eng.traineddata",
+      "size": 4113088,
+      "sha256": "7d4322bd2a7749724879683fc3912cb542f19906c83bcc1a52132556427170b2",
+      "install": "file",
+      "to": "models/eng.traineddata"
+    },
+    {
+      "name": "ind.traineddata",
+      "url": "https://raw.githubusercontent.com/tesseract-ocr/tessdata_fast/87416418657359cb625c412a48b6e1d6d41c29bd/ind.traineddata",
+      "size": 1122661,
+      "sha256": "69786901da87ab8766c1ea7fbb10b28f2110c14da3f6c8f2735df131fba95d88",
+      "install": "file",
+      "to": "models/ind.traineddata"
+    },
+    {
+      "name": "ffmpeg",
+      "url": "https://github.com/BtbN/FFmpeg-Builds/releases/download/autobuild-2026-10-31-12-59/ffmpeg-n9.0.2-39-g7adfbe40dc-linux64-lgpl-9.0.tar.xz",
+      "size": 136027168,
+      "sha256": "6046d6731b26f58887e953561551d254a6eec9fbca4100dfeab56e19af8328d5",
+      "install": "tar-xz-strip1",
+      "to": "video",
+      "verify": [
+        { "path": "video/bin/ffmpeg", "sha256": "d372f20463a8ffb9eef1675242cdbf9aae19b647503b073fc9b5b1f42b91c94a" },
+        { "path": "video/bin/ffprobe", "sha256": "9a7f735d3df4f56dd8406cd7a03a227686bec55b1edc496c25bd8b1867e44498" }
+      ]
+    }
+  ]
+}

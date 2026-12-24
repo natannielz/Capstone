@@ -263,15 +263,9 @@ async function invoiceToPayment() {
     const text = (await region.locator('dl > div').filter({ has: region.page().locator('dt', { hasText: /^Jumlah transfer$/ }) }).locator('dd > span').first().innerText()).trim();
     assert.notEqual(text, 'Belum diketahui'); assert.match(text, /[0-9]/, 'The OCR panel reads an amount'); return text;
   };
-  // reopen: how the person gets the region back when the page closes it after a refused read (the review desk closes the submission).
-  const openOriginal = async (person, region, bytes, reopen = null) => {
-    let original;
-    // A read racing the page's automatic first reads on the same submission can meet version_conflict; only then the person asks again.
-    for (let attempt = 0; attempt < 3 && (!original || original.status() === 409 && (await original.json().catch(() => null))?.code === 'version_conflict'); attempt++) {
-      if (original && reopen) await reopen();
-      const response = person.page.waitForResponse(value => value.url().endsWith('/original/query'));
-      await region.getByRole('button', { name: 'Lihat bukti asli', exact: true }).click(); original = await response;
-    }
+  const openOriginal = async (person, region, bytes) => {
+    const response = person.page.waitForResponse(value => value.url().endsWith('/original/query'));
+    await region.getByRole('button', { name: 'Lihat bukti asli', exact: true }).click(); const original = await response;
     assert.equal(original.status(), 200); assert.match(original.headers()['cache-control'], /no-store/);
     assert.equal(createHash('sha256').update(await original.body()).digest('hex'), createHash('sha256').update(bytes).digest('hex'), 'The exact original is shown');
   };
@@ -376,27 +370,11 @@ async function invoiceToPayment() {
   });
   // F-007 maker/checker: keuangan-tagihan reads payment reviews to allocate, and is offered no verification of the submitted payment.
   const verificationControls = /^(Pilih penerimaan bank|Periksa keputusan verifikasi|Simpan verifikasi pembayaran)$/;
-  // The page's automatic first read of the verification can meet a concurrent read's version_conflict ("Data atau izin telah berubah").
-  // Only that refusal is asked again; any other failure of the read fails the step.
-  // since: the length of `responses` before the person opened the submission, so only this opening's reads count.
-  const reloadVerification = async (person, panel, shown, since) => {
-    const reads = () => responses.slice(since).filter(record => record.actor === person.id && /\/verification\/query$/.test(record.path));
-    for (let attempt = 0; attempt < 10; attempt++) {
-      if (await shown.waitFor({ timeout: 2000 }).then(() => true, () => false)) return;
-      for (const end = Date.now() + 30000; reads().length === 0 && Date.now() < end;) await new Promise(yes => setTimeout(yes, 100));
-      const last = reads().at(-1), seen = reads().length;
-      if (last?.status === 200) break; // the read answered: the panel must show it without asking again
-      assert.ok(last?.status === 409 && last.value?.code === 'version_conflict', 'Only a version_conflict verification read is retried: ' + JSON.stringify(last ? { status: last.status, code: last.value?.code } : null));
-      await panel.getByRole('button', { name: 'Muat ulang hasil verifikasi', exact: true }).click();
-      for (const end = Date.now() + 30000; reads().length === seen && Date.now() < end;) await new Promise(yes => setTimeout(yes, 100));
-    }
-    await shown.waitFor();
-  };
   await step('A13a0', 'keuangan-tagihan', 'opens the submitted payment and is offered no verification controls', async () => {
     await renew(keuangan); await keuangan.page.goto(origin.origin + '/billing/payment-reviews');
-    const since = responses.length; await keuangan.page.getByRole('button', { name: 'Periksa pengajuan ' + declarationId, exact: true }).click();
+    await keuangan.page.getByRole('button', { name: 'Periksa pengajuan ' + declarationId, exact: true }).click();
     const panel = keuangan.page.getByRole('region', { name: 'Verifikasi pembayaran', exact: true });
-    await reloadVerification(keuangan, panel, panel.getByText('Belum ada verifikasi pembayaran yang tersimpan.', { exact: true }), since);
+    await panel.getByText('Belum ada verifikasi pembayaran yang tersimpan.', { exact: true }).waitFor();
     await panel.getByText('Akun ini dapat membaca hasil; verifikasi memerlukan kewenangan tersendiri dan pemeriksa independen.', { exact: true }).waitFor();
     assert.equal(await keuangan.page.getByRole('button', { name: verificationControls }).count(), 0, 'keuangan-tagihan has no verification control');
     await capture(keuangan.page, 'A13-maker-no-verification');
@@ -406,9 +384,7 @@ async function invoiceToPayment() {
     await pemeriksa.page.goto(origin.origin + '/billing/payment-reviews'); await pemeriksa.page.getByRole('heading', { name: 'Pemeriksaan pembayaran', exact: true }).waitFor();
     await pemeriksa.page.getByRole('button', { name: 'Periksa pengajuan ' + declarationId, exact: true }).click();
     const review = pemeriksa.page.getByRole('region', { name: 'Rincian pengajuan pembayaran', exact: true }); await review.waitFor();
-    await openOriginal(pemeriksa, review, image, async () => {
-      await review.waitFor({ state: 'detached' }); await pemeriksa.page.getByRole('button', { name: 'Periksa pengajuan ' + declarationId, exact: true }).click(); await review.waitFor();
-    });
+    await openOriginal(pemeriksa, review, image);
     const original = review.getByRole('region', { name: 'Bukti asli untuk pemeriksaan', exact: true }); await original.getByRole('img').evaluate(element => element.decode());
     await capture(pemeriksa.page, 'A13-original'); await original.getByRole('button', { name: 'Tutup bukti', exact: true }).click();
     const ocr = review.getByRole('region', { name: 'Pembacaan bukti otomatis', exact: true });
@@ -449,9 +425,9 @@ async function invoiceToPayment() {
   await step('A13b', 'keuangan-tagihan', 'allocates the payment pemeriksa-pembayaran verified to the invoice', async () => {
     await paceApi(120); await renew(keuangan); assert.equal(await reachesFromWorkspace(keuangan, 'Pemeriksaan pembayaran'), '/billing/payment-reviews');
     const page = keuangan.page; await page.goto(origin.origin + '/billing/payment-reviews'); await page.getByRole('heading', { name: 'Pemeriksaan pembayaran', exact: true }).waitFor();
-    const since = responses.length; await page.getByRole('button', { name: 'Periksa pengajuan ' + declarationId, exact: true }).click();
+    await page.getByRole('button', { name: 'Periksa pengajuan ' + declarationId, exact: true }).click();
     const verification = page.getByRole('region', { name: 'Verifikasi pembayaran', exact: true });
-    await reloadVerification(keuangan, verification, verification.getByRole('heading', { name: 'Pembayaran terverifikasi', exact: true }), since);
+    await verification.getByRole('heading', { name: 'Pembayaran terverifikasi', exact: true }).waitFor();
     assert.equal(await page.getByRole('button', { name: verificationControls }).count(), 0, 'keuangan-tagihan still has no verification control');
     const panel = page.getByRole('region', { name: 'Alokasi pembayaran', exact: true });
     await panel.getByRole('button', { name: 'Muat saldo alokasi', exact: true }).click(); await panel.getByRole('heading', { name: 'Saldo dana dan tagihan', exact: true }).waitFor();
@@ -771,30 +747,30 @@ async function secondOrderAndStoreRejection() {
 }
 
 // F-013: the pilot's core journey, driven in the full release: compose and send a branch request, store accepts one and rejects another.
+async function composeBranchRequest(pemohon, note) {
+  await pemohon.page.goto(origin.origin + '/ordering/requests');
+  const tabs = pemohon.page.getByRole('group', { name: 'Bagian permintaan', exact: true });
+  await tabs.getByRole('button', { name: 'Buat permintaan', exact: true }).click();
+  const picker = pemohon.page.getByRole('region', { name: 'Pilih kemasan permintaan', exact: true });
+  await picker.getByRole('combobox').first().selectOption(journey.branch);
+  await picker.getByLabel('Cari nama atau kode kemasan', { exact: true }).fill(journey.skuCode);
+  await picker.getByRole('button', { name: 'Cari kemasan', exact: true }).click();
+  await picker.getByRole('button', { name: 'Pilih ' + journey.skuCode, exact: true }).click();
+  const chosen = pemohon.page.getByRole('region', { name: 'Periksa kemasan pilihan', exact: true });
+  await chosen.getByLabel('Jumlah kemasan', { exact: true }).fill('2'); await chosen.getByRole('button', { name: 'Tambahkan kemasan', exact: true }).click();
+  const contents = pemohon.page.getByRole('region', { name: 'Isi permintaan', exact: true });
+  await contents.getByLabel('Catatan kebutuhan (opsional)', { exact: true }).fill(note);
+  await contents.getByRole('button', { name: 'Tinjau permintaan', exact: true }).click();
+  const confirm = pemohon.page.getByRole('region', { name: 'Konfirmasi permintaan', exact: true }); await confirm.waitFor();
+  assert.ok(noPrice(await pemohon.page.locator('main').innerText()), 'A branch request shows no price');
+  await confirm.getByRole('button', { name: 'Konfirmasi ajukan permintaan', exact: true }).click();
+  const result = pemohon.page.getByRole('region', { name: 'Hasil permintaan', exact: true });
+  const heading = result.getByRole('heading', { name: /^PB-[0-9]{6,} tercatat$/ }); await heading.waitFor();
+  await result.getByText('Menunggu peninjauan', { exact: true }).waitFor();
+  return /PB-[0-9]{6,}/.exec(await heading.innerText())[0];
+}
 async function branchRequests() {
   const pemohon = await persona('pemohon'), peninjau = await persona('peninjau-toko');
-  async function compose(note) {
-    await pemohon.page.goto(origin.origin + '/ordering/requests');
-    const tabs = pemohon.page.getByRole('group', { name: 'Bagian permintaan', exact: true });
-    await tabs.getByRole('button', { name: 'Buat permintaan', exact: true }).click();
-    const picker = pemohon.page.getByRole('region', { name: 'Pilih kemasan permintaan', exact: true });
-    await picker.getByRole('combobox').first().selectOption(journey.branch);
-    await picker.getByLabel('Cari nama atau kode kemasan', { exact: true }).fill(journey.skuCode);
-    await picker.getByRole('button', { name: 'Cari kemasan', exact: true }).click();
-    await picker.getByRole('button', { name: 'Pilih ' + journey.skuCode, exact: true }).click();
-    const chosen = pemohon.page.getByRole('region', { name: 'Periksa kemasan pilihan', exact: true });
-    await chosen.getByLabel('Jumlah kemasan', { exact: true }).fill('2'); await chosen.getByRole('button', { name: 'Tambahkan kemasan', exact: true }).click();
-    const contents = pemohon.page.getByRole('region', { name: 'Isi permintaan', exact: true });
-    await contents.getByLabel('Catatan kebutuhan (opsional)', { exact: true }).fill(note);
-    await contents.getByRole('button', { name: 'Tinjau permintaan', exact: true }).click();
-    const confirm = pemohon.page.getByRole('region', { name: 'Konfirmasi permintaan', exact: true }); await confirm.waitFor();
-    assert.ok(noPrice(await pemohon.page.locator('main').innerText()), 'A branch request shows no price');
-    await confirm.getByRole('button', { name: 'Konfirmasi ajukan permintaan', exact: true }).click();
-    const result = pemohon.page.getByRole('region', { name: 'Hasil permintaan', exact: true });
-    const heading = result.getByRole('heading', { name: /^PB-[0-9]{6,} tercatat$/ }); await heading.waitFor();
-    await result.getByText('Menunggu peninjauan', { exact: true }).waitFor();
-    return /PB-[0-9]{6,}/.exec(await heading.innerText())[0];
-  }
   async function decide(number, accept) {
     await peninjau.page.goto(origin.origin + '/ordering/requests/incoming');
     await peninjau.page.getByRole('button', { name: 'Lihat ' + number, exact: true }).click();
@@ -807,7 +783,7 @@ async function branchRequests() {
   let first, second;
   await step('R1', 'pemohon', 'composes and sends a branch request and gets its number', async () => {
     assert.equal(await reachesFromWorkspace(pemohon, 'Permintaan saya'), '/ordering/requests');
-    first = await compose('Kebutuhan rapat cabang'); await capture(pemohon.page, 'R1-request-sent');
+    first = await composeBranchRequest(pemohon, 'Kebutuhan rapat cabang'); await capture(pemohon.page, 'R1-request-sent');
     console.log('GOLDEN_JOURNEY_NUMBER ' + JSON.stringify({ branchRequest: first }));
   });
   await step('R2', 'peninjau-toko', 'accepts the incoming request', async () => {
@@ -815,7 +791,7 @@ async function branchRequests() {
     await decide(first, true); await capture(peninjau.page, 'R2-accepted');
   });
   await step('R3', 'pemohon', 'sends a second request that the store rejects, and sees the reason', async () => {
-    second = await compose('Kebutuhan tambahan');
+    second = await composeBranchRequest(pemohon, 'Kebutuhan tambahan');
     await decide(second, false); await capture(peninjau.page, 'R3-rejected');
     await pemohon.page.goto(origin.origin + '/ordering/requests');
     await pemohon.page.getByRole('group', { name: 'Bagian permintaan', exact: true }).getByRole('button', { name: 'Riwayat permintaan', exact: true }).click();
@@ -826,6 +802,105 @@ async function branchRequests() {
     await detail.getByText('Diterima untuk diproses', { exact: false }).first().waitFor(); await capture(pemohon.page, 'R3-buyer-history');
   });
   return { first, second };
+}
+
+// J11: every staff role signs in to the same shell. Its home, sidebar and pages are read at phone, tablet and laptop width, and one
+// waiting order is found in "Pekerjaan saya", picked by its typed number and decided in the review panel.
+async function staffWorkspaces() {
+  const pemohon = await persona('pemohon'), penyetuju = await persona('penyetuju-cabang'), kepala = await persona('staf-store-head');
+  const roles = Object.keys(journey.tokens).filter(name => name.startsWith('staf-')), pagesSeen = new Map(), problems = [];
+  const queue = person => person.page.getByRole('list', { name: 'Pekerjaan yang menunggu', exact: true });
+  const home = async person => {
+    await renew(person); await person.page.goto(origin.origin + '/workspace');
+    await person.page.getByRole('heading', { name: 'Pekerjaan saya', level: 1, exact: true }).or(person.page.getByRole('heading', { name: 'Pekerjaan saya', exact: true })).first().waitFor();
+    await queue(person).or(person.page.getByText('Semua pekerjaan selesai', { exact: true })).first().waitFor();
+  };
+  const hrefs = locator => locator.evaluateAll(links => [...new Set(links.map(link => new URL(link.href).pathname))].sort());
+  let order, suborderId, request;
+  await step('W1', 'pemohon', 'an order and then a branch request start waiting', async () => {
+    await addToCart(pemohon, 'W1'); ({ order, suborderId } = await checkoutFromCart(pemohon, 'W1'));
+    request = await composeBranchRequest(pemohon, 'Kebutuhan cabang untuk antrean');
+  });
+  // The branch approver is a buyer, so they work from the store shell; the staff queue starts with the store head.
+  await step('W2', 'penyetuju-cabang', 'approves the branch spending so the order reaches the store', async () => {
+    await renew(penyetuju); await penyetuju.page.goto(origin.origin + '/ordering/reviews');
+    await penyetuju.page.getByRole('button', { name: 'Tinjau pesanan ' + order, exact: true }).click();
+    const panel = penyetuju.page.getByRole('region', { name: 'Tinjauan keputusan', exact: true });
+    await panel.getByLabel('Catatan peninjauan', { exact: true }).fill('Sesuai kebutuhan cabang');
+    await panel.getByRole('button', { name: 'Setujui belanja', exact: true }).click();
+    await panel.getByRole('button', { name: 'Konfirmasi persetujuan belanja', exact: true }).click();
+    await panel.getByText('Peninjauan selesai atau tidak ada cadangan yang dapat dibatalkan.', { exact: true }).waitFor();
+  });
+  await step('W3', 'kepala toko', 'sees the queues by earliest deadline first, then the longest waiting', async () => {
+    const reading = kepala.page.waitForResponse(response => new URL(response.url()).pathname === '/api/v1/work/summary/query' && response.status() === 200);
+    await home(kepala); const { items } = await (await reading).json();
+    const dated = items.filter(item => !item.unavailable && item.dueOn !== null), undated = items.filter(item => !item.unavailable && item.dueOn === null && item.oldestAt !== null);
+    assert.deepEqual(items.filter(item => item.unavailable).map(item => item.key), [], 'Every visible queue answers');
+    assert.ok(dated.length >= 2 && undated.length >= 2, 'Two queues with a deadline, and the order and ' + request + ' without: ' + JSON.stringify(items));
+    // The queue due sooner has waited the shortest, so the order differs from waiting order: the deadline decides.
+    assert.ok(Date.parse(dated[0].oldestAt) > Date.parse(dated[1].oldestAt) && dated[0].dueOn < dated[1].dueOn, 'The deadline order differs from the waiting order');
+    assert.deepEqual(items.map(item => item.key), [...dated, ...undated].map(item => item.key), 'Queues with a deadline come first, the rest follow');
+    assert.deepEqual(dated.map(item => item.dueOn), dated.map(item => item.dueOn).sort(), 'The earliest deadline comes first');
+    const waiting = undated.map(item => Date.parse(item.oldestAt));
+    assert.deepEqual(waiting, [...waiting].sort((left, right) => left - right), 'Without a deadline the longest waiting work comes first');
+    const shown = await queue(kepala).getByRole('link').evaluateAll(links => links.map(link => new URL(link.href).pathname));
+    assert.deepEqual(shown, items.map(item => item.href), 'The screen shows the queues in the same order');
+    const text = await queue(kepala).innerText();
+    assert.match(text, /Tenggat \d+ \w+ \d{4}, terlambat 2 hari/, 'Lateness is written in words'); assert.match(text, /Tenggat \d+ \w+ \d{4}, sisa 9 hari/); assert.doesNotMatch(text, /\b(orders|finance|fulfillment|probe)\b/, 'No English area names on the tiles');
+    await capture(kepala.page, 'W3-queue'); await kepala.page.setViewportSize({ width: 390, height: 844 }); await capture(kepala.page, 'W3-queue-phone');
+    await kepala.page.setViewportSize({ width: 1280, height: 900 });
+  });
+  await step('W4', 'kepala toko', 'opens the order from Pekerjaan saya, picks it by number and confirms inside the review panel', async () => {
+    const reviews = queue(kepala).locator('a[href="/ordering/reviews"]'); await reviews.click(); await kepala.page.waitForURL(url => url.pathname === '/ordering/reviews');
+    await kepala.page.getByRole('button', { name: 'Tinjau pesanan ' + order + ' / ' + suborderId, exact: true }).click();
+    const panel = kepala.page.getByRole('region', { name: 'Tinjauan keputusan', exact: true });
+    await panel.getByLabel('Catatan peninjauan', { exact: true }).fill('Toko menerima pesanan cabang');
+    await panel.getByRole('button', { name: 'Terima pesanan toko', exact: true }).click();
+    assert.equal(await kepala.page.getByRole('dialog').count(), 0, 'The review panel itself is the confirmation, no second dialog');
+    await capture(kepala.page, 'W4-review-panel'); await panel.getByRole('button', { name: 'Konfirmasi penerimaan toko', exact: true }).click();
+    await panel.getByText('Bagian pesanan ini sudah diterima toko.', { exact: true }).waitFor();
+    await home(kepala); assert.equal(await reviews.count(), 0, 'Handled work leaves the queue');
+  });
+  await step('W5', 'semua peran staf', 'the home and the sidebar offer the same pages, and the phone menu works by keyboard', async () => {
+    for (const name of roles) {
+      const person = name === kepala.name ? kepala : await persona(name); await paceApi(40); await home(person);
+      // Long lists are folded, so read the links themselves instead of only the visible ones.
+      const links = person.page.locator('nav[aria-label="Ruang kerja akun"] a'); await links.first().waitFor({ state: 'attached' });
+      const directory = await hrefs(links); let sidebar = [];
+      // The sidebar reads the account on its own and fills in a moment later than the page.
+      for (const end = Date.now() + 15000; Date.now() < end && !directory.every(href => sidebar.includes(href)); await new Promise(yes => setTimeout(yes, 100)))
+        sidebar = await hrefs(person.page.locator('nav[aria-label="Ruang kerja"] a'));
+      assert.ok(directory.length > 0, name + ' has work pages');
+      assert.deepEqual(directory.filter(href => !sidebar.includes(href)), [], name + ': every page on the home is in the sidebar');
+      await person.page.setViewportSize({ width: 390, height: 844 });
+      const menu = person.page.getByRole('button', { name: 'Buka menu ruang kerja', exact: true }); await menu.focus(); await person.page.keyboard.press('Enter');
+      const sheet = person.page.getByRole('dialog'); await sheet.waitFor(); await person.page.keyboard.press('Escape'); await sheet.waitFor({ state: 'hidden' });
+      assert.equal(await menu.evaluate(node => node === document.activeElement), true, name + ': closing the menu returns the focus');
+      if (name === kepala.name) await capture(person.page, 'W5-home-phone');
+      for (const href of directory) if (!pagesSeen.has(href)) pagesSeen.set(href, person);
+    }
+  });
+  await step('W6', 'semua peran staf', 'every staff page opens, fits 390, 768 and 1280 px, and shows dates and money one way', async () => {
+    for (const [href, person] of pagesSeen) {
+      await paceApi(40); await renew(person); await person.page.setViewportSize({ width: 390, height: 844 });
+      await person.page.goto(origin.origin + href); await person.page.locator('main h1').first().waitFor(); await person.page.waitForLoadState('networkidle');
+      const landed = new URL(person.page.url()).pathname; if (landed !== href) problems.push(href + ' went to ' + landed);
+      if (await person.page.locator('main h1').count() !== 1) problems.push(href + ' needs exactly one h1');
+      for (const kind of ['denied', 'error']) if (await person.page.locator('main .state-view[data-kind="' + kind + '"]').count()) problems.push(href + ' (' + person.name + ') shows ' + kind);
+      for (const width of [390, 768, 1280]) {
+        await person.page.setViewportSize({ width, height: 900 });
+        const wide = await person.page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+        if (wide > 0) problems.push(href + ' scrolls sideways by ' + wide + ' px at ' + width);
+      }
+      const text = await person.page.locator('main').innerText();
+      if (/[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:/.test(text)) problems.push(href + ' shows a raw timestamp');
+      if (/Rp\s[0-9]/.test(text) || /Rp[0-9.]+(?![0-9.]*,[0-9]{2})(?![0-9.])/.test(text)) problems.push(href + ' shows money in another form');
+      for (let press = 0; press < 4; press++) await person.page.keyboard.press('Tab');
+      if (await person.page.evaluate(() => document.activeElement === document.body || document.activeElement === null)) problems.push(href + ' cannot be reached by keyboard');
+    }
+    assert.deepEqual(problems, []);
+  });
+  return { order, request, roles: roles.length, pages: pagesSeen.size };
 }
 
 try {
@@ -845,6 +920,7 @@ try {
   const stages = { 'order-to-receipt': [orderToReceipt, 'GOLDEN_JOURNEY_ORDER_TO_RECEIPT_PASS'],
     'invoice-to-payment': [invoiceToPayment, 'GOLDEN_JOURNEY_INVOICE_TO_PAYMENT_PASS'],
     'procurement-to-receipt': [procurementToReceipt, 'GOLDEN_JOURNEY_PROCUREMENT_TO_RECEIPT_PASS'],
+    'staff-workspaces': [staffWorkspaces, 'FUNCTION_GAP_STAFF_WORKSPACES_PASS'],
     'branch-requests': [branchRequests, 'FUNCTION_GAP_BRANCH_REQUESTS_PASS'],
     'cart-and-cancellation': [cartAndCancellation, 'FUNCTION_GAP_CART_AND_CANCELLATION_PASS'],
     'second-order-store-rejection': [secondOrderAndStoreRejection, 'FUNCTION_GAP_SECOND_ORDER_STORE_REJECTION_PASS'] };

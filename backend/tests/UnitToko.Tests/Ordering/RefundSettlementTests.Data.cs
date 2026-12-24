@@ -96,7 +96,7 @@ public sealed partial class RefundSettlementTests
             var bytes = BankStatementTestData.Original(transactionId, amount.ToString("0.00", System.Globalization.CultureInfo.InvariantCulture));
             var csv = Encoding.UTF8.GetString(bytes).Replace("2026-09-27", Payout.Input.TransferDate.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture), StringComparison.Ordinal);
             if (!credit) csv = csv.Replace(",C,", ",D,", StringComparison.Ordinal);
-            return (await Bank.Statements.StageAsync(key, Encoding.UTF8.GetBytes(csv), "synthetic-actual-settlement.csv"))["importId"].AsInt64;
+            return (await Bank.Statements.StageApprovedAsync(key, Encoding.UTF8.GetBytes(csv), "synthetic-actual-settlement.csv"))["importId"].AsInt64;
         }
         // Keep original finance/stock/source hashes. Settlement may change only its
         // receipt chain head and introduce its one outgoing accounting event.

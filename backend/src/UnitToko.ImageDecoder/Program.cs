@@ -6,8 +6,8 @@ using UnitToko.ImageDecoder;
 // Private stdin only. This executable has no Mongo, storage, credential, file-output or network API.
 // Its caller must create it inside the enforced job before it receives any untrusted input.
 try {
-    if (!OperatingSystem.IsWindows() || args.Length != 4) throw new InvalidDataException();
-    ProcessConfinement.RequireBoundedJob();
+    if (!(OperatingSystem.IsWindows() || OperatingSystem.IsLinux()) || args.Length != 4) throw new InvalidDataException();
+    if (OperatingSystem.IsWindows()) ProcessConfinement.RequireBoundedJob(); else LinuxConfinement.RequireBoundedGroup();
     var maximumBytes = int.Parse(args[0], CultureInfo.InvariantCulture);
     var maximumWidth = int.Parse(args[1], CultureInfo.InvariantCulture);
     var maximumHeight = int.Parse(args[2], CultureInfo.InvariantCulture);

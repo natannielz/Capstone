@@ -2,10 +2,10 @@ using System.ComponentModel;
 using System.Diagnostics;
 using System.Runtime.InteropServices;
 using System.Runtime.Versioning;
-using System.Security.Cryptography;
 using System.Text;
 using Microsoft.Win32.SafeHandles;
 using UnitToko.Platform.Storage;
+using static UnitToko.Platform.DocumentProcessing.BoundedProcess;
 
 namespace UnitToko.Platform.DocumentProcessing;
 
@@ -174,29 +174,11 @@ internal static class WindowsBoundedProcess
             }
         }
     }
-    private static async Task<(long Length, string Hash)> SendAsync(Stream pipe, Stream source, long maximum, CancellationToken ct) {
-        try {
-            using var digest = IncrementalHash.CreateHash(HashAlgorithmName.SHA256); var bytes = new byte[65536]; long total = 0;
-            while (true) {
-                var read = await source.ReadAsync(bytes.AsMemory(0, (int)Math.Min(bytes.Length, maximum - total + 1)), ct);
-                if (read == 0) break; total += read;
-                if (total > maximum) throw new InputLimitException();
-                digest.AppendData(bytes, 0, read); await pipe.WriteAsync(bytes.AsMemory(0, read), ct);
-            }
-            await pipe.FlushAsync(ct); return (total, Convert.ToHexString(digest.GetHashAndReset()).ToLowerInvariant());
-        } finally { pipe.Dispose(); }
-    }
-    private static async Task<string> ReadBoundedAsync(Stream stream, int maximum, CancellationToken ct) {
-        var bytes = new byte[maximum + 1]; var total = 0;
-        while (total < bytes.Length) { var read = await stream.ReadAsync(bytes.AsMemory(total), ct); if (read == 0) return new UTF8Encoding(false, true).GetString(bytes, 0, total); total += read; }
-        throw new InvalidDataException("Decoder output exceeded its envelope");
-    }
     private static string Quote(string value) {
         if (value.Any(c => c == '"' || char.IsControl(c)) || value.EndsWith('\\')) throw new ArgumentException("Invalid decoder process argument");
         return '"' + value + '"';
     }
     private static void Check(bool success) { if (!success) throw new Win32Exception(Marshal.GetLastWin32Error()); }
-    private sealed class InputLimitException : IOException;
     [StructLayout(LayoutKind.Sequential)] private struct SecurityAttributes { public int Size; public nint Descriptor; [MarshalAs(UnmanagedType.Bool)] public bool Inherit; }
     [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)] private struct StartupInfo {
         public int Size; public nint Reserved; public nint Desktop; public nint Title; public uint X, Y, XSize, YSize, XCount, YCount, Fill, Flags; public ushort Show, ReservedSize;

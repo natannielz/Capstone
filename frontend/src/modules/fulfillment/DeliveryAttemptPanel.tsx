@@ -7,6 +7,7 @@ import { submitTrackedRequest } from '../administration/operation-journal';
 import { createDeliveryAttemptGateway, deliveryOutcomes, jakartaVisitInput, jakartaVisitTime, prepareDeliveryAttempt, type DeliveryHistory, type DeliveryPreview } from './delivery-attempt-client';
 import common from '../administration/access.module.css';
 import { dateTimeFormatter } from '@/lib/format';
+import { MoreText } from "@/components/workspace-kit/more-text";
 
 export const visitTime = (value: string) => dateTimeFormatter.format(new Date(value));
 function message(error: unknown) {
@@ -47,7 +48,7 @@ export function DeliveryAttemptPanel({ actorId, shipmentId, canRecord, current, 
     finally { pending.current = false; if (alive.current) { setBusy(false); onBusyChange(false); recovery.refresh(); } }
   }
   return <section className={common.accountSection} aria-label="Upaya pengiriman" aria-busy={busy}><h3>Upaya pengiriman</h3>
-    <p>Catat kunjungan yang belum menyelesaikan serah terima. Penerimaan barang tetap memerlukan konfirmasi penerima.</p>
+    <MoreText>Catat kunjungan yang belum menyelesaikan serah terima. Penerimaan barang tetap memerlukan konfirmasi penerima.</MoreText>
     {error !== null && <p role="alert">{message(error)}</p>}{busy && <p role="status">Memuat riwayat kunjungan…</p>}
     {offline && <p role="status">Koneksi terputus. Catatan belum dikirim; sambungkan kembali sebelum menyimpan.</p>}
     {saved && <p role="status">Upaya pengiriman tersimpan. QR sebelumnya yang masih berlaku telah dicabut.</p>}

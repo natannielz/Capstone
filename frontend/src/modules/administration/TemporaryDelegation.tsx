@@ -7,11 +7,11 @@ import {createIdentityGateway} from '../identity/identity-client';
 import {IdentityFailure, sessionTiming, stepUpFields, type IdentitySession} from '../identity/identity-workflow';
 import {ProtectedNavigationForm} from '../identity/ProtectedNavigationForm';
 import {describeScope} from '../organizations/access-scope';
-import {createAccessGateway, type AccessSubject} from './access-client';
+import {createAccessGateway} from './access-client';
 import {AccessFailure} from './workflow';
 import {AdministrationNavigation} from './AdministrationNavigation';
 import {permissionLabel} from './permission-labels';
-import {createDelegationGateway, parseDelegationCommand, type DelegationCommand, type DelegationItem, type DelegationSource} from './delegation-client';
+import {createDelegationGateway, parseDelegationCommand, type DelegationCommand, type DelegationItem, type DelegationRecipient, type DelegationSource} from './delegation-client';
 import {DelegationJournal, delegationJournalPrefix, type DelegationAction, type DelegationReference} from './delegation-journal';
 import styles from './access.module.css';
 import { formatDateTime } from '@/lib/format';
@@ -22,6 +22,7 @@ import { DataList } from '@/components/workspace-kit/data-list';
 import { Field } from '@/components/workspace-kit/field';
 import { Badge } from '@/components/workspace-kit/badge';
 import { Button } from '@/components/workspace-kit/button';
+import { MoreText } from "@/components/workspace-kit/more-text";
 
 const path = '/administration/delegations';
 const names: Record<DelegationAction, string> = {propose: 'Ajukan delegasi', approve: 'Setujui delegasi', revoke: 'Hentikan delegasi', handover: 'Catat serah-terima'};
@@ -73,12 +74,12 @@ export function TemporaryDelegation() {
 }
 
 function Desk({account, refreshSession, header, alert}: {account: Account; refreshSession: () => void; header: (actions?: ReactNode) => ReactNode; alert: string | null}) {
-  const [gateway] = useState(createDelegationGateway), [access] = useState(createAccessGateway), [journal] = useState(() => new DelegationJournal(() => window.localStorage));
+  const [gateway] = useState(createDelegationGateway), [journal] = useState(() => new DelegationJournal(() => window.localStorage));
   const alive = useRef(true), epoch = useRef(0), confirmRegion = useRef<HTMLElement>(null);
   const [items, setItems] = useState<DelegationItem[]>([]), [sources, setSources] = useState<DelegationSource[]>([]), [cursors, setCursors] = useState<(string | null)[]>([null]), [next, setNext] = useState<string | null>(null);
   const [detail, setDetail] = useState<Awaited<ReturnType<typeof gateway.detail>> | null>(null), [busy, setBusy] = useState(true), [error, setError] = useState<unknown>(null), [notice, setNotice] = useState('');
   const [pending, setPending] = useState<DelegationReference[]>([]), [storageBlocked, setStorageBlocked] = useState(false), [reload, setReload] = useState(0);
-  const [sourceId, setSourceId] = useState(''), [beneficiaryId, setBeneficiaryId] = useState(''), [subject, setSubject] = useState<AccessSubject | null>(null), [membershipId, setMembershipId] = useState('');
+  const [sourceId, setSourceId] = useState(''), [recipientEmail, setRecipientEmail] = useState(''), [recipient, setRecipient] = useState<DelegationRecipient | null>(null), [recipientMissing, setRecipientMissing] = useState(false), [membershipId, setMembershipId] = useState('');
   const [permissions, setPermissions] = useState<string[]>([]), [effective, setEffective] = useState(''), [expiry, setExpiry] = useState(''), [reason, setReason] = useState('');
   const [review, setReview] = useState<DelegationCommand | null>(null), [accepted, setAccepted] = useState(false);
   // A failed list read is the queue's own error state; a failed command keeps the page alert (U-037: one state per region).
@@ -92,7 +93,7 @@ function Desk({account, refreshSession, header, alert}: {account: Account; refre
     alive.current = true; const lifecycle = epoch;
     const changed = (event: StorageEvent) => {
       if (event.storageArea === window.localStorage && (event.key === null || event.key.startsWith(delegationJournalPrefix(account.actorId)))) {
-        epoch.current++; setBusy(true); clearReview(); setDetail(null); setSubject(null); setMembershipId(''); setSourceId(''); setPermissions([]); setEffective(''); setExpiry(''); setReason('');
+        epoch.current++; setBusy(true); clearReview(); setDetail(null); setRecipient(null); setRecipientMissing(false); setMembershipId(''); setSourceId(''); setPermissions([]); setEffective(''); setExpiry(''); setReason('');
         try {readJournal(); setNotice('Catatan operasi berubah di tab lain. Data akan dimuat kembali.'); setReload(x => x + 1);} catch { /* Keep the storage refusal visible. */ }
       }
     };
@@ -115,17 +116,17 @@ function Desk({account, refreshSession, header, alert}: {account: Account; refre
     catch (failure) {if (alive.current && version === epoch.current) setError(failure);} finally {if (alive.current && version === epoch.current) setBusy(false);}
   }
   async function lookup() {
-    if (locked || !/^[1-9][0-9]{0,18}$/.test(beneficiaryId) || beneficiaryId === account.actorId) return;
-    const version = ++epoch.current; setBusy(true); setSubject(null); setMembershipId(''); clearReview();
-    try {const value = await access.subject(beneficiaryId, account.actorId); if (context(version).isCurrent()) setSubject(value);}
+    if (locked || !source || !recipientEmail.includes('@')) return;
+    const version = ++epoch.current; setBusy(true); setRecipient(null); setRecipientMissing(false); setMembershipId(''); clearReview();
+    try {const value = await gateway.recipient(source.id, recipientEmail.trim(), context(version)); if (context(version).isCurrent()) {setRecipient(value); setRecipientMissing(value === null);}}
     catch (failure) {if (alive.current && version === epoch.current) setError(failure);} finally {if (alive.current && version === epoch.current) setBusy(false);}
   }
   function preview(action: DelegationAction) {
     if (locked) return;
     try {
       if (readJournal().length !== 0) return;
-      const request = action === 'propose' && source && subject && subject.status === 'active' ? {
-        sourceGrantId: source.id, sourceVersion: source.version, beneficiaryUserId: subject.userId, beneficiaryMembershipId: membershipId,
+      const request = action === 'propose' && source && recipient ? {
+        sourceGrantId: source.id, sourceVersion: source.version, beneficiaryUserId: recipient.userId, beneficiaryMembershipId: membershipId,
         scope: source.scope, permissions: [...permissions].sort(), effectiveAt: utcFromWib(effective), expiresAt: utcFromWib(expiry),
       } : null;
       const value = parseDelegationCommand({action, id: action === 'propose' ? null : detail?.item.id, revision: action === 'propose' ? '0' : detail?.item.revision, request, reason: reason.trim()});
@@ -180,18 +181,20 @@ function Desk({account, refreshSession, header, alert}: {account: Account; refre
           error={readFailed ? { message: message(error), onRetry: () => {setBusy(true); setReload(x => x + 1);} } : undefined}
           empty={{ title: 'Belum ada catatan pada halaman ini.' }} selectedKey={detail?.item.id ?? null} onSelect={row => void select(row.id)}
           renderTitle={row => <>Delegasi {row.id}</>} renderBadge={row => <Badge status={states[row.status]} />}
-          renderMeta={row => <>Penerima {row.request.beneficiaryUserId} · {row.sourceState === 'current' ? 'sumber berlaku' : 'sumber tidak tersedia'}</>}
+          renderMeta={row => <>Penerima {row.beneficiaryName ?? 'Akun tanpa nama'} · {row.sourceState === 'current' ? 'sumber berlaku' : 'sumber tidak tersedia'}</>}
           pagination={{ start: (cursors.length - 1) * 25 + 1, end: (cursors.length - 1) * 25 + items.length, hasPrevious: cursors.length > 1, hasNext: next !== null, disabled: locked || review !== null,
             onPrevious: () => {setBusy(true); setDetail(null); setCursors(v => v.slice(0, -1));}, onNext: () => {setBusy(true); setDetail(null); setCursors(v => [...v, next]);} }} />
       </Section>
       <div className="ui-stack">
         {canPropose && <Section title="Ajukan delegasi sementara" label="Pengajuan delegasi">
           <div className="ui-form"><fieldset disabled={locked || review !== null}>
-            <Field id="delegation-source" label="Akses sumber"><select value={sourceId} onChange={event => {setSourceId(event.target.value); setPermissions([]);}}><option value="">Pilih akses sumber</option>{sources.map(row => <option key={row.id} value={row.id}>{row.id} · {describeScope(row.scope)}</option>)}</select></Field>
-            {!sources.length && <p>Tidak ada izin sumber milik akun ini yang dapat didelegasikan. Izin yang belum ditetapkan sebagai dapat didelegasikan tidak ditambahkan otomatis.</p>}
-            <Field id="delegation-beneficiary" label="Nomor akun penerima" width="search"><input value={beneficiaryId} onChange={event => {setBeneficiaryId(event.target.value); setSubject(null); setMembershipId('');}} inputMode="numeric" /></Field>
-            <Button variant="secondary" type="button" onClick={() => void lookup()}>Periksa penerima</Button>
-            <Field id="delegation-membership" label="Keanggotaan penerima"><select value={membershipId} onChange={event => setMembershipId(event.target.value)}><option value="">Pilih keanggotaan aktif</option>{subject?.memberships.filter(row => row.status === 'active').map(row => <option key={row.id} value={row.id}>{row.id} · {describeScope(row.scope)}</option>)}</select></Field>
+            <Field id="delegation-source" label="Akses sumber"><select value={sourceId} onChange={event => {setSourceId(event.target.value); setPermissions([]); setRecipient(null); setRecipientMissing(false); setMembershipId('');}}><option value="">Pilih akses sumber</option>{sources.map(row => <option key={row.id} value={row.id}>{row.scopeName ?? describeScope(row.scope)}</option>)}</select></Field>
+            {!sources.length && <MoreText>Tidak ada izin sumber milik akun ini yang dapat didelegasikan. Izin yang belum ditetapkan sebagai dapat didelegasikan tidak ditambahkan otomatis.</MoreText>}
+            <Field id="delegation-beneficiary" label="Email kerja penerima" width="search" help="Tulis email kerja lengkap. Demi privasi, daftar orang tidak ditampilkan."><input type="email" value={recipientEmail} onChange={event => {setRecipientEmail(event.target.value); setRecipient(null); setRecipientMissing(false); setMembershipId('');}} autoComplete="off" maxLength={254} /></Field>
+            <Button variant="secondary" type="button" disabled={!source || !recipientEmail.includes('@')} onClick={() => void lookup()}>Periksa penerima</Button>
+            {recipient && <p role="status"><strong>{recipient.displayName ?? 'Nama belum ditetapkan'}</strong> · {recipient.maskedEmail}</p>}
+            {recipientMissing && <p role="status" className={styles.help}>Penerima tidak dapat dipilih. Pastikan emailnya benar dan orang tersebut anggota unit yang sama dengan akses sumber.</p>}
+            <Field id="delegation-membership" label="Keanggotaan penerima"><select value={membershipId} onChange={event => setMembershipId(event.target.value)}><option value="">Pilih keanggotaan aktif</option>{recipient?.memberships.map(row => <option key={row.id} value={row.id}>{row.scopeName ?? describeScope(row.scope)}</option>)}</select></Field>
             {source && <fieldset className={styles.choiceGroup}><legend>Izin yang didelegasikan</legend>{source.permissions.map(permission => <label key={permission} className={styles.checkbox}><input type="checkbox" checked={permissions.includes(permission)} onChange={event => setPermissions(rows => event.target.checked ? [...rows, permission] : rows.filter(p => p !== permission))} />{permissionLabel(permission)}</label>)}</fieldset>}
             <div className={styles.twoFields}><Field id="delegation-effective" label="Mulai berlaku (WIB)"><input type="datetime-local" value={effective} onChange={event => setEffective(event.target.value)} /></Field><Field id="delegation-expiry" label="Berakhir (WIB)"><input type="datetime-local" value={expiry} onChange={event => setExpiry(event.target.value)} /></Field></div>
             {source?.expiresAt && <p className={styles.help}>Izin sumber berakhir {formatDateTime(source.expiresAt)}.</p>}
@@ -200,15 +203,15 @@ function Desk({account, refreshSession, header, alert}: {account: Account; refre
           </fieldset></div>
         </Section>}
         {detail && <Section title={'Delegasi ' + detail.item.id} label="Rincian delegasi" description={<>{states[detail.item.status]} · {detail.item.sourceState === 'current' ? 'Sumber masih berlaku' : 'Sumber tidak tersedia; akses turunan tidak diberikan'}</>}>
-          <p>{describeScope(detail.item.request.scope)}</p><p>Pemberi {detail.item.sourceUserId} · penerima {detail.item.request.beneficiaryUserId} · penyetuju {detail.item.approvedBy ?? 'belum ada'}</p>
+          <p>{describeScope(detail.item.request.scope)}</p><p>Pemberi {detail.item.sourceUserName ?? 'Akun tanpa nama'} · penerima {detail.item.beneficiaryName ?? 'Akun tanpa nama'} · penyetuju {detail.item.approvedBy === null ? 'belum ada' : detail.item.approvedByName ?? 'Akun tanpa nama'}</p>
           <p>{formatDateTime(detail.item.request.effectiveAt)} sampai {formatDateTime(detail.item.request.expiresAt)}</p>
           <ul>{detail.item.request.permissions.map(permission => <li key={permission}>{permissionLabel(permission)}</li>)}</ul><p className={styles.preserve}>{detail.item.reason}</p>
           <Field id="delegation-decision-reason" label="Alasan keputusan atau catatan serah-terima"><textarea disabled={locked || review !== null} value={reason} maxLength={1000} onChange={event => setReason(event.target.value)} /></Field>
           <div className="ui-actions">{detail.item.allowedActions.map(action => <Button key={action} type="button" variant="secondary" disabled={locked || review !== null} onClick={() => preview(action)}>Tinjau: {names[action]}</Button>)}</div>
-          <h3>Riwayat delegasi</h3><ol className={styles.historyList}>{detail.history.map(row => <li key={row.id}><strong>{names[row.action]}</strong><p>Akun {row.actorId} · revisi {row.revision}</p><p className={styles.preserve}>{row.reason}</p></li>)}</ol>
+          <h3>Riwayat delegasi</h3><ol className={styles.historyList}>{detail.history.map(row => <li key={row.id}><strong>{names[row.action]}</strong><p>{row.actorName ?? 'Akun tanpa nama'} · revisi {row.revision}</p><p className={styles.preserve}>{row.reason}</p></li>)}</ol>
         </Section>}
         {review && <section ref={confirmRegion} tabIndex={-1} className="ui-section" aria-label="Konfirmasi delegasi"><h2>{names[review.action]}</h2>
-          {review.request ? <><p>Penerima {review.request.beneficiaryUserId} · keanggotaan {review.request.beneficiaryMembershipId}</p><p>{describeScope(review.request.scope)}</p>
+          {review.request ? <><p>Penerima {recipient?.displayName ?? recipient?.maskedEmail ?? 'yang dipilih'} · {recipient?.memberships.find(row => row.id === review.request?.beneficiaryMembershipId)?.scopeName ?? describeScope(review.request.scope)}</p><p>{describeScope(review.request.scope)}</p>
             <p>{formatDateTime(review.request.effectiveAt)} sampai {formatDateTime(review.request.expiresAt)}</p>
             <ul>{review.request.permissions.map(permission => <li key={permission}>{permissionLabel(permission)}</li>)}</ul></> : <p>Delegasi {review.id} · revisi {review.revision}</p>}
           <p className={styles.preserve}>{review.reason}</p><p>Catatan ini tidak memindahkan tugas operasional atau menggantikan persetujuan orang yang berbeda.</p>
