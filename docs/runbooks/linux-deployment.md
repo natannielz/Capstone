@@ -1,6 +1,6 @@
 # Deploy ke server Linux (Ubuntu 24.04)
 
-Status per 24 Desember 2026: terpasang di VPS pemilik, `https://unittoko.222.167.203.79.sslip.io`, dengan profil `full` (API dan worker dari commit `28147701`). Login Auth0 aktif, unggah bukti dan OCR dimatikan, database baru berisi dua undangan admin pertama. Ini bukan penerimaan produksi.
+Status per 29 Desember 2026: terpasang di VPS pemilik, `https://unittoko.222.167.203.79.sslip.io`, dengan profil `full` (API dan worker dari commit `28147701`). Login Auth0 aktif, unggah bukti dan OCR dimatikan, database baru berisi dua akun admin pertama (pemilik dan penyetuju). Ini bukan penerimaan produksi.
 
 Berkas sumbernya ada di [backend/tools/UnitToko.Deployment/linux](../../backend/tools/UnitToko.Deployment/linux). Server ini dipakai bersama layanan lain; jangan mengubah layanan atau situs yang bukan milik Unit Toko.
 
@@ -111,6 +111,6 @@ Jalankan sebagai `unittoko` (bukan root) supaya berkas kunci identitas tetap mil
 
 ## Yang belum
 
-- **Login:** Auth0 aktif dan dua undangan admin pertama sudah dibuat; login pertama kedua orang itu belum diuji.
+- **Pengajuan akses:** pemilik dan penyetuju sudah login dengan undangan dan OTP (29 Desember 2026), tetapi satu pengajuan akses dan persetujuannya di server ini belum dicoba.
 - **Bukti dan OCR:** kode Linux sudah lulus tes di CI, tetapi belum dinyalakan di server ini (butuh aset terkunci, ClamAV dan konfigurasi `Evidence:*`).
 - **Cadangan `/var/lib/unittoko`:** folder bukti dan kunci identitas belum ikut dicadangkan; baru MongoDB (lihat bagian Cadangan).
