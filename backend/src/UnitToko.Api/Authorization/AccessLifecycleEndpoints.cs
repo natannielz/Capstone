@@ -11,7 +11,7 @@ public sealed record AccessHistoryQueryDto([property: JsonRequired] string Purpo
 public sealed record AccessHistoryPageDto(string Total, AccessHistoryEntryDto[] Items);
 public sealed record AccessHistoryEntryDto(LongId Id, string Operation, LongId ActorId, LongId SubjectId,
     AccessScopeDto? Scope, DateTimeOffset CreatedAt, string Reason, LongId? ResourceId,
-    string? BeforeVersion, string? AfterVersion, string? Status);
+    string? BeforeVersion, string? AfterVersion, string? Status, string? ActorName, string? SubjectName, string? ScopeName);
 public sealed record OperationLookupDto([property: JsonRequired] string Operation,
     [property: JsonRequired] string Key, [property: JsonRequired] string Purpose);
 public sealed record OperationResolveDto([property: JsonRequired] string Operation, [property: JsonRequired] string Reason);
@@ -37,7 +37,8 @@ public static partial class AccessEndpoints
                     item.Scope is null ? null : AccessScopeDto.From(item.Scope), item.CreatedAt, item.Reason,
                     item.ResourceId.HasValue ? new LongId(item.ResourceId.Value) : null,
                     item.BeforeVersion.HasValue ? AccessResponses.Version(item.BeforeVersion.Value) : null,
-                    item.AfterVersion.HasValue ? AccessResponses.Version(item.AfterVersion.Value) : null, item.Status)).ToArray()));
+                    item.AfterVersion.HasValue ? AccessResponses.Version(item.AfterVersion.Value) : null, item.Status,
+                    item.ActorName, item.SubjectName, item.ScopeName)).ToArray()));
         }).WithName("AccessHistory");
 
         group.MapPost("/operations/lookup", async (OperationLookupDto request, HttpContext http,

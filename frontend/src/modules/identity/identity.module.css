@@ -90,6 +90,8 @@
   .page h1:where(:not([data-kit], [data-kit] *)), .accountHeader h1 { font-size: 24px; line-height: 30px; }
   .page h2:where(:not([data-kit], [data-kit] *)) { font-size: 18px; line-height: 26px; }
   .card { padding: var(--space-4); }
+  .facts { gap: var(--space-2); }
+  .facts > div { grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); align-items: baseline; gap: var(--space-3); }
   .page :is(.primary, .secondary) { width: 100%; }
  
  

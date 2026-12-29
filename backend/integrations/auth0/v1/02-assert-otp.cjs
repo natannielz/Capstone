@@ -6,7 +6,7 @@ exports.onExecutePostLogin = async (event, api) => {
   const secrets = event.secrets || {};
   if (!secrets.UNIT_TOKO_CLIENT_ID || event.client?.client_id !== secrets.UNIT_TOKO_CLIENT_ID) return;
   const deny = () => api.access.deny("Unit Toko could not verify the completed second factor.");
-  const stage = event.transaction?.metadata?.unitTokoOtpV1;
+  const stage = parseStage(event.transaction?.metadata?.unitTokoOtpV1);
   if (!stage || typeof stage.challenge !== "string" || !/^[A-Za-z0-9_-]{43}$/.test(stage.challenge) ||
       stage.challenge !== event.request?.query?.unit_toko_challenge || stage.policyVersion !== secrets.UNIT_TOKO_POLICY_VERSION ||
       !Number.isSafeInteger(stage.requestedAt) || stage.requestedAt <= 0 ||
@@ -29,3 +29,7 @@ exports.onExecutePostLogin = async (event, api) => {
     factorCompletedAt: Math.floor(Date.parse(completed[0].timestamp) / 1000), challengeBinding: stage.challenge,
   });
 };
+
+function parseStage(value) {
+  try { return JSON.parse(value); } catch { return null; }
+}

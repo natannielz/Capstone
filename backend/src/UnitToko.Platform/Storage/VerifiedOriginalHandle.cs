@@ -75,6 +75,7 @@ internal sealed class VerifiedNativeOriginalHandle : IAsyncDisposable
     public StorageAttempt Attempt => Publication.Attempt;
 
     [SupportedOSPlatform("windows")]
+    [SupportedOSPlatform("linux")]
     internal VerifiedNativeOriginalHandle(FileStream file, ExpectedPublication expected)
     {
         this.file = file; parent = file.SafeFileHandle; Publication = expected;
@@ -83,6 +84,7 @@ internal sealed class VerifiedNativeOriginalHandle : IAsyncDisposable
     }
 
     [SupportedOSPlatform("windows")]
+    [SupportedOSPlatform("linux")]
     internal NativeInputLease AcquireInput(ExpectedPublication expected, long maximumBytes)
     {
         lock (gate)
@@ -96,6 +98,17 @@ internal sealed class VerifiedNativeOriginalHandle : IAsyncDisposable
             {
                 parent.DangerousAddRef(ref retained);
                 if (FileStamp.Read(parent) != stamp) throw new StorageUnavailableException("storage_native_identity_changed");
+                if (OperatingSystem.IsLinux())
+                {
+                    // A fresh open file description starts at offset 0 and is close-on-exec: the child opens the path, never inherits a descriptor.
+                    reopened = LinuxNative.ReopenReadOnly(parent, out _);
+                    if (reopened.IsInvalid) throw new StorageUnavailableException("storage_native_reopen_unavailable");
+                    if (FileStamp.Read(reopened) != stamp) throw new StorageUnavailableException("storage_native_identity_changed");
+                    var linuxLease = new NativeInputLease(parent, reopened, reopened, stamp, Content,
+                        $"/proc/{Environment.ProcessId}/fd/{(int)reopened.DangerousGetHandle()}");
+                    retained = false; reopened = null;
+                    return linuxLease;
+                }
                 // A fresh file object provides synchronous reads and an independent position without reopening any pathname.
                 reopened = ReOpenFile(parent, 0x80000000, 1, 0);
                 if (reopened.IsInvalid) throw new StorageUnavailableException("storage_native_reopen_unavailable");
@@ -135,10 +148,13 @@ internal sealed class VerifiedNativeOriginalHandle : IAsyncDisposable
         private readonly FileStamp stamp;
         private int disposed;
         internal SafeFileHandle ChildInput { get; }
+        /// <summary>Linux only: <c>/proc/&lt;pid&gt;/fd/&lt;n&gt;</c> of the read-only reopen.</summary>
+        internal string? ChildInputPath { get; }
         internal StorageContent Content { get; }
-        internal NativeInputLease(SafeFileHandle parent, SafeFileHandle reopened, SafeFileHandle inherited, FileStamp stamp, StorageContent content)
+        internal NativeInputLease(SafeFileHandle parent, SafeFileHandle reopened, SafeFileHandle inherited, FileStamp stamp, StorageContent content,
+            string? childInputPath = null)
         {
-            this.parent = parent; this.reopened = reopened; ChildInput = inherited; this.stamp = stamp; Content = content;
+            this.parent = parent; this.reopened = reopened; ChildInput = inherited; this.stamp = stamp; Content = content; ChildInputPath = childInputPath;
         }
         internal void RequireUnchanged()
         {
@@ -157,6 +173,14 @@ internal sealed class VerifiedNativeOriginalHandle : IAsyncDisposable
     {
         internal static FileStamp Read(SafeFileHandle handle)
         {
+            if (OperatingSystem.IsLinux())
+            {
+                if (LinuxNative.Fstat(handle, out var status) != 0 || status.Type != LinuxNative.S_IFREG)
+                    throw new StorageUnavailableException("storage_native_identity_unavailable");
+                if (status.Size == 0 || status.Size > long.MaxValue) throw new StorageUnavailableException("storage_native_identity_changed");
+                // Linux majors are 12 bits and minors 20 bits, so the device fits the volume field exactly.
+                return new((status.DeviceMajor << 20) | status.DeviceMinor, (uint)(status.Inode >> 32), (uint)status.Inode, (long)status.Size);
+            }
             if (GetFileType(handle) != 1 || !GetFileInformationByHandle(handle, out var info) ||
                 (info.Attributes & (0x10 | 0x400)) != 0)
                 throw new StorageUnavailableException("storage_native_identity_unavailable");

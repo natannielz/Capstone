@@ -273,12 +273,13 @@ public sealed partial class OrderSubmissionService
     // order row and every top-level order member row (suborders, reservations, decisions,
     // substitutions, shipments) re-read byte-identical apart from their freshness fence counters. That operation is the attempt's only
     // writer; any own write to those rows replays. Caller-supplied sessions always replay.
-    private sealed record VerifiedGraph(long Number, ShipmentDispatchValueRecords.HistoricalRead? History,
-        ShipmentDispatchService.LiveValueRead? LiveRead, BsonDocument Order, BsonArray Members, OrderApprovalProgress Progress);
-    private static readonly System.Runtime.CompilerServices.ConditionalWeakTable<IClientSessionHandle, Dictionary<long, VerifiedGraph>> verifiedGraphs = new();
+    private sealed record VerifiedGraph(long Number, BsonDocument Order, BsonArray Members, OrderApprovalProgress Progress);
+    private static readonly System.Runtime.CompilerServices.ConditionalWeakTable<IClientSessionHandle,
+        Dictionary<(long Order, ShipmentDispatchValueRecords.HistoricalRead? History, ShipmentDispatchService.LiveValueRead? LiveRead), VerifiedGraph>> verifiedGraphs = new();
     private async Task<BsonArray> GraphMembersAsync(IClientSessionHandle tx, long id, CancellationToken ct) {
         var members = new BsonArray(); var byId = new BsonDocument("_id", 1);
-        foreach (var name in new[] { B.Suborders, B.Reservations, Decisions, OrderSubstitutionBson.Proposals, OrderSubstitutionBson.Decisions, ShipmentDispatchBson.Collection })
+        foreach (var name in new[] { B.Suborders, B.Reservations, Decisions, OrderSubstitutionBson.Proposals, OrderSubstitutionBson.Decisions, OrderReplacementSchemas.Collection,
+            ShipmentDispatchBson.Collection })
             members.Add(new BsonArray(await Rows(name).Find(tx, F.Eq("orderId", id)).Sort(byId).ToListAsync(ct)));
         return members;
     }

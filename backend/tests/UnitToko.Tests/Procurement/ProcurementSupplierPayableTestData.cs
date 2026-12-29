@@ -167,7 +167,7 @@ internal sealed class ProcurementSupplierPayableTestData(ProcurementStockValuati
         var original = Encoding.UTF8.GetBytes(string.Join(',', BankStatementParser.Fields) + "\r\nPAYABLE-ADV-DEBIT-0001," +
             AccountingCalendar.BusinessDate(Clock.UtcNow).ToString("yyyy-MM-dd", CultureInfo.InvariantCulture) +
             ",D,6000.00,Synthetic supplier,SYNTHETIC-TRANSFER-0001,0000123456789,IDR\r\n");
-        var import = await Bank.Statements.StageAsync("payable-actual-debit", original, "synthetic-payable-debit.csv");
+        var import = await Bank.Statements.StageApprovedAsync("payable-actual-debit", original, "synthetic-payable-debit.csv");
         var settlementPolicyId = (await new IdAllocator(Database).NextAsync(ProcurementSettlementTestData.Policies)).Value;
         var advance = Assert.Single(chartBefore["mappings"].AsBsonArray, row => row["mappingKey"] == "supplier_advance");
         var cash = Assert.Single(chartBefore["mappings"].AsBsonArray, row => row["mappingKey"] == "bank_cash");
@@ -226,7 +226,7 @@ internal sealed class ProcurementSupplierPayableTestData(ProcurementStockValuati
         var original = Encoding.UTF8.GetBytes(string.Join(',', BankStatementParser.Fields) + "\r\nDEBIT-" + key + "," +
             input.TransferDate.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture) + ",D," + input.Amount +
             ",Synthetic supplier," + input.TransferReference + ",0000123456789,IDR\r\n");
-        var import = await bank.Statements.StageAsync(key + "-bank-import", original, "synthetic-" + key + ".csv");
+        var import = await bank.Statements.StageApprovedAsync(key + "-bank-import", original, "synthetic-" + key + ".csv");
         var first = await Rows(ProcurementSettlementTestData.Events).Find(new BsonDocument("_id", SettlementId)).SingleAsync();
         var settlementInput = new ProcurementSettlementInput(first["input"]["policyId"].AsInt64, first["input"]["policyRevision"].AsInt64,
             import["importId"].AsInt64, 2, observedBeneficiary ?? SupplierBankTestData.Details, "SYNTHETIC-INDEPENDENT-BENEFICIARY-" + key, "SYNTHETIC-INDEPENDENT-DEBIT-" + key);

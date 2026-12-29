@@ -76,10 +76,10 @@ public static class PilotPersonas
             Permissions.ProcurementStockValuationPropose, Permissions.ProcurementDisbursementRead, Permissions.ProcurementDisbursementEvidenceRead,
             Permissions.ProcurementRead, Permissions.StockRead, Permissions.OrderRead, Permissions.OrganizationAddressRead)]),
         // Finance checker: payment verification, invoice release approval, bank receipt confirmation, receiving account decisions, valuation, stock release and funding
-        // decisions. It reads bank statements and does not stage them: no persona holds both sides of a maker/checker pair.
+        // decisions. It reads and approves bank statements and does not stage them: no persona holds both sides of a maker/checker pair.
         new("pemeriksa-pembayaran", 3010, "Pemeriksa pembayaran · SINTETIS", [Finance(["accounting"], Shop, Permissions.InvoiceRead, Permissions.PaymentReviewRead,
             Permissions.PaymentReviewCorrect, Permissions.PaymentReviewManual, Permissions.PaymentVerify, Permissions.BankReceiptRead, Permissions.BankReceiptConfirm,
-            Permissions.BankStatementRead, Permissions.InvoiceReleaseRead, Permissions.InvoiceReleaseApprove,
+            Permissions.BankStatementRead, Permissions.BankStatementApprove, Permissions.InvoiceReleaseRead, Permissions.InvoiceReleaseApprove,
             Permissions.ReceivingAccountRead, Permissions.ReceivingAccountDetailsRead, Permissions.ReceivingAccountVerify, Permissions.ReceivingAccountApprove, Permissions.ProcurementStockValuationRead,
             Permissions.ProcurementStockValuationDecide, Permissions.StockReleaseApprove, Permissions.FundingRead, Permissions.FundingApprove,
             Permissions.ProcurementDisbursementRead, Permissions.ProcurementDisbursementEvidenceRead, Permissions.ProcurementSettlementRead,

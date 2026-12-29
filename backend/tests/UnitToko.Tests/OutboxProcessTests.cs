@@ -83,6 +83,105 @@ public sealed class OutboxProcessTests(MongoFixture fixture)
         }
     }
 
+    // J15: a real process dies inside a business write (idempotency record, business row and outbox event in one transaction)
+    // after writing and before commit. Nothing is visible; the orphaned transaction still holds its writes until the server
+    // aborts it, so an early retry is refused without effect. The server's own abort comes at transactionLifetimeLimitSeconds
+    // (60 s by default); killSessions triggers that same server-side abort now, deterministically, instead of sleeping.
+    [Fact]
+    public async Task Process_killed_before_commit_leaves_nothing_and_the_same_key_retry_writes_once()
+    {
+        await WithProbeDatabase(async (database, now, timeout) =>
+        {
+            var scope = new IdempotencyScope("123", "crash.order", "before-commit", new string('e', 64));
+            string lsid;
+            await using (var first = StartProbe(database.DatabaseNamespace.DatabaseName, now, "business-before-commit"))
+            {
+                var line = await first.ReadLineAsync() ?? "";
+                Assert.StartsWith("BUSINESS_WRITTEN_UNCOMMITTED ", line);
+                lsid = line["BUSINESS_WRITTEN_UNCOMMITTED ".Length..];
+                await first.KillAsync();
+                Assert.NotEqual(0, first.ExitCode);
+            }
+            await AssertEffects(database, 0, timeout.Token);
+
+            var calls = 0;
+            var store = new IdempotencyStore(database, new MongoUnitOfWork(fixture.Client), new TestClock(now));
+            Task<BsonDocument> Work(IClientSessionHandle session, CancellationToken token) { calls++; return BusinessWrite(database, now, session, token); }
+            // The orphan still owns the idempotency key: the retry conflicts, retries within its bounded attempts, and gives up cleanly.
+            await Assert.ThrowsAsync<PersistenceConflictException>(() => store.ExecuteAsync(scope, Work, timeout.Token));
+            await AssertEffects(database, 0, timeout.Token);
+
+            await fixture.Client.GetDatabase("admin").RunCommandAsync<BsonDocument>(
+                new BsonDocument("killSessions", new BsonArray { BsonDocument.Parse(lsid) }), cancellationToken: timeout.Token);
+            calls = 0;
+            var result = await store.ExecuteAsync(scope, Work, timeout.Token);
+            Assert.Equal("101", result["id"].AsString);
+            Assert.Equal(1, calls);
+            await AssertEffects(database, 1, timeout.Token);
+            Assert.Equal(result, await store.ExecuteAsync(scope, Work, timeout.Token));
+            Assert.Equal(1, calls);
+            await AssertEffects(database, 1, timeout.Token);
+        });
+    }
+
+    // J15: the process commits, then dies before it can reply. The client's retry with the same key gets the original result
+    // from the idempotency record; the business write does not run again.
+    [Fact]
+    public async Task Process_killed_after_commit_before_reply_returns_the_original_result_on_retry()
+    {
+        await WithProbeDatabase(async (database, now, timeout) =>
+        {
+            var scope = new IdempotencyScope("123", "crash.order", "after-commit", new string('f', 64));
+            await using (var first = StartProbe(database.DatabaseNamespace.DatabaseName, now, "business-after-commit"))
+            {
+                Assert.Equal("BUSINESS_COMMITTED", await first.ReadLineAsync());
+                await first.KillAsync();
+                Assert.NotEqual(0, first.ExitCode);
+            }
+            await AssertEffects(database, 1, timeout.Token);
+
+            var calls = 0;
+            var store = new IdempotencyStore(database, new MongoUnitOfWork(fixture.Client), new TestClock(now));
+            var result = await store.ExecuteAsync(scope, (session, token) => { calls++; return BusinessWrite(database, now, session, token); }, timeout.Token);
+            Assert.Equal(new BsonDocument("id", "101"), result);
+            Assert.Equal(0, calls);
+            await AssertEffects(database, 1, timeout.Token);
+        });
+    }
+
+    // The same business write as the probe's: one business row and one outbox event, returning the row id.
+    private static async Task<BsonDocument> BusinessWrite(IMongoDatabase database, DateTimeOffset now, IClientSessionHandle session, CancellationToken token)
+    {
+        await database.GetCollection<BsonDocument>("fixtureBusinessRecords").InsertOneAsync(session,
+            new BsonDocument { { "_id", 101L }, { "schemaVersion", 1 } }, cancellationToken: token);
+        await new OutboxStore(database, new TestClock(now)).EnqueueAsync(session, "order:101", "order.created", new BsonDocument("id", 101L), token);
+        return new BsonDocument("id", "101");
+    }
+
+    private static async Task AssertEffects(IMongoDatabase database, long expected, CancellationToken token)
+    {
+        foreach (var name in new[] { "fixtureBusinessRecords", "outboxEvents", "idempotencyRecords" })
+            Assert.Equal(expected, await database.GetCollection<BsonDocument>(name).CountDocumentsAsync(FilterDefinition<BsonDocument>.Empty, cancellationToken: token));
+    }
+
+    private async Task WithProbeDatabase(Func<IMongoDatabase, DateTimeOffset, CancellationTokenSource, Task> test)
+    {
+        var databaseName = "unittoko_test_" + Guid.NewGuid().ToString("N") + "_outboxprocess";
+        var now = new DateTimeOffset(2026, 9, 27, 12, 0, 0, TimeSpan.Zero);
+        using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(90));
+        try
+        {
+            var database = fixture.Client.GetDatabase(databaseName);
+            await new CollectionMigrations(database, new TestClock(now)).ApplyAsync(timeout.Token);
+            await test(database, now, timeout);
+        }
+        finally
+        {
+            using var cleanup = new CancellationTokenSource(TimeSpan.FromSeconds(10));
+            await fixture.Client.DropDatabaseAsync(databaseName, cleanup.Token);
+        }
+    }
+
     private static OwnedProbe StartProbe(string databaseName, DateTimeOffset now, string mode)
     {
         var helper = Path.Combine(AppContext.BaseDirectory, "PersistenceProbe", "UnitToko.PersistenceProbe.dll");

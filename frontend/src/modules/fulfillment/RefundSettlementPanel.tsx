@@ -6,9 +6,10 @@ import { submitTrackedRequest, type OperationJournal } from '../administration/o
 import { orderAmount } from '../ordering/order-quote-client';
 import type { AfterSalesCase } from './case-client';
 import { canVerifyRefundSettlement, createRefundSettlementGateway, prepareRefundSettlement,
-  type RefundSettlementPreview, type RefundSettlementView } from './refund-settlement-client';
+  type RefundSettlementPayout, type RefundSettlementPreview, type RefundSettlementView } from './refund-settlement-client';
 import styles from '../administration/access.module.css';
-import { formatDateTime } from '@/lib/format';
+import { createBankStatementGateway, type StatementSummary } from '../billing/bank-statement-client';
+import { formatDate, formatDateTime } from '@/lib/format';
 
 type Props = { actorId: string; owner: AfterSalesCase; actions: readonly string[]; fresh: boolean; locked: boolean; current: () => boolean; freshCurrent: () => boolean;
   journal: OperationJournal; onSettled: () => void; onDenied: (failure: unknown) => void; onBusyChange: (busy: boolean) => void };
@@ -18,15 +19,16 @@ function message(failure: unknown) {
     if (failure.code === 'independent_person_required') return 'Pemeriksa debit bank harus berbeda dari pencatat refund dan pengimpor mutasi bank.';
     if (failure.code === 'refund_settlement_policy_unavailable') return 'Prosedur verifikasi debit bank yang disetujui belum tersedia. Hubungi penanggung jawab Finance.';
     if (failure.code === 'refund_settlement_already_verified') return 'Refund ini sudah diverifikasi. Muat ulang hasil yang tersimpan.';
-    if (failure.code === 'invalid_refund_settlement') return 'Isi ID impor mutasi bank, nomor baris debit, dan referensi pemeriksaan penerima serta transfer.';
+    if (failure.code === 'invalid_refund_settlement') return 'Pilih impor mutasi bank, isi nomor baris debit, dan referensi pemeriksaan penerima serta transfer.';
     if (failure.code.startsWith('refund_settlement_') || failure.code.startsWith('bank_transaction_')) return 'Debit atau sumber refund belum dapat diperiksa atau berubah. Muat ulang rincian dan periksa mutasi bank yang asli.';
   }
   return accessMessage(failure);
 }
 export function RefundSettlementPanel({ actorId, owner, actions, fresh, locked, current, freshCurrent, journal, onSettled, onDenied, onBusyChange }: Props) {
   const [gateway] = useState(createRefundSettlementGateway), [ledgers] = useState(() => new Map<string, MutationLedger>());
-  const [payoutId, setPayoutId] = useState(''), [view, setView] = useState<RefundSettlementView | null>(null);
-  const [bankImportId, setBankImportId] = useState(''), [bankRowNumber, setBankRowNumber] = useState('');
+  const [statements] = useState(createBankStatementGateway);
+  const [payouts, setPayouts] = useState<{ items: readonly RefundSettlementPayout[]; hasMore: boolean } | null>(null), [payoutId, setPayoutId] = useState(''), [view, setView] = useState<RefundSettlementView | null>(null);
+  const [imports, setImports] = useState<{ items: readonly StatementSummary[]; hasMore: boolean } | null>(null), [bankImportId, setBankImportId] = useState(''), [bankRowNumber, setBankRowNumber] = useState('');
   const [beneficiaryReference, setBeneficiaryReference] = useState(''), [transferReference, setTransferReference] = useState(''), [reason, setReason] = useState('');
   const [shown, setShown] = useState<RefundSettlementPreview | null>(null), [command, setCommand] = useState<ReturnType<typeof prepareRefundSettlement> | null>(null), [consent, setConsent] = useState(false);
   const [reviewedHash, setReviewedHash] = useState<string | null>(null), [original, setOriginal] = useState<string | null>(null), [error, setError] = useState<unknown>(null), [busy, setBusy] = useState(false);
@@ -44,17 +46,23 @@ export function RefundSettlementPanel({ actorId, owner, actions, fresh, locked, 
   async function read(id: string) {
     const actual = await gateway.read(actorId, owner, id); if (!active()) return;
     closeOriginal(); clearReview(); setReviewedHash(null); setView(actual);
+    if (!actual.settlement && !imports) { const page = await statements.list(actorId); if (active()) setImports(page); }
   }
+  function clearView() { setView(null); closeOriginal(); setReviewedHash(null); clearReview(); }
+  function morePayouts() { void work(async () => { if (!payouts?.items.length) return; const page = await gateway.payouts(actorId, owner, payouts.items.at(-1)!.payoutId); if (active()) setPayouts({ items: [...payouts.items, ...page.items], hasMore: page.hasMore }); }); }
+  function moreImports() { void work(async () => { if (!imports?.items.length) return; const page = await statements.list(actorId, imports.items.at(-1)!.importId); if (active()) setImports({ items: [...imports.items, ...page.items], hasMore: page.hasMore }); }); }
   if (!canVerifyRefundSettlement(actions)) return null;
   return <section aria-label="Verifikasi debit bank refund" style={{ minWidth: 0, overflowWrap: 'anywhere' }}><h3>Verifikasi debit bank refund</h3>
     <p>Periksa bukti transfer yang sudah dicatat dan debit pada mutasi bank asli. Pemeriksaan independen ini mencatat pembayaran dari dana refund yang telah disisihkan.</p>
     {!fresh && <p role="status">Verifikasi dua langkah terbaru diperlukan. <Link href="/identity/account?operation=disbursement.verify&returnPath=%2Ffulfillment%2Fcases">Verifikasi dua langkah untuk memeriksa debit refund</Link></p>}
     {error !== null && <p role="alert">{message(error)}</p>}{busy && <p role="status">Memeriksa debit dan sumber refund…</p>}
-    <form onSubmit={event => { event.preventDefault(); if (canAct) void work(() => read(payoutId)); }}>
-      <label>ID pencatatan refund<input required inputMode="numeric" pattern="[1-9][0-9]*" maxLength={19} value={payoutId} disabled={locked || busy}
-        onChange={event => { setPayoutId(event.target.value); setView(null); closeOriginal(); setReviewedHash(null); clearReview(); }} /></label>
-      <p>Gunakan ID dari pencatatan bukti refund untuk keluhan ini.</p><button className={styles.secondary} disabled={!canAct || !payoutId}>Buka refund untuk pemeriksaan bank</button>
-    </form>
+    <button className={styles.secondary} disabled={!canAct} onClick={() => void work(async () => { const page = await gateway.payouts(actorId, owner); if (!active()) return; setPayouts(page); setPayoutId(page.items[0]?.payoutId ?? ''); clearView(); })}>Muat refund yang dicatat untuk keluhan ini</button>
+    {payouts && (payouts.items.length ? <form onSubmit={event => { event.preventDefault(); if (canAct && payoutId) void work(() => read(payoutId)); }}>
+      <label>Refund yang dicatat<select required value={payoutId} disabled={locked || busy} onChange={event => { setPayoutId(event.target.value); clearView(); }}>
+        {payouts.items.map(row => <option key={row.payoutId} value={row.payoutId}>{`${rupiah(row.amount)} · transfer ${formatDate(row.transferDate)} · ref ${row.transferReference} · ${row.beneficiaryName} · ${row.verified ? 'sudah diverifikasi' : 'belum diverifikasi'}`}</option>)}</select></label>
+      {payouts.hasMore && <button type="button" className={styles.secondary} disabled={!canAct} onClick={morePayouts}>Muat refund yang lebih lama</button>}
+      <button className={styles.secondary} disabled={!canAct || !payoutId}>Buka refund untuk pemeriksaan bank</button>
+    </form> : <p>Belum ada refund tercatat yang dapat Anda periksa untuk keluhan ini.</p>)}
     {view && <><h4>Refund {view.payout.payoutId} · {rupiah(view.amount)}</h4>
       <p>Penerima: {view.beneficiaryName} · Bank {view.beneficiaryBankCode} · Rekening berakhir {view.beneficiaryAccountSuffix}</p>
       <p>Rekening pembayaran: bank {view.payingBankCode} · Berakhir {view.payingAccountSuffix}</p>
@@ -76,7 +84,9 @@ export function RefundSettlementPanel({ actorId, owner, actions, fresh, locked, 
             const prepared = prepareRefundSettlement(actorId, owner, view, preview, reason.trim(), reviewedHash);
             if (active() && freshCurrent()) { closeOriginal(); setShown(preview); setCommand(prepared); setConsent(false); }
           });
-        }}><label>ID impor mutasi bank untuk debit refund<input required inputMode="numeric" pattern="[1-9][0-9]*" maxLength={19} value={bankImportId} disabled={locked || busy} onChange={event => { setBankImportId(event.target.value); clearReview(); }} /></label>
+        }}><label>Impor mutasi bank untuk debit refund<select required value={bankImportId} disabled={locked || busy} onChange={event => { setBankImportId(event.target.value); clearReview(); }}>
+          <option value="">Pilih impor mutasi bank</option>{(imports?.items ?? []).map(row => <option key={row.importId} value={row.importId}>{`${row.filename} · ${row.profileName} · ${row.maskedAccount} · ${row.rowCount} baris · debit ${rupiah(row.debits)} · diimpor ${formatDateTime(row.recordedAt)}`}</option>)}</select></label>
+          {imports?.hasMore && <button type="button" className={styles.secondary} disabled={!canAct} onClick={moreImports}>Muat impor yang lebih lama</button>}
           <label>Nomor baris debit pada impor<input required type="number" min={2} max={501} step={1} value={bankRowNumber} disabled={locked || busy} onChange={event => { setBankRowNumber(event.target.value); clearReview(); }} /></label>
           <label>Referensi pemeriksaan penerima refund<input required maxLength={256} value={beneficiaryReference} disabled={locked || busy} onChange={event => { setBeneficiaryReference(event.target.value); clearReview(); }} /></label>
           <label>Referensi pemeriksaan transfer dan debit bank<input required maxLength={256} value={transferReference} disabled={locked || busy} onChange={event => { setTransferReference(event.target.value); clearReview(); }} /></label>

@@ -2,6 +2,8 @@
 import assert from 'node:assert/strict';
 import { resolve } from 'node:path';
 const recordNo = (prefix, id) => prefix + '-' + String(id).padStart(6, '0');
+// Pick a receipt the way a person does: by the return number written in its option, never by its internal id.
+async function chooseReceipt(select, returnId) { const label = await select.locator('option', { hasText: recordNo('RTR', returnId) }).first().textContent(); await select.selectOption({ label }); }
 
 export async function verifyReturnFinancialApprovalBrowser({ config, finance, user, origin, directory, financialWrites, financialRecoveries, dropNext, dropped }) {
   const { page, context } = finance;
@@ -12,7 +14,7 @@ export async function verifyReturnFinancialApprovalBrowser({ config, finance, us
     // The Finance checker has no case.manage, credit.request, refund.request or stock maker grants.
     assert.equal(await page.getByRole('button', { name: 'Tinjau pengajuan penyelesaian', exact: true }).count(), 0);
     await panel.getByRole('button', { name: 'Muat penerimaan retur untuk Finance', exact: true }).click();
-    await panel.getByRole('combobox', { name: /^Penerimaan barang retur/ }).selectOption(config.returnId);
+    await chooseReceipt(panel.getByRole('combobox', { name: /^Penerimaan barang retur/ }), config.returnId);
     await panel.getByRole('combobox', { name: /^Penyelesaian yang diajukan/ }).selectOption(config.action);
     await panel.getByRole('button', { name: 'Buka pengajuan finansial', exact: true }).click();
     const review = panel.getByRole('region', { name: 'Pemeriksaan finansial penerimaan ' + recordNo('RTR', config.returnId), exact: true }); await review.waitFor();

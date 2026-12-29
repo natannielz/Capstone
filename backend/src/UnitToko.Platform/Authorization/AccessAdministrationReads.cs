@@ -23,14 +23,24 @@ public sealed partial class AccessAdministrationService
                 .Select(AuthorizationBson.Grant).Where(grant => all || authorities.Any(scope => ScopePolicy.ContainsScope(scope, grant.Scope))).ToArray();
             bool Revoke(GrantScope scope) => ScopePolicy.Compile(actor, snapshot, Permissions.AccessRevoke, clock.UtcNow)
                 .Clauses.Any(clause => ScopePolicy.ContainsScope(clause.Scope, scope));
+            var move = ScopePolicy.Authorize(actor, snapshot, Permissions.MembershipPropose, Administrative, clock.UtcNow).Allowed;
+            var effective = Effective(await store.LoadSubjectAsync(userId, session, token), all, authorities);
+            var names = await ScopeNamesAsync(database, memberships.Select(membership => membership.Scope).Concat(grants.Select(grant => grant.Scope))
+                .Concat(effective.Select(row => row.Scope)), session, token);
+            var profile = await Collection("accountProfiles").Find(session, F.Eq("_id", userId)).FirstOrDefaultAsync(token);
             var result = new AccessSubjectSummary(userId, identity["status"].AsString, identity["grantVersion"].AsInt64,
                 memberships.Select(membership => new MembershipSummary(membership.Id, membership.Scope, AuthorizationBson.Name(membership.Status), membership.Version,
-                    membership.Status == AuthorizationStatus.Active && Revoke(membership.Scope) ? ["suspend"] : [], membership.EffectiveAt, membership.ExpiresAt)).ToImmutableArray(),
+                    membership.Status != AuthorizationStatus.Active ? [] :
+                        new[] { Revoke(membership.Scope) ? "suspend" : null, move ? "move" : null }.OfType<string>().ToImmutableArray(),
+                    membership.EffectiveAt, membership.ExpiresAt, names(membership.Scope))).ToImmutableArray(),
                 grants.Select(grant => new GrantSummary(grant.Id, grant.MembershipId, grant.TemplateId, grant.TemplateVersion, grant.Permissions,
                     grant.Scope, AuthorizationBson.Name(grant.Status), grant.Version, grant.Status != AuthorizationStatus.Revoked && Revoke(grant.Scope) ? ["revoke"] : [],
-                    grant.DelegablePermissions.IsDefault ? [] : grant.DelegablePermissions, grant.EffectiveAt, grant.ExpiresAt)).ToImmutableArray(),
+                    grant.DelegablePermissions.IsDefault ? [] : grant.DelegablePermissions, grant.EffectiveAt, grant.ExpiresAt,
+                    grant.TemplateId == HistoricalReadPolicy.TemplateId ? null : names(grant.Scope))).ToImmutableArray(),
                 userId != actor.UserId && identity["status"] == "active" &&
-                    ScopePolicy.Authorize(actor, snapshot, Permissions.AccessRevoke, Administrative, clock.UtcNow).Allowed ? ["suspend"] : []);
+                    ScopePolicy.Authorize(actor, snapshot, Permissions.AccessRevoke, Administrative, clock.UtcNow).Allowed ? ["suspend"] : [],
+                profile is null || profile["displayName"].IsBsonNull ? null : profile["displayName"].AsString,
+                [.. effective.Select(row => row with { ScopeName = names(row.Scope) })]);
             return new AuditedValue<AccessSubjectSummary>(result, 1, ReadAuthorityScopes(actor, snapshot));
         }, cancellationToken);
 
@@ -72,11 +82,14 @@ public sealed partial class AccessAdministrationService
                             var membership = DraftMembership(proposal, 1, actor.UserId);
                             await RequireActiveIdentityAsync(membership.UserId, session, token);
                             ValidateEffective(membership.UserId, membership.EffectiveAt, membership.ExpiresAt);
-                            allowed = AccessGrantPolicy.CanApproveMembership(actor, snapshot, membership, proposal["requestedBy"].AsInt64, clock.UtcNow).Allowed;
+                            allowed = IsMove(proposal)
+                                ? (await AuthorizeMoveAsync(actor, snapshot, proposal, membership, [.. proposal["request"]["moveFrom"]["grants"].AsBsonArray.Select(_ => 1L)], session, token)).Authorization.Decision.Allowed
+                                : AccessGrantPolicy.CanApproveMembership(actor, snapshot, membership, proposal["requestedBy"].AsInt64, clock.UtcNow).Allowed;
                         }
                     }
                     catch (AuthorizationDeniedException) { }
                     catch (UnitToko.Modules.Contracts.DomainValidationException) { }
+                    catch (UnitToko.Platform.Mongo.PersistenceConflictException) { } // a move whose membership changed can only be rejected or withdrawn
                 }
                 var actions = ImmutableArray.CreateBuilder<string>();
                 if (proposal["status"].AsString == "pending")
@@ -90,9 +103,14 @@ public sealed partial class AccessAdministrationService
                     new(proposal["createdAt"].ToUniversalTime(), TimeSpan.Zero), candidate?.TemplateId, candidate?.Permissions ?? [], actions.ToImmutable(),
                     candidate?.DelegablePermissions ?? [], new(proposal["request"]["effectiveAt"].ToUniversalTime(), TimeSpan.Zero),
                     proposal["request"].AsBsonDocument.TryGetValue("expiresAt", out var expiry) ? new DateTimeOffset(expiry.ToUniversalTime(), TimeSpan.Zero) : null,
-                    candidate?.MembershipId, candidate?.TemplateVersion));
+                    candidate?.MembershipId, candidate?.TemplateVersion, kind == "membership" ? MovedFrom(proposal) : null));
             }
-            return new(result, result.Count, ReadAuthorityScopes(actor, snapshot));
+            var people = await PersonNamesAsync(result.SelectMany(row => new[] { row.SubjectId, row.RequestedBy }), session, token);
+            var units = await ScopeNamesAsync(database, result.Select(row => row.Scope).Concat(result.Select(row => row.MovedFrom).OfType<GrantScope>()), session, token);
+            IReadOnlyList<AccessProposalSummary> named = [.. result.Select(row => row with { SubjectName = people.GetValueOrDefault(row.SubjectId),
+                RequesterName = people.GetValueOrDefault(row.RequestedBy), ScopeName = row.TemplateId == HistoricalReadPolicy.TemplateId ? null : units(row.Scope),
+                MovedFromName = row.MovedFrom is null ? null : units(row.MovedFrom) })];
+            return new(named, named.Count, ReadAuthorityScopes(actor, snapshot));
         }, cancellationToken);
     }
     private bool AdministrativeRead(ActorContext actor, AuthorizationSnapshot snapshot) =>

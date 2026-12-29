@@ -18,31 +18,33 @@ internal sealed class UnavailableImageDecoder : IImageDecoder
     public Task<ImageDecodeResult> DecodeAsync(Stream original, EvidenceLimits limits, CancellationToken ct) => Task.FromResult(new ImageDecodeResult("decoder_unavailable"));
 }
 public sealed record ImageDecoderOptions(string DotnetExecutable, string AssemblyPath, string ExecutableSha256, string AssemblySha256,
-    string DepsSha256, string RuntimeConfigSha256, string ManagedLibrarySha256, string CoreLibrarySha256, string NativeLibrarySha256, string PolicySha256, long MaximumMemoryBytes, TimeSpan Timeout);
+    string DepsSha256, string RuntimeConfigSha256, string ManagedLibrarySha256, string CoreLibrarySha256, string NativeLibrarySha256, string PolicySha256, long MaximumMemoryBytes, TimeSpan Timeout,
+    LinuxConfinementOptions? Linux = null);
 
-/// <summary>Actual full-pixel decoding in a Windows job with creation-time limits. Not a host/network acceptance certificate.</summary>
-[SupportedOSPlatform("windows")]
+/// <summary>Actual full-pixel decoding in a Windows job or a confined Linux group with creation-time limits. Not a host/network acceptance certificate.</summary>
 internal sealed class WindowsImageDecoder(ImageDecoderOptions options) : IImageDecoder
 {
     public async Task<ImageDecodeResult> DecodeAsync(Stream original, EvidenceLimits limits, CancellationToken ct) {
         ct.ThrowIfCancellationRequested();
-        if (!OperatingSystem.IsWindows() || RuntimeInformation.ProcessArchitecture != Architecture.X64) return new("decoder_unavailable");
+        if (!(OperatingSystem.IsWindows() || OperatingSystem.IsLinux()) || RuntimeInformation.ProcessArchitecture != Architecture.X64) return new("decoder_unavailable");
         var pins = new List<FileStream>();
         try {
             if (limits.MaximumBytes > 10 * 1024 * 1024 || limits.MaximumWidth > 32768 || limits.MaximumHeight > 32768 || limits.MaximumPixels > 25_000_000 ||
                 options.MaximumMemoryBytes is < 16 * 1024 * 1024 or > 1024L * 1024 * 1024 || options.Timeout < TimeSpan.FromMilliseconds(100) || options.Timeout > TimeSpan.FromMinutes(1) ||
-                Path.GetFileName(options.AssemblyPath) != "UnitToko.ImageDecoder.dll" || Path.GetFileName(options.DotnetExecutable) != "dotnet.exe") return new("decoder_unavailable");
+                Path.GetFileName(options.AssemblyPath) != "UnitToko.ImageDecoder.dll" || Path.GetFileName(options.DotnetExecutable) != (OperatingSystem.IsWindows() ? "dotnet.exe" : "dotnet") ||
+                (OperatingSystem.IsLinux() && options.Linux is null)) return new("decoder_unavailable");
             // Read locks and explicit hashes bind this execution's helper/config. Runtime and OS patch acceptance are separate deployment inputs.
             Pin(options.DotnetExecutable, options.ExecutableSha256); Pin(options.AssemblyPath, options.AssemblySha256);
             Pin(Path.ChangeExtension(options.AssemblyPath, ".deps.json"), options.DepsSha256);
             Pin(Path.ChangeExtension(options.AssemblyPath, ".runtimeconfig.json"), options.RuntimeConfigSha256);
             Pin(Path.Combine(Path.GetDirectoryName(options.AssemblyPath)!, "Magick.NET-Q8-AnyCPU.dll"), options.ManagedLibrarySha256);
             Pin(Path.Combine(Path.GetDirectoryName(options.AssemblyPath)!, "Magick.NET.Core.dll"), options.CoreLibrarySha256);
-            Pin(Path.Combine(Path.GetDirectoryName(options.AssemblyPath)!, "runtimes", "win-x64", "native", "Magick.Native-Q8-x64.dll"), options.NativeLibrarySha256);
+            Pin(Path.Combine(Path.GetDirectoryName(options.AssemblyPath)!, "runtimes", OperatingSystem.IsWindows() ? "win-x64" : "linux-x64", "native",
+                OperatingSystem.IsWindows() ? "Magick.Native-Q8-x64.dll" : "Magick.Native-Q8-x64.dll.so"), options.NativeLibrarySha256);
             Pin(Path.Combine(Path.GetDirectoryName(options.AssemblyPath)!, "policy.xml"), options.PolicySha256);
             var args = new[] { options.AssemblyPath, limits.MaximumBytes.ToString(CultureInfo.InvariantCulture), limits.MaximumWidth.ToString(CultureInfo.InvariantCulture),
                 limits.MaximumHeight.ToString(CultureInfo.InvariantCulture), limits.MaximumPixels.ToString(CultureInfo.InvariantCulture) };
-            var result = await WindowsBoundedProcess.RunAsync(options.DotnetExecutable, args, options.MaximumMemoryBytes, options.Timeout, original, limits.MaximumBytes, ct);
+            var result = await BoundedProcess.RunAsync(options.DotnetExecutable, args, options.MaximumMemoryBytes, options.Timeout, original, limits.MaximumBytes, ct, linux: options.Linux);
             if (result.Status != "exited") return new(result.Status);
             if (result.ExitCode == 2 && result.Output == "{\"status\":\"invalid_media\"}") return new("invalid_media");
             if (result.ExitCode == 3 && result.Output == "{\"status\":\"decoder_unavailable\"}") return new("decoder_unavailable");

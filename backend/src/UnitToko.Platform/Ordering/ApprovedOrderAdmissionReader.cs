@@ -160,7 +160,7 @@ internal sealed partial class ApprovedOrderAdmissionReader : IOrderAdmissionRead
         result.Require(source); return result;
     }
     private async Task<(ImmutableArray<Lot> Lots, ImmutableArray<CandidateSet> Candidates)> SelectLotsAsync(ActorContext actor, AuthorizationSnapshot authority, IClientSessionHandle tx,
-        OrderDraftInput input, OrderCatalogQuote quote, CancellationToken ct, OrderSubstitutionReleaseCapture? release = null) {
+        OrderDraftInput input, OrderCatalogQuote quote, CancellationToken ct, OrderSubstitutionReleaseCapture? release = null, bool amendment = false) {
         var result = ImmutableArray.CreateBuilder<Lot>(); var membership = ImmutableArray.CreateBuilder<CandidateSet>();
         foreach (var line in quote.Lines.OrderBy(value => value.Definition.SkuId.Value)) {
             var selected = input.Selections.SingleOrDefault(value => value.SkuId == line.Definition.SkuId) ?? throw Unavailable();
@@ -185,7 +185,7 @@ internal sealed partial class ApprovedOrderAdmissionReader : IOrderAdmissionRead
                 }
                 var proof = await finite.ReadAsync(tx, physical, ct);
                 if (proof.Value.RemainingPackages != checked(physical.Balance.OnHand - physical.Balance.Held - physical.Balance.Expired)) throw Unavailable();
-                if (release is not null) {
+                if (release is not null || amendment) {
                     // Same transaction, no write since the full authentication above: record its exact sources.
                     var authenticated = ImmutableArray.CreateBuilder<(InventorySource Source, string Hash)>();
                     var recorded = await values.ReadAvailableAsync(tx, physical, (_, _, source, hash, _) => {
@@ -228,36 +228,13 @@ internal sealed partial class ApprovedOrderAdmissionReader : IOrderAdmissionRead
             await release.FenceAsync(frame.SubstitutionId is not null, ct);
             if (frame.SubstitutionId is not null) await RequireSubstitutionReleaseAsync(frame, ct);
         }
-        foreach (var candidateSet in frame.Candidates) {
-            var current = await Rows("stockBalances").Find(tx, candidateSet.Filter).Sort(new BsonDocument { { "lotId", 1 }, { "_id", 1 } })
-                .Limit(MaximumLots + 1).ToListAsync(ct);
-            if (current.Count != candidateSet.Rows.Length) throw Unavailable("order_stock_changed");
-            for (var index = 0; index < current.Count; index++) {
-                var actual = InventoryBson.ReadBalance(current[index]); var before = candidateSet.Rows[index];
-                var chosen = frame.Lots.SingleOrDefault(lot => lot.Allocation.Change.Id == before.Id);
-                var released = frame.Release?.BeforeReserve(before) ?? before;
-                var after = chosen is null ? released : released with { Balance = StockBalancePolicy.Reserve(released.Balance,
-                    chosen.Allocation.Change.ExpectedRevision, chosen.Allocation.Change.Packages) };
-                if (actual != before && actual != after) throw Unavailable("order_stock_changed");
-            }
-        }
+        await RecheckCandidatesAsync(tx, frame.Candidates, frame.Lots, frame.Release, ct);
         foreach (var lot in frame.Lots) {
             var reserveBefore = frame.Release?.BeforeReserve(lot.Physical.Before) ?? lot.Physical.Before;
             var after = reserveBefore with { Balance = StockBalancePolicy.Reserve(reserveBefore.Balance,
                 lot.Allocation.Change.ExpectedRevision, lot.Allocation.Change.Packages) };
             if (frame.SubstitutionId is not null) {
-                // The substitution's own release/reserve movements may join the source-lot membership pinned before
-                // this write. Its own writes never change lot value: require the exact reserved balance and the same
-                // value head chain, every transition being one already authenticated by this capture before writing.
-                if (!substitutionValueSources.TryGetValue(lot.Physical, out var authenticated)) throw Unavailable();
-                lot.Physical.Require(database, tx);
-                var reservedPhysical = await new InventoryRepository(database).ReadAsync(tx, lot.Physical.Before.Id, ct);
-                if (reservedPhysical != after) throw Unavailable("order_stock_changed");
-                var seen = 0;
-                var reservedValue = await values.ReadAvailableAsync(tx, reservedPhysical, (_, _, source, hash, _) => {
-                    if (seen >= authenticated.Sources.Length || authenticated.Sources[seen] != (source, hash)) throw Unavailable("order_stock_changed");
-                    seen++; return Task.CompletedTask; }, ct);
-                if (seen != authenticated.Sources.Length || reservedValue != lot.Physical.Value) throw Unavailable("order_stock_changed");
+                await RequireOwnReservedValueAsync(tx, lot, after, ct);
                 await RequireOwnReserveAsync(frame, lot, after, ct);
                 continue;
             }
@@ -267,6 +244,36 @@ internal sealed partial class ApprovedOrderAdmissionReader : IOrderAdmissionRead
         }
         await buyers.FenceAsync(actor, frame.Authority, tx, [frame.Input.Context], ct);
         Require(frame, actor, tx, admission);
+    }
+    private async Task RecheckCandidatesAsync(IClientSessionHandle tx, ImmutableArray<CandidateSet> candidates, ImmutableArray<Lot> lots,
+        OrderSubstitutionReleaseCapture? release, CancellationToken ct) {
+        foreach (var candidateSet in candidates) {
+            var current = await Rows("stockBalances").Find(tx, candidateSet.Filter).Sort(new BsonDocument { { "lotId", 1 }, { "_id", 1 } })
+                .Limit(MaximumLots + 1).ToListAsync(ct);
+            if (current.Count != candidateSet.Rows.Length) throw Unavailable("order_stock_changed");
+            for (var index = 0; index < current.Count; index++) {
+                var actual = InventoryBson.ReadBalance(current[index]); var before = candidateSet.Rows[index];
+                var chosen = lots.SingleOrDefault(lot => lot.Allocation.Change.Id == before.Id);
+                var released = release?.BeforeReserve(before) ?? before;
+                var after = chosen is null ? released : released with { Balance = StockBalancePolicy.Reserve(released.Balance,
+                    chosen.Allocation.Change.ExpectedRevision, chosen.Allocation.Change.Packages) };
+                if (actual != before && actual != after) throw Unavailable("order_stock_changed");
+            }
+        }
+    }
+    // An amendment's own reserve movements may join the source-lot membership pinned before its write. Its own writes never
+    // change lot value: require the exact reserved balance and the same value head chain, every transition being one already
+    // authenticated by this capture before writing.
+    private async Task RequireOwnReservedValueAsync(IClientSessionHandle tx, Lot lot, InventoryBalanceDocument after, CancellationToken ct) {
+        if (!substitutionValueSources.TryGetValue(lot.Physical, out var authenticated)) throw Unavailable();
+        lot.Physical.Require(database, tx);
+        var reservedPhysical = await new InventoryRepository(database).ReadAsync(tx, lot.Physical.Before.Id, ct);
+        if (reservedPhysical != after) throw Unavailable("order_stock_changed");
+        var seen = 0;
+        var reservedValue = await values.ReadAvailableAsync(tx, reservedPhysical, (_, _, source, hash, _) => {
+            if (seen >= authenticated.Sources.Length || authenticated.Sources[seen] != (source, hash)) throw Unavailable("order_stock_changed");
+            seen++; return Task.CompletedTask; }, ct);
+        if (seen != authenticated.Sources.Length || reservedValue != lot.Physical.Value) throw Unavailable("order_stock_changed");
     }
     private void Require(Frame frame, ActorContext actor, IClientSessionHandle tx, OrderAdmission admission) {
         new InventoryRepository(database).RequireSession(tx);

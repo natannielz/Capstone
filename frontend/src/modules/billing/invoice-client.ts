@@ -36,6 +36,8 @@ export function invoicePayment(item: Invoice) {
 }
 const candidate = z.object({ shipmentId: id, receiptId: id, receivedAt: timestamp, buyerName: text, acceptedLines: z.number().int().min(1).max(100), invoiced: z.boolean() }).strict();
 export type Invoice = z.infer<typeof invoice>;
+/** The invoice number people read and quote: entity/channel/year/sequence. */
+export const invoiceNumber = (item: Invoice) => `${item.numberEntity}/${item.numberChannel}/${item.numberYear}/${item.number}`;
 export type InvoicePreview = z.infer<typeof preview>;
 export type InvoiceCandidate = z.infer<typeof candidate>;
 function invalid(): never { throw new AccessFailure(502, 'invoice_response_invalid'); }

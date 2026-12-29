@@ -92,6 +92,26 @@ public sealed partial class RefundPayoutService
             var view = SettlementView(read.Payout, saved, version["details"].AsBsonDocument); read.Current(); return view;
         }, ct);
     }
+    /// <summary>Recorded refund payouts of one case, newest first, so a verifier picks one by its transfer instead of typing an id.
+    /// Each payout passes the same admission as <see cref="ReadSettlementAsync"/>; one the actor may not verify (the actor recorded or imported it) is left out.</summary>
+    public async Task<(IReadOnlyList<BsonDocument> Items, bool HasMore)> ListSettlementPayoutsAsync(ActorContext actor, long caseId, long? beforeId, CancellationToken ct = default) {
+        if (caseId <= 0 || beforeId is <= 0) throw RefundSettlementPolicy.Invalid(); await SettlementStorageAsync(ct);
+        return await authorization.ReadAsync(actor, async (authority, tx, token) => {
+            var filter = new BsonDocument("caseId", caseId); if (beforeId is { } before) filter.Add("_id", new BsonDocument("$lt", before));
+            var ids = await records.Rows(P.Payouts).Find(tx, filter).Sort(new BsonDocument("_id", -1)).Limit(26).Project(new BsonDocument("_id", 1)).ToListAsync(token);
+            var items = new List<BsonDocument>();
+            foreach (var id in ids.Take(25).Select(row => row["_id"].AsInt64)) {
+                try {
+                    var saved = await SettlementSavedAsync(tx, id, token); var read = await AdmitSettlementReadAsync(actor, authority, tx, id, saved, token); var payout = read.Payout;
+                    items.Add(new BsonDocument { { "payoutId", id }, { "returnId", payout["returnId"] }, { "amount", payout["input"]["amount"] }, { "transferDate", payout["input"]["transferDate"] },
+                        { "transferReference", payout["input"]["transferReference"] }, { "beneficiaryName", payout["source"]["beneficiary"]["details"]["holderName"] },
+                        { "recordedAt", payout["recordedAt"] }, { "verified", saved is not null } });
+                    read.Current();
+                } catch (AuthorizationDeniedException denied) when (denied.Code == "independent_person_required") { }
+            }
+            return ((IReadOnlyList<BsonDocument>)items, ids.Count > 25);
+        }, ct);
+    }
     public async Task<RefundSettlementPreview> PreviewSettlementAsync(ActorContext actor, long payoutId, RefundSettlementInput input, CancellationToken ct = default) {
         input = RefundSettlementPolicy.Copy(input); if (payoutId <= 0) throw RefundSettlementPolicy.Invalid(); await SettlementStorageAsync(ct);
         return await authorization.ReadAsync(actor, async (authority, tx, token) => {

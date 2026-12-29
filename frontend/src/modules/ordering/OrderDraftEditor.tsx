@@ -15,6 +15,7 @@ import styles from './order-draft.module.css';
 import { formatDateTime } from '@/lib/format';
 import { QuantityStepper } from '@/components/workspace-kit/quantity-stepper';
 import { orderNumber } from '@/lib/document-numbers';
+import { MoreText } from "@/components/workspace-kit/more-text";
 
 export function OrderDraftEditor({ actorId, draft, initialQuote, initialIssue, locked, isCurrent, onSubmit, onFailure, reorderSourceId }: {
   actorId: string; draft: Pick<OrderDraft, 'input' | 'revision'> & { id: string | null }; reorderSourceId?: string; initialQuote: OrderQuote | null; initialIssue: unknown; locked: boolean;
@@ -130,7 +131,7 @@ export function OrderDraftEditor({ actorId, draft, initialQuote, initialIssue, l
       {selections.length === 0 && <p>Pilih setidaknya satu kemasan sebelum menyimpan draf.</p>}
       <label>Referensi pembelian (opsional)<input value={reference} disabled={disabled} maxLength={160} onChange={event => setReference(event.target.value)} /></label>
       <section aria-label="Alamat yang disetujui"><h3>Alamat organisasi dan tujuan</h3>
-        <p className={common.help}>Periksa alamat yang telah disetujui untuk organisasi dan tujuan draf ini. Pemeriksaan ini tidak mengubah isian pengiriman atau memverifikasi penerima.</p>
+        <MoreText className={common.help}>Periksa alamat yang telah disetujui untuk organisasi dan tujuan draf ini. Pemeriksaan ini tidak mengubah isian pengiriman atau memverifikasi penerima.</MoreText>
         <button type="button" className={common.secondary} disabled={disabled} onClick={() => void readAddresses()}>Periksa alamat yang disetujui</button>
         {shownAddresses && <><p className={common.help}>Diperiksa {formatDateTime(shownAddresses.observedAt)}.</p>
           <div className={common.twoFields}>{[shownAddresses.legalBilling, shownAddresses.delivery].map(item => {
@@ -159,7 +160,7 @@ export function OrderDraftEditor({ actorId, draft, initialQuote, initialIssue, l
       <p className={common.help}>Draf belum menjadi pesanan. Harga dan ketersediaan diperiksa lagi saat pengajuan.</p><div className={common.actions}>
         <button className={common.primary} disabled={locked || busy} onClick={() => void onSubmit(review.command)}>Konfirmasi simpan draf</button>
         <button className={common.secondary} disabled={locked || busy} onClick={() => setReview(null)}>Kembali mengedit</button></div></div>}
-    <section className={styles.section} aria-label="Pilihan kemasan baru"><h3>Tambah atau pilih kembali kemasan</h3><p className={common.help}>Setiap pilihan harus diperiksa untuk cabang draf ini. Memilih ulang kode yang sama mengganti kemasan, harga, dan jumlahnya setelah konfirmasi Anda.</p>
+    <section className={styles.section} aria-label="Pilihan kemasan baru"><h3>Tambah atau pilih kembali kemasan</h3><MoreText className={common.help}>Setiap pilihan harus diperiksa untuk cabang draf ini. Memilih ulang kode yang sama mengganti kemasan, harga, dan jumlahnya setelah konfirmasi Anda.</MoreText>
       <form className={common.lookup} onSubmit={event => { event.preventDefault(); void find(); }}><label>Cari kemasan untuk draf<input value={search} maxLength={128} disabled={disabled} onChange={event => setSearch(event.target.value)} /></label>
         <button className={common.secondary} disabled={disabled}>Cari kemasan</button></form>
       <ul className={styles.choices}>{results.map(item => <li key={item.skuId}><button className={common.secondary} disabled={disabled} onClick={() => void choose(item)}>

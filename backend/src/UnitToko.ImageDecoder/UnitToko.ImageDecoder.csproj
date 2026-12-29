@@ -13,6 +13,7 @@
     <PackageReference Include="Magick.NET-Q8-AnyCPU" Version="14.17.2" />
     <Content Include="policy.xml" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
     <Content Include="$(NuGetPackageRoot)magick.net-q8-anycpu/14.17.2/runtimes/win-x64/native/Magick.Native-Q8-x64.dll" Link="runtimes/win-x64/native/Magick.Native-Q8-x64.dll" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+    <Content Include="$(NuGetPackageRoot)magick.net-q8-anycpu/14.17.2/runtimes/linux-x64/native/Magick.Native-Q8-x64.dll.so" Link="runtimes/linux-x64/native/Magick.Native-Q8-x64.dll.so" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
     <Content Include="$(NuGetPackageRoot)magick.net-q8-anycpu/14.17.2/Notice.txt" Link="third-party/Magick.NET-Notice.txt" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
     <Content Include="$(NuGetPackageRoot)magick.net.core/14.17.2/Copyright.txt" Link="third-party/Magick.NET-Core-Copyright.txt" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
   </ItemGroup>

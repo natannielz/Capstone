@@ -4,8 +4,8 @@ import { Facts } from '@/components/workspace-kit/facts';
 import { Section } from '@/components/workspace-kit/section';
 import { formatDateTime, formatDecimal, formatNumber } from '@/lib/format';
 import type { StatusTone } from '@/lib/status/dictionary';
-import type { OperatorHealth, QueueHealth } from './health-client';
-import { healthFindings, overallTone, waitLabel, waitedMinutes } from './health-findings';
+import type { DependencyHealth, OperatorHealth, QueueHealth } from './health-client';
+import { dependencyAdvice, dependencyLabel, dependencyStateLabel, dependencyTone, healthFindings, overallTone, waitLabel, waitedMinutes } from './health-findings';
 import styles from './health.module.css';
 
 const headline: Partial<Record<StatusTone, string>> = { success: 'Semua pemeriksaan normal', warning: 'Ada yang perlu diperhatikan', danger: 'Perlu tindakan sekarang' };
@@ -13,7 +13,7 @@ const toneLabel: Record<StatusTone, string> = { danger: 'Tindakan', warning: 'Pe
 
 type QueueRow = { name: string; queue: QueueHealth };
 
-/** Q10 report: the overall state first, then the findings, the queues and the platform facts. */
+/** Q10 report: the overall state first, then the findings, the runtime dependencies, the queues and the platform facts. */
 export function HealthReportView({ report }: { report: OperatorHealth }) {
   const findings = healthFindings(report), tone = overallTone(findings);
   const queues: QueueRow[] = [{ name: 'Pekerjaan latar', queue: report.outbox }, { name: 'OCR dokumen', queue: report.ocr }];
@@ -26,6 +26,17 @@ export function HealthReportView({ report }: { report: OperatorHealth }) {
           </ul>
         )}
       </Section>
+      {report.dependencies !== undefined && (
+        <Section title="Layanan pendukung" id="health-dependencies" variant="plain">
+          <DataTable caption="Keadaan setiap layanan pendukung" rows={report.dependencies} getKey={(row: DependencyHealth) => row.name}
+            columns={[
+              { key: 'name', header: 'Layanan', rowHeader: true, render: row => dependencyLabel[row.name] },
+              { key: 'state', header: 'Keadaan', render: row => <Badge tone={dependencyTone[row.state]} label={dependencyStateLabel[row.state]} /> },
+              { key: 'checkedAt', header: 'Diperiksa', render: row => formatDateTime(row.checkedAt, { seconds: true }) },
+              { key: 'advice', header: 'Yang perlu dilakukan', render: row => dependencyAdvice(row) },
+            ]} />
+        </Section>
+      )}
       <Section title="Antrean latar" id="health-queues" variant="plain">
         <DataTable caption="Jumlah pekerjaan per antrean" rows={queues} getKey={row => row.name}
           columns={[

@@ -19,6 +19,9 @@ public sealed partial class BankStatementService
         var raw = await records.RowAsync(tx, B.Imports, importId, ct); context = context with { Scope = raw["scope"].AsBsonDocument }; _ = Require(context);
         var row = await records.ImportAsync(tx, importId, ct); BsonDocument? profile = null;
         await HistoricalAccountAsync(context, row, ct);
+        // A current source starts a new receipt or bank match: only a second person's approval admits it. Historical reads
+        // (current: false) re-check effects already recorded, including those recorded before approvals existed.
+        if (current && (await records.DecisionAsync(tx, row, ct))?["decision"].AsString != "approved") throw BankStatementDecisionBson.NotApproved();
         if (current) {
             profile = await records.RowAsync(tx, B.Profiles, row["profile"]["_id"].AsInt64, ct);
             if (B.Hash(profile) != B.Hash(row["profile"].AsBsonDocument)) throw B.Changed();

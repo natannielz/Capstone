@@ -18,6 +18,11 @@ const result = z.object({ settlementId: id, payoutId: id, financialApprovalId: i
   operation: z.literal('billing.refund.payout.verify'), state: z.literal('bank_debit_verified'), recordedAt: timestamp, receipts: z.array(receipt).min(1).max(100) }).strict()
   .refine(value => uniqueSorted(value.receipts) && value.receipts.reduce((sum, row) => sum + cents(row.paid), BigInt(0)) >= cents(value.amount));
 export const refundSettlementResultSchema = result;
+// One recorded refund as a verifier recognises it: by its transfer, not by an internal number. Newest first, so the oldest on a page is where the next one starts.
+const payoutItem = z.object({ payoutId: id, returnId: id, amount: positive, transferDate: day, transferReference: text(160), beneficiaryName: text(160), recordedAt: timestamp, verified: z.boolean() }).strict();
+const payoutPage = z.object({ items: z.array(payoutItem).max(25), hasMore: z.boolean() }).strict().refine(page => new Set(page.items.map(row => row.payoutId)).size === page.items.length &&
+  page.items.every((row, index) => index === 0 || BigInt(row.payoutId) < BigInt(page.items[index - 1].payoutId)) && (!page.hasMore || page.items.length === 25));
+export type RefundSettlementPayout = z.infer<typeof payoutItem>;
 const view = z.object({ payout, caseId: id, returnId: id, invoiceId: id, amount: positive, draftRevision: z.literal('1'), draftId: id, reservationId: id, evidence: reference,
   settlement: result.nullable(), candidateInstructions: text(1000), beneficiaryName: text(160), beneficiaryBankCode: text(80), beneficiaryAccountSuffix: suffix,
   payingBankCode: text(80), payingAccountSuffix: suffix, transferDate: day, transferReference: text(160) }).strict().refine(value =>
@@ -75,6 +80,11 @@ export function prepareRefundSettlement(actorId: string, owner: AfterSalesCase, 
 }
 export function createRefundSettlementGateway(client: ReturnType<typeof createUnitTokoClient> = createUnitTokoClient()) {
   return {
+    async payouts(actorId: string, owner: AfterSalesCase, beforeId: string | null = null) {
+      parseCaseView(owner); const page = parse(payoutPage, data(await client.POST('/api/v1/billing/cases/{id}/refund-payouts/query', {
+        body: { purpose: 'refund-settlement-payouts', beforeId }, params: { path: { id: owner.id }, header: headers(actorId) }, cache: 'no-store' })));
+      if (beforeId !== null && page.items.some(row => BigInt(row.payoutId) >= BigInt(parse(id, beforeId)))) return invalid(); return page;
+    },
     async read(actorId: string, owner: AfterSalesCase, payoutId: string) {
       return parseRefundSettlementView(data(await client.POST('/api/v1/billing/refund-payouts/{id}/settlement/query', {
         body: { purpose: 'refund-settlement' }, params: { path: { id: parse(id, payoutId) }, header: headers(actorId) }, cache: 'no-store' })), owner, payoutId);

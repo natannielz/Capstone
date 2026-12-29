@@ -4,15 +4,16 @@ import { SessionAccessState } from '@/components/workspace-kit/session-access-st
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import Link from "next/link";
 import type { components } from "../../api/generated/schema";
-import { describeScope, localDateTime, scopeKindLabels, toIsoDate, validReference, type ScopeKind } from "../organizations/access-scope";
+import { describeScope, localDateTime, scopeKindLabels, toIsoDate, type ScopeKind } from "../organizations/access-scope";
 import { commandOperations, createAccessGateway, identitySuspensionReason, identitySuspensionTarget, type AccessSubject, type ChangeAction } from "./access-client";
-import { AccessFailure, accessMessage, MutationLedger, PreviewSession, stableContent, type GrantRequest, type Scope } from "./workflow";
+import { AccessFailure, accessMessage, accessStatusLabel, MutationLedger, PreviewSession, stableContent, type GrantRequest, type Scope } from "./workflow";
 import { submitTrackedRequest } from "./operation-journal";
 import { OperationRecovery, useOperationRecovery } from "./OperationRecovery";
 import { AdministrationNavigation } from "./AdministrationNavigation";
 import { grantProfileLabel, historicalGrantLabel, permissionLabel } from "./permission-labels";
 import { buildHistoricalGrant, historicalBranches, historicalDivisions, historicalNodeLabel, historicalParentMemberships, historicalPermissions, historicalReviewedBody, historicalScopeLabel, type HistoricalDirectoryNode, type HistoricalGrantProposal } from "./historical-grant";
 import { rolePermissionSuggestions } from "./role-permission-suggestions";
+import { PersonPicker, ScopeSelect, type ScopeChoice } from "./AccessPickers";
 import styles from "./access.module.css";
 import { formatDateTime } from "@/lib/format";
 import { Button } from '@/components/workspace-kit/button';
@@ -22,13 +23,16 @@ import { StateView } from '@/components/workspace-kit/state-view';
 import { DataList } from '@/components/workspace-kit/data-list';
 import { Field } from '@/components/workspace-kit/field';
 import { Facts } from '@/components/workspace-kit/facts';
+import { ListTable, type ListColumn } from '@/components/workspace-kit/list-table';
 import { Badge } from '@/components/workspace-kit/badge';
+import { MoreText } from "@/components/workspace-kit/more-text";
 
 type Schemas = components["schemas"];
 type Proposal = Schemas["AccessProposalDto"];
 type PageState = "loading" | "ready" | "unauthenticated" | "denied" | "unavailable";
 type PendingAction = { action: ChangeAction; id: string; version: string; label: string };
 type Retry = { label: string; run: () => Promise<void> };
+type ScopeFieldName = "organizationId" | "branchId" | "divisionId" | "shopId" | "channelId" | "warehouseId";
 
 const emptyScope: Scope = { kind: "buyerOwned", organizationId: null, branchId: null, divisionId: null, shopId: null, warehouseId: null, channelId: null };
 
@@ -45,7 +49,9 @@ export function AccessAdministration() {
   const [proposals, setProposals] = useState<readonly Proposal[]>([]);
   const [offset, setOffset] = useState(0);
   const [selected, setSelected] = useState<string | null>(null);
-  const [subjectReference, setSubjectReference] = useState("");
+  const [scopeChoices, setScopeChoices] = useState<readonly ScopeChoice[]>([]);
+  const [moving, setMoving] = useState<{ id: string; version: string; scope: Scope; scopeName: string } | null>(null);
+  const [moveScope, setMoveScope] = useState<Scope>(emptyScope);
   const [subject, setSubject] = useState<AccessSubject | null>(null);
   const [membershipId, setMembershipId] = useState("");
   const [templateId, setTemplateId] = useState("buyer");
@@ -82,21 +88,22 @@ export function AccessAdministration() {
 
   const loadPage = useCallback(async () => {
     const actor = await gateway.current();
-    const [definitions, queue] = await Promise.all([gateway.catalog(actor.userId), gateway.proposals(offset, actor.userId)]);
-    return [actor, definitions, queue] as const;
+    const [definitions, queue, choices] = await Promise.all([gateway.catalog(actor.userId), gateway.proposals(offset, actor.userId),
+      actor.allowedActions.includes("membership.propose") ? gateway.scopeChoices(actor.userId) : Promise.resolve([])]);
+    return [actor, definitions, queue, choices] as const;
   }, [gateway, offset]);
   const clearActorData = useCallback(() => {
-    setSubject(null); setSubjectReference(""); setMembershipId(""); setSelected(null); setPendingAction(null);
+    setSubject(null); setMoving(null); setMembershipId(""); setSelected(null); setPendingAction(null);
     setReason(""); setDecisionReason(""); setSuspensionConfirmed(false); setPacks([]); setExtras([]); setDelegable([]); setTemplateId("buyer");
     setMembershipScope(emptyScope); setRetry(null); setPreview(null); setPreviewDraft("");
     setMode("grant"); setHistoricalKind("buyingBranch"); setHistoricalBranch(""); setHistoricalDivision("");
     setHistoricalSelectedPermissions([]); setHistoricalDirectory(null); setHistoricalDirectoryError(null); setReviewedHistorical(null);
     previewSession.invalidate(); ledger.resetAfterReconciliation();
   }, [previewSession, ledger]);
-  const applyLoaded = useCallback(([actor, definitions, queue]: Awaited<ReturnType<typeof loadPage>>) => {
+  const applyLoaded = useCallback(([actor, definitions, queue, choices]: Awaited<ReturnType<typeof loadPage>>) => {
     if (loadedActor.current !== actor.userId) clearActorData();
     loadedActor.current = actor.userId;
-    setCurrent(actor); setCatalog(definitions); setProposals(queue); setPageState("ready");
+    setCurrent(actor); setCatalog(definitions); setProposals(queue); setScopeChoices(choices); setPageState("ready");
   }, [clearActorData]);
   const applyFailure = useCallback((failure: unknown) => {
     clearActorData(); loadedActor.current = null;
@@ -189,12 +196,11 @@ export function AccessAdministration() {
   const canProposeGrant = current?.allowedActions.includes("access.propose") ?? false;
   const canProposeMembership = current?.allowedActions.includes("membership.propose") ?? false;
 
-  async function loadSubject(event: FormEvent) {
-    event.preventDefault();
-    if (!validReference(subjectReference)) { setError(new AccessFailure(400, "invalid_id")); return; }
+  async function loadSubject(userId: string) {
+    setSubject(null); setPendingAction(null); setDecisionReason(""); setSuspensionConfirmed(false); setMoving(null);
     setBusy(true); setError(null); setMessage("");
     try {
-      const result = await gateway.subject(subjectReference, current?.userId);
+      const result = await gateway.subject(userId, current?.userId);
       setSubject(result); setMembershipId(result.memberships.find(item => item.status === "active")?.id ?? "");
       setSelected(null); setPendingAction(null); setPacks([]); setExtras([]); setDelegable([]);
       if (mode === "historical") setMembershipId(historicalParentMemberships(result.memberships)[0]?.id ?? "");
@@ -277,6 +283,16 @@ export function AccessAdministration() {
     }
   }
 
+  async function submitMove(event: FormEvent) {
+    event.preventDefault();
+    const effectiveAt = toIsoDate(effective);
+    if (!current || !moving || !effectiveAt || !reason.trim()) return;
+    const membershipId = moving.id, version = moving.version, body = { scope: moveScope, effectiveAt, reason: reason.trim() };
+    await perform(`membership-move:${membershipId}`, { membershipId, ...body }, "Pengajuan pemindahan disimpan. Petugas lain harus menyetujuinya.",
+      key => gateway.proposeMove(membershipId, version, body, key, current.userId));
+    setMoving(null);
+  }
+
   async function confirmAction(event: FormEvent) {
     event.preventDefault();
     if (!pendingAction || !decisionReason.trim() || !current || locked) return;
@@ -346,30 +362,30 @@ export function AccessAdministration() {
 
     {pageState === "ready" && current && catalog && <>
       <Section title="Akun yang dikelola" id="account-heading">
-        <form onSubmit={loadSubject} className={styles.lookup}>
-          <Field id="access-subject-reference" label="Referensi akun" width="search" help="Gunakan referensi akun yang diberikan pengelola."><input value={subjectReference} onChange={event => { setSubjectReference(event.target.value); setSubject(null); setPendingAction(null); setDecisionReason(""); setSuspensionConfirmed(false); setMembershipId(""); setPacks([]); setExtras([]); setDelegable([]); setHistoricalBranch(""); setHistoricalDivision(""); setHistoricalSelectedPermissions([]); setHistoricalDirectory(null); setReviewedHistorical(null); previewSession.invalidate(); setPreview(null); setPreviewDraft(""); }}
-            inputMode="numeric" autoComplete="off" placeholder="Contoh: 1032" maxLength={19} required disabled={locked || suspensionPending} /></Field>
-          <Button variant="secondary" type="submit" disabled={locked || suspensionPending || !validReference(subjectReference)}>Tampilkan akun</Button>
-        </form>
+        <PersonPicker key={current.userId} id="access-subject-person" actorId={current.userId} disabled={locked || suspensionPending} onPick={person => void loadSubject(person.userId)}
+          onEdit={() => { setSubject(null); setPendingAction(null); setDecisionReason(""); setSuspensionConfirmed(false); setMoving(null); }} />
         {subject && <div className={styles.subjectSummary}>
-          <p><strong>Akun {subject.userId}</strong> <Badge status={subject.status === "suspended" ? "Dinonaktifkan" : statusLabel(subject.status)} /></p>
+          <p><strong>{personName(subject)}</strong> <Badge status={subject.status === "suspended" ? "Dinonaktifkan" : accessStatusLabel(subject.status)} /></p>
           {subject.status === "suspended" && <p className={styles.help}>Akun ini tidak dapat masuk atau menggunakan izin di bawah. Keanggotaan dan izin tetap tercatat untuk peninjauan petugas.</p>}
           {suspensionTarget && <div className="ui-actions"><Button variant="danger" type="button" disabled={locked || suspensionPending} onClick={() => {
-            setPendingAction({ ...suspensionTarget, label: `Nonaktifkan akun ${suspensionTarget.id}` }); setSelected(null); setDecisionReason(""); setSuspensionConfirmed(false); setError(null); setMessage("");
+            setPendingAction({ ...suspensionTarget, label: `Nonaktifkan akun ${personName(subject)}` }); setSelected(null); setDecisionReason(""); setSuspensionConfirmed(false); setError(null); setMessage("");
           }}>Nonaktifkan akun</Button></div>}
           <div className={styles.accessLists}>
             <section><h3>Keanggotaan</h3>{subject.memberships.length === 0 && <p>Belum ada keanggotaan yang dapat ditampilkan.</p>}
-              <ul>{subject.memberships.map(item => <li key={item.id}><div><strong>Keanggotaan {item.id}</strong><p>{describeScope(item.scope)}</p><small>{statusLabel(item.status)}</small><Validity effectiveAt={item.effectiveAt} expiresAt={item.expiresAt} /></div>
-                {item.allowedActions.includes("suspend") && <Button variant="danger" disabled={locked} onClick={() => { setPendingAction({ action: "suspendMembership", id: item.id, version: item.version, label: `Tangguhkan keanggotaan ${item.id}` }); setSelected(null); }}>Tangguhkan</Button>}
+              <ul>{subject.memberships.map(item => <li key={item.id}><div><strong>{item.scopeName ?? describeScope(item.scope)}</strong><p>{scopeKindLabels[item.scope.kind as ScopeKind] ?? describeScope(item.scope)}</p><small>{accessStatusLabel(item.status)}</small><Validity effectiveAt={item.effectiveAt} expiresAt={item.expiresAt} /></div>
+                <div className="ui-actions">{item.allowedActions.includes("move") && <Button variant="secondary" disabled={locked} onClick={() => { setMoving({ id: item.id, version: item.version, scope: item.scope as Scope, scopeName: item.scopeName ?? describeScope(item.scope) });
+                  setMoveScope({ ...emptyScope, kind: item.scope.kind as Scope["kind"] }); setReason(""); setPendingAction(null); setSelected(null); setError(null); setMessage(""); }}>Pindahkan</Button>}
+                {item.allowedActions.includes("suspend") && <Button variant="danger" disabled={locked} onClick={() => { setPendingAction({ action: "suspendMembership", id: item.id, version: item.version, label: `Tangguhkan keanggotaan di ${item.scopeName ?? describeScope(item.scope)}` }); setSelected(null); setMoving(null); }}>Tangguhkan</Button>}</div>
               </li>)}</ul>
             </section>
             <section><h3>Izin yang tercatat</h3>{subject.grants.length === 0 && <p>Belum ada izin akses yang dapat ditampilkan.</p>}
-              <ul>{subject.grants.map(item => <li key={item.id}><div><strong>{grantProfileLabel(item.templateId, catalog.roles)}</strong><p>{item.templateId === "historical-read" ? historicalScopeLabel(item.scope) : describeScope(item.scope)}</p><small>{statusLabel(item.status)} · Izin {item.id}</small><Validity effectiveAt={item.effectiveAt} expiresAt={item.expiresAt} />
+              <ul>{subject.grants.map(item => <li key={item.id}><div><strong>{grantProfileLabel(item.templateId, catalog.roles)}</strong><p>{item.templateId === "historical-read" ? historicalScopeLabel(item.scope) : item.scopeName ?? describeScope(item.scope)}</p><small>{accessStatusLabel(item.status)}</small><Validity effectiveAt={item.effectiveAt} expiresAt={item.expiresAt} />
                 <details className={styles.recordedPermissions}><summary>Lihat izin dan wewenang</summary><PermissionList permissions={item.permissions} />{item.templateId === "historical-read" ? <HistoricalReadNotice scope={item.scope} /> : <><h3>Wewenang pemberian izin</h3><DelegationList permissions={item.delegablePermissions} /></>}</details></div>
                 {item.allowedActions.includes("revoke") && <Button variant="danger" disabled={locked} onClick={() => { setPendingAction({ action: "revokeGrant", id: item.id, version: item.version, label: `Cabut ${item.templateId === "historical-read" ? "akses baca riwayat" : "izin"} ${item.id}` }); setSelected(null); }}>Cabut izin</Button>}
               </li>)}</ul>
             </section>
           </div>
+          <EffectiveAccess rows={subject.effective} catalog={catalog} />
         </div>}
       </Section>
 
@@ -382,9 +398,9 @@ export function AccessAdministration() {
           </div>}
           <DataList label="Antrian pengajuan" items={proposals} getKey={item => item.id} disabled={locked} selectedKey={selected}
             empty={{ title: "Tidak ada pengajuan dalam cakupan Anda pada halaman ini." }} onSelect={item => { setSelected(item.id); setPendingAction(null); setError(null); }}
-            renderTitle={item => <>{item.kind === "membership" ? "Keanggotaan" : item.templateId === "historical-read" ? historicalGrantLabel : "Izin akses"} untuk akun {item.subjectId}</>}
-            renderBadge={item => <Badge status={statusLabel(item.status)} />}
-            renderMeta={item => <>{item.templateId === "historical-read" ? historicalScopeLabel(item.scope) : describeScope(item.scope)} · Pengajuan {item.id}</>}
+            renderTitle={item => <>{item.movedFrom ? "Pemindahan keanggotaan" : item.kind === "membership" ? "Keanggotaan" : item.templateId === "historical-read" ? historicalGrantLabel : "Izin akses"} untuk {item.subjectName ?? "akun tanpa nama"}</>}
+            renderBadge={item => <Badge status={accessStatusLabel(item.status)} />}
+            renderMeta={item => <>{item.templateId === "historical-read" ? historicalScopeLabel(item.scope) : item.scopeName ?? describeScope(item.scope)} · {formatDateTime(item.createdAt)}</>}
             pagination={{ label: "Halaman pengajuan", start: offset + 1, end: offset + proposals.length, hasPrevious: offset > 0, hasNext: proposals.length >= 25 && offset < 9975, disabled: locked,
               onPrevious: () => { setSelected(null); setPageState("loading"); setOffset(value => Math.max(0, value - 25)); },
               onNext: () => { setSelected(null); setPageState("loading"); setOffset(value => value + 25); } }} />
@@ -398,36 +414,46 @@ export function AccessAdministration() {
             <Field id="access-decision-reason" label="Alasan keputusan"><textarea ref={decisionInput} required maxLength={1000} value={decisionReason} onChange={event => { setDecisionReason(event.target.value); if (suspensionPending) setSuspensionConfirmed(false); }} disabled={locked} rows={4} /></Field>
             {suspensionPending && <label className={styles.checkbox}><input type="checkbox" required checked={suspensionConfirmed} disabled={locked} onChange={event => setSuspensionConfirmed(event.target.checked)} /><span>Saya memahami bahwa seluruh akses dan proses masuk akun ini akan dihentikan.</span></label>}
             <div className="ui-actions"><Button type="submit" variant={suspensionPending ? "danger-confirm" : "primary"} disabled={locked || !decisionReason.trim() || suspensionPending && !suspensionConfirmed}>{suspensionPending ? "Pastikan dan nonaktifkan akun" : "Simpan keputusan"}</Button><Button variant="secondary" type="button" disabled={locked} onClick={() => { setPendingAction(null); setSuspensionConfirmed(false); }}>Batal</Button></div>
+          </form> : moving && subject ? <form onSubmit={submitMove} className="ui-form" aria-label="Pindahkan keanggotaan">
+            <h2>Pindahkan {personName(subject)}</h2>
+            <p>Dari <strong>{moving.scopeName}</strong>. Setelah disetujui petugas lain, keanggotaan dan izin lama berakhir dan yang baru dimulai sekaligus. Sesi yang sedang berjalan langsung kehilangan akses lama.</p>
+            <fieldset disabled={locked}><legend className={styles.srOnly}>Tujuan pemindahan</legend>
+              <ScopeFields value={moveScope} choices={scopeChoices} onChange={setMoveScope} fixedKind />
+              <Field id="access-move-effective" label="Mulai berlaku"><input type="datetime-local" required value={effective} onChange={event => setEffective(event.target.value)} /></Field>
+              <Field id="access-move-reason" label="Alasan pemindahan"><textarea required maxLength={1000} rows={3} value={reason} onChange={event => setReason(event.target.value)} /></Field>
+            </fieldset>
+            <div className="ui-actions"><Button type="submit" variant="primary" disabled={locked || !reason.trim()}>Ajukan pemindahan</Button>
+              <Button variant="secondary" type="button" disabled={locked} onClick={() => setMoving(null)}>Batal</Button></div>
           </form> : selectedProposal ? <ProposalDetails proposal={selectedProposal} catalog={catalog} disabled={locked} onApprove={() => {
-            setDecisionReason(""); setPendingAction({ action: selectedProposal.kind === "membership" ? "approveMembership" : "approveGrant", id: selectedProposal.id, version: selectedProposal.version, label: `Setujui pengajuan ${selectedProposal.id}` });
+            setDecisionReason(""); setPendingAction({ action: selectedProposal.kind === "membership" ? "approveMembership" : "approveGrant", id: selectedProposal.id, version: selectedProposal.version, label: `Setujui pengajuan untuk ${selectedProposal.subjectName ?? "akun tanpa nama"}` });
           }} onDecision={action => {
             setDecisionReason(""); setPendingAction({ action, id: selectedProposal.id, version: selectedProposal.version,
-              label: `${action === "rejectProposal" ? "Tolak" : "Tarik"} pengajuan ${selectedProposal.id}` });
+              label: `${action === "rejectProposal" ? "Tolak" : "Tarik"} pengajuan untuk ${selectedProposal.subjectName ?? "akun tanpa nama"}` });
           }} /> : <form onSubmit={submitProposal} className="ui-form">
             <h2>{mode === "grant" ? "Ajukan izin akses" : mode === "historical" ? "Ajukan akses baca riwayat" : "Ajukan keanggotaan"}</h2>
             {!subject ? <StateView kind="empty" title="Tampilkan akun terlebih dahulu untuk memeriksa keanggotaan dan cakupan yang disetujui." /> : <>
-              <p>Akun <strong>{subject.userId}</strong>. Setiap izin baru memerlukan persetujuan petugas lain yang ditunjuk.</p>
+              <p>Akun <strong>{personName(subject)}</strong>. Setiap izin baru memerlukan persetujuan petugas lain yang ditunjuk.</p>
               <fieldset disabled={locked || (mode !== "membership" ? !canProposeGrant : !canProposeMembership)} onChangeCapture={invalidateDraftPreview}>
                 <legend className={styles.srOnly}>Rincian pengajuan</legend>
                 {mode === "grant" ? <>
                   <Field id="access-membership" label="Keanggotaan aktif"><select required value={membershipId} onChange={event => { setMembershipId(event.target.value); setPacks([]); setExtras([]); setDelegable([]); previewSession.invalidate(); setPreview(null); setPreviewDraft(""); }}><option value="">Pilih keanggotaan</option>
-                    {subject.memberships.filter(item => item.status === "active").map(item => <option key={item.id} value={item.id}>{item.id}: {describeScope(item.scope)}</option>)}
+                    {subject.memberships.filter(item => item.status === "active").map(item => <option key={item.id} value={item.id}>{item.scopeName ?? describeScope(item.scope)}</option>)}
                   </select></Field>
-                  {membership ? <p className={styles.scopeSummary}>{describeScope(membership.scope)}</p> : <p className={styles.help}>Izin hanya dapat diajukan untuk keanggotaan yang telah disetujui.</p>}
+                  {membership ? <p className={styles.scopeSummary}>{membership.scopeName ?? describeScope(membership.scope)}</p> : <p className={styles.help}>Izin hanya dapat diajukan untuk keanggotaan yang telah disetujui.</p>}
                   <Field id="access-template" label="Peran awal"><select value={templateId} onChange={event => { setTemplateId(event.target.value); setPacks([]); setExtras([]); setDelegable([]); previewSession.invalidate(); setPreview(null); setPreviewDraft(""); }}>
                     {catalog.roles.map(role => <option key={role.id} value={role.id}>{role.label}</option>)}
                   </select></Field>
                   {templateId === "finance" && <fieldset className={styles.choiceGroup}><legend>Paket tugas keuangan</legend><p className={styles.help}>Peran Keuangan tanpa paket tidak memberikan izin transaksi. Pilih hanya tugas yang diperlukan.</p>
                     {catalog.financePacks.map(pack => <label className={styles.checkbox} key={pack.id}><input type="checkbox" checked={packs.includes(pack.id)} onChange={() => toggle(pack.id, packs, setPacks)} /><span>{pack.label}</span></label>)}
                   </fieldset>}
-                  <details className={styles.permissions}><summary>Izin tambahan yang diminta</summary><p className={styles.help}>Termasuk PIC dan verifikasi pembayaran jika diperlukan. Saran peran tidak dicentang otomatis. Cakupan dan penunjukan tetap harus disetujui secara terpisah.</p>
+                  <details className={styles.permissions}><summary>Izin tambahan yang diminta</summary><MoreText className={styles.help}>Termasuk PIC dan verifikasi pembayaran jika diperlukan. Saran peran tidak dicentang otomatis. Cakupan dan penunjukan tetap harus disetujui secara terpisah.</MoreText>
                     {catalog.permissions.map(permission => <label className={styles.checkbox} key={permission.id}><input type="checkbox" checked={extras.includes(permission.id)} onChange={() => toggle(permission.id, extras, setExtras)} /><span>{permissionLabel(permission.id, permission.label)}{suggestedIds.has(permission.id) && <small>Disarankan untuk peran ini</small>}{permission.requiresFreshMfa && <small>Memerlukan verifikasi dua langkah terbaru</small>}</span></label>)}
                   </details>
-                  <details className={styles.permissions}><summary>Wewenang pemberian izin</summary><p className={styles.help}>Isi hanya untuk petugas pemberi persetujuan yang ditunjuk. Memiliki izin transaksi tidak otomatis memberikan wewenang ini.</p>
+                  <details className={styles.permissions}><summary>Wewenang pemberian izin</summary><MoreText className={styles.help}>Isi hanya untuk petugas pemberi persetujuan yang ditunjuk. Memiliki izin transaksi tidak otomatis memberikan wewenang ini.</MoreText>
                     {catalog.permissions.map(permission => <label className={styles.checkbox} key={permission.id}><input type="checkbox" checked={delegable.includes(permission.id)} onChange={() => toggle(permission.id, delegable, setDelegable)} /><span>{permissionLabel(permission.id, permission.label)}</span></label>)}
                   </details>
                 </> : mode === "historical" ? <>
-                  <p className={styles.scopeSummary}>Pilih izin membaca riwayat atau laporan secara eksplisit. Akses ini hanya untuk membaca, termasuk unit yang ditangguhkan; tidak mengizinkan transaksi baru atau pemberian izin kepada orang lain.</p>
+                  <MoreText className={styles.scopeSummary}>Pilih izin membaca riwayat atau laporan secara eksplisit. Akses ini hanya untuk membaca, termasuk unit yang ditangguhkan; tidak mengizinkan transaksi baru atau pemberian izin kepada orang lain.</MoreText>
                   <Field id="access-historical-membership" label="Keanggotaan organisasi pembeli aktif"><select required value={membershipId} onChange={event => {
                     setMembershipId(event.target.value); setHistoricalBranch(""); setHistoricalDivision(""); setHistoricalDirectory(null);
                     setPacks([]); setExtras([]); setDelegable([]);
@@ -450,7 +476,7 @@ export function AccessAdministration() {
                   <fieldset className={styles.choiceGroup}><legend>Izin baca yang diminta</legend><p className={styles.help}>Pilih sedikitnya satu izin. Tidak ada izin yang dipilih otomatis.</p>
                     {historicalPermissions.map(permission => <label className={styles.checkbox} key={permission}><input type="checkbox" checked={historicalSelectedPermissions.includes(permission)} onChange={() => toggle(permission, historicalSelectedPermissions, setHistoricalSelectedPermissions)} /><span>{permissionLabel(permission)}</span></label>)}
                   </fieldset>
-                </> : <ScopeFields value={membershipScope} onChange={setMembershipScope} />}
+                </> : <ScopeFields value={membershipScope} choices={scopeChoices} onChange={setMembershipScope} />}
                 <div className={styles.twoFields}><Field id="access-effective" label="Mulai berlaku"><input type="datetime-local" value={effective} onChange={event => setEffective(event.target.value)} required /></Field>
                   <Field id="access-expiry" label="Berakhir" optional><input type="datetime-local" value={expiry} onChange={event => setExpiry(event.target.value)} min={effective} /></Field></div>
                 <p className={styles.help}>Waktu mengikuti zona waktu perangkat Anda. Cakupan organisasi, toko, dan kanal diperiksa kembali oleh server.</p>
@@ -473,9 +499,9 @@ export function AccessAdministration() {
 }
 
 function ProposalDetails({ proposal, catalog, disabled, onApprove, onDecision }: { proposal: Proposal; catalog: Schemas["AccessCatalogDto"]; disabled: boolean; onApprove: () => void; onDecision: (action: "rejectProposal" | "withdrawProposal") => void }) {
-  return <div className="ui-form"><h2>Pengajuan {proposal.id}</h2><Facts items={[
-    { term: "Akun penerima", value: proposal.subjectId }, { term: "Diajukan oleh", value: <>Akun {proposal.requestedBy}</> },
-    { term: "Status", value: statusLabel(proposal.status) }, { term: "Diajukan pada", value: formatDateTime(proposal.createdAt) },
+  return <div className="ui-form"><h2>{proposal.movedFrom ? "Pemindahan keanggotaan" : "Pengajuan"} untuk {proposal.subjectName ?? "akun tanpa nama"}</h2><Facts items={[
+    { term: "Untuk", value: proposal.subjectName ?? "Akun tanpa nama" }, { term: "Diajukan oleh", value: proposal.requesterName ?? "Akun tanpa nama" },
+    { term: "Status", value: accessStatusLabel(proposal.status) }, { term: "Diajukan pada", value: formatDateTime(proposal.createdAt) },
     ...(proposal.templateId ? [{ term: proposal.templateId === "historical-read" ? "Profil izin" : "Peran awal", value: grantProfileLabel(proposal.templateId, catalog.roles) }] : [])]} />
   <ProposalReview proposal={proposal} />
     {proposal.allowedActions.includes("approve") ? <><p className={styles.help}>Persetujuan hanya berlaku untuk cakupan dan izin pada pengajuan ini. Izin terbaru serta independensi akun diperiksa saat disimpan.</p><div className="ui-actions"><Button variant="primary" disabled={disabled} onClick={onApprove}>Tinjau dan setujui</Button></div></>
@@ -489,8 +515,9 @@ function ProposalDetails({ proposal, catalog, disabled, onApprove, onDecision }:
 
 function ProposalReview({ proposal }: { proposal: Proposal }) {
   const historical = proposal.templateId === "historical-read";
-  return <div className={styles.preview}><section><h3>Akun dan cakupan yang ditinjau</h3>{historical && <strong>{historicalGrantLabel}</strong>}<p>Akun {proposal.subjectId}; diajukan oleh akun {proposal.requestedBy}.</p><p>{historical ? historicalScopeLabel(proposal.scope) : describeScope(proposal.scope)}</p>
-    <p>{proposal.membershipId ? `Keanggotaan ${proposal.membershipId}` : "Pengajuan keanggotaan baru"}{!historical && proposal.templateVersion !== null ? `; versi peran ${proposal.templateVersion}` : ""}.</p>
+  return <div className={styles.preview}><section><h3>Akun dan cakupan yang ditinjau</h3>{historical && <strong>{historicalGrantLabel}</strong>}<p>{proposal.subjectName ?? "Akun tanpa nama"}; diajukan oleh {proposal.requesterName ?? "akun tanpa nama"}.</p><p>{historical ? historicalScopeLabel(proposal.scope) : proposal.scopeName ?? describeScope(proposal.scope)}</p>
+    {proposal.movedFrom && <p>Dari {proposal.movedFromName ?? describeScope(proposal.movedFrom)} ke {proposal.scopeName ?? describeScope(proposal.scope)}. Keanggotaan dan izin lama berakhir saat disetujui.</p>}
+    <p>{proposal.movedFrom ? "Peran ikut dipindahkan" : proposal.membershipId ? "Izin untuk keanggotaan yang sudah ada" : "Pengajuan keanggotaan baru"}{!historical && proposal.templateVersion !== null ? `; versi peran ${proposal.templateVersion}` : ""}.</p>
     <Validity effectiveAt={proposal.effectiveAt} expiresAt={proposal.expiresAt} />
   </section><section><h3>Alasan pengajuan</h3><p className={styles.preserve}>{proposal.reason}</p></section>
     {proposal.kind !== "membership" && <section><h3>Izin yang diajukan</h3><PermissionList permissions={proposal.permissions} /></section>}
@@ -515,22 +542,37 @@ function PermissionList({ permissions }: { permissions: readonly string[] }) {
     : <ul className={styles.permissionList}>{permissions.map(permission => <li key={permission}>{permissionLabel(permission)}</li>)}</ul>;
 }
 
-function ScopeFields({ value, onChange }: { value: Scope; onChange: (scope: Scope) => void }) {
-  const fields = value.kind === "system" ? [] : value.kind.startsWith("buy")
-    ? [["organizationId", "Referensi organisasi pembeli"], ...(value.kind === "buyingOrganization" ? [] : [["branchId", "Referensi cabang"], ...(value.kind === "buyingBranch" ? [] : [["divisionId", "Referensi divisi"]])])]
-    : [["organizationId", "Referensi organisasi pemenuhan"], ["shopId", "Referensi toko"], ["channelId", "Referensi kanal"], ...(value.kind === "fulfillmentShop" ? [] : [["warehouseId", "Referensi gudang"]])];
-  return <><Field id="access-scope-kind" label="Cakupan keanggotaan"><select value={value.kind} onChange={event => onChange({ ...emptyScope, kind: event.target.value as ScopeKind })}>
+function ScopeFields({ value, choices, onChange, fixedKind = false }: { value: Scope; choices: readonly ScopeChoice[]; onChange: (scope: Scope) => void; fixedKind?: boolean }) {
+  const fields: [ScopeFieldName, string][] = value.kind === "system" ? [] : value.kind.startsWith("buy")
+    ? [["organizationId", "Organisasi pembeli"], ...(value.kind === "buyingOrganization" ? [] : [["branchId", "Cabang"], ...(value.kind === "buyingBranch" ? [] : [["divisionId", "Divisi"]])] as [ScopeFieldName, string][])]
+    : [["organizationId", "Organisasi pemenuhan"], ["shopId", "Toko"], ["channelId", "Kanal"], ...(value.kind === "fulfillmentShop" ? [] : [["warehouseId", "Gudang"]] as [ScopeFieldName, string][])];
+  return <>{!fixedKind && <Field id="access-scope-kind" label="Cakupan keanggotaan"><select value={value.kind} onChange={event => onChange({ ...emptyScope, kind: event.target.value as ScopeKind })}>
     {Object.entries(scopeKindLabels).map(([kind, label]) => <option key={kind} value={kind}>{label}</option>)}
-  </select></Field><p className={styles.help}>Gunakan referensi unit yang disetujui pemilik organisasi. Keanggotaan baru tidak aktif sebelum mendapat persetujuan independen.</p>
-    <div className={styles.twoFields}>{fields.map(([field, label]) => <Field key={field} id={"access-scope-" + field} label={label}><input inputMode="numeric" autoComplete="off" maxLength={19}
-      value={typeof value[field as keyof Scope] === "string" ? String(value[field as keyof Scope]) : ""}
-      onChange={event => onChange({ ...value, [field]: event.target.value || null })}
-      required={field === "organizationId" || field === "shopId" || field === "channelId" || value.kind === "buyingDivision" || value.kind === "buyingBranch" || value.kind === "fulfillmentWarehouse"}
-      pattern="[1-9][0-9]{0,18}" /></Field>)}</div></>;
+  </select></Field>}<p className={styles.help}>Pilih unit menurut nama. Keanggotaan baru tidak aktif sebelum mendapat persetujuan independen.</p>
+    <div className={styles.twoFields}>{fields.map(([field, label]) => <ScopeSelect key={field} field={field} label={label} choices={choices} value={value} onChange={onChange}
+      required={field === "organizationId" || field === "shopId" || field === "channelId" || value.kind === "buyingDivision" || value.kind === "buyingBranch" || value.kind === "fulfillmentWarehouse"} />)}</div></>;
+}
+
+function personName(subject: AccessSubject) { return subject.displayName ?? "Akun tanpa nama"; }
+
+const effectiveSources: Record<string, string> = { membership: "Keanggotaan", grant: "Izin peran", temporaryDelegation: "Delegasi sementara" };
+
+/** Read-only: what the server would allow this person today, as computed by the same resolver that authorizes requests. */
+function EffectiveAccess({ rows, catalog }: { rows: AccessSubject["effective"]; catalog: Schemas["AccessCatalogDto"] }) {
+  type Row = AccessSubject["effective"][number] & { key: string };
+  const columns: ListColumn<Row>[] = [
+    { key: "unit", header: "Unit", rowHeader: true, render: row => row.scopeName },
+    { key: "role", header: "Peran", render: row => <>{row.source === "membership" ? "Anggota unit" : row.templateId ? grantProfileLabel(row.templateId, catalog.roles) : "Izin tambahan"}
+      {row.permissions.length > 0 && <details><summary>{row.permissions.length} izin</summary><PermissionList permissions={row.permissions} /></details>}</> },
+    { key: "source", header: "Sumber", render: row => effectiveSources[row.source] ?? "Lainnya" },
+    { key: "ends", header: "Berakhir", render: row => row.endsAt ? formatDateTime(row.endsAt) : "Tanpa tanggal akhir" },
+  ];
+  return <section className={styles.effectiveAccess}><h3>Akses yang berlaku sekarang</h3>
+    <ListTable caption="Akses yang berlaku sekarang" columns={columns} rows={rows.map((row, index) => ({ ...row, key: String(index) }))} getKey={row => row.key}
+      empty={{ title: "Orang ini tidak memiliki akses yang berlaku saat ini." }} /></section>;
 }
 
 function toggle(value: string, values: string[], update: (values: string[]) => void) { update(values.includes(value) ? values.filter(item => item !== value) : [...values, value]); }
-function statusLabel(value: string) { return ({ active: "Aktif", pending: "Menunggu persetujuan", approved: "Disetujui", suspended: "Ditangguhkan", revoked: "Dicabut", rejected: "Ditolak", withdrawn: "Ditarik pengaju" } as Record<string, string>)[value] ?? value; }
 
 function suspensionMessage(error: unknown): string {
   if (error instanceof AccessFailure) {

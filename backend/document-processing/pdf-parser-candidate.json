@@ -19,6 +19,16 @@
     "licenseRequirement": "Preserve and inventory exact wheel PDFium/third-party license notices with the native runtime; wrapper license does not replace them",
     "features": "Use this binary wheel only; reject nonempty PDFIUM_INFO.flags, no V8/XFA build or source-build fallback"
   },
+  "linux": {
+    "platform": "Linux x86_64, CPython 3.12.16 (python-build-standalone 20261215) and Pillow 12.3.0 manylinux",
+    "filename": "pypdfium2-5.13.0-py3-none-manylinux_2_17_x86_64.manylinux2014_x86_64.whl",
+    "url": "https://files.pythonhosted.org/packages/d3/7c/74a2fb48e5b0d2402d9ca64b39074c722d67e9a8a2c58449a843a8c2329a/pypdfium2-5.13.0-py3-none-manylinux_2_17_x86_64.manylinux2014_x86_64.whl",
+    "sha256": "81df25c1ab4c13ff773102d3cbea1967511d079123b067fc077bd0c4d57d91d8",
+    "pillow": {
+      "filename": "pillow-12.3.0-cp312-cp312-manylinux_2_27_x86_64.manylinux_2_28_x86_64.whl",
+      "sha256": "78cb2c6865a35ab8ff8b75fd122f6033b92a62c82801110e48ddd6c936a45d91"
+    }
+  },
   "pipeline": "pdfium-static-gray-25over9-bounded-pages-v1",
   "ocrUnchanged": "tesseract-5.5.3/tesserocr-2.11.0 ind+eng; local_ocr.py is unchanged and has no PDF caller yet",
   "ceilings": {

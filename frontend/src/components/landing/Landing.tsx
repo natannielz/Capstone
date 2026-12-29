@@ -100,7 +100,7 @@ export function Landing({ pilot }: { pilot: boolean }) {
 
         <section className={styles.benefits} id="manfaat" aria-labelledby="judul-manfaat">
           <h2 id="judul-manfaat">{pilot ? "Permintaan cabang yang jelas sejak awal." : "Lebih sedikit telepon, lebih sedikit salah hitung."}</h2>
-          <ul>{(pilot ? BENEFITS_PILOT : BENEFITS_FULL).map(item => <li key={item.title}><h3>{item.title}</h3><p>{item.body}</p></li>)}</ul>
+          <ul>{(pilot ? BENEFITS_PILOT : BENEFITS_FULL).map(item => <li key={item.title}><details className="disclosure"><summary><h3>{item.title}</h3></summary><p>{item.body}</p></details></li>)}</ul>
         </section>
 
         <section className={styles.access} id="akses" aria-labelledby="judul-akses">

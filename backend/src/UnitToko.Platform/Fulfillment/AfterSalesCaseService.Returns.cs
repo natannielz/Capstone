@@ -17,6 +17,7 @@ namespace UnitToko.Platform.Fulfillment;
 public sealed record AfterSalesReturnLimit(LongId ReceiptId, LongId SkuId, LongId WarehouseId, long AuthorizedBaseUnits, long ReceivedBaseUnits);
 public sealed record AfterSalesReturnReceipt(LongId Id, long Revision, DateTimeOffset ReceivedAt, string PublicNote, ImmutableArray<ReturnedStockLine> Lines);
 public sealed record AfterSalesReturnView(LongId CaseId, LongId InvoiceId, long Revision, string Binding, ImmutableArray<AfterSalesReturnLimit> Limits, ImmutableArray<AfterSalesReturnReceipt> Recent, bool HasEarlier);
+public sealed record AfterSalesReturnEarlier(ImmutableArray<AfterSalesReturnReceipt> Items, bool HasEarlier);
 public sealed partial class AfterSalesCaseService
 {
     private async Task<BsonDocument> ReturnSourceAsync(ActorContext actor, AuthorizationSnapshot authority, IClientSessionHandle tx, BsonDocument root, string permission, CancellationToken ct,
@@ -41,6 +42,17 @@ public sealed partial class AfterSalesCaseService
             var history = await new Q(database, clock).ReadAsync(tx, source, token);
             await AuditReadAsync(actor, tx, "return.read", id, token); await FenceAsync(actor, authority, tx, root, permission, token); proof?.RequireCurrent(tx, clock.UtcNow);
             if (receivingPreview) Q.RequireReceiver(actor, authority, source, clock.UtcNow); return ReturnsView(source, history);
+        }, ct);
+    }
+    /// <summary>The next page of receipts older than <paramref name="beforeRevision"/>, read with the same permission and checks as <see cref="ReadReturnsAsync"/>.</summary>
+    public async Task<AfterSalesReturnEarlier> ReadEarlierReturnsAsync(ActorContext actor, long id, long beforeRevision, CancellationToken ct = default) {
+        if (id <= 0 || beforeRevision <= 1) throw ReturnedStockPolicy.Invalid(); await StorageAsync(ct);
+        return await authorization.ReadAsync(actor, async (authority, tx, token) => {
+            var root = await AuthorizedAsync(actor, authority, tx, id, Permissions.CaseRead, token); var source = await ReturnSourceAsync(actor, authority, tx, root, Permissions.CaseRead, token);
+            var history = await new Q(database, clock).ReadAsync(tx, source, token, beforeRevision); if (beforeRevision > history.Revision + 1) throw ReturnedStockPolicy.Invalid();
+            await AuditReadAsync(actor, tx, "return.read", id, token); await FenceAsync(actor, authority, tx, root, Permissions.CaseRead, token);
+            var items = ImmutableArray.CreateRange(history.Recent.Select(row => new AfterSalesReturnReceipt(new(row["_id"].AsInt64), row["revision"].AsInt64, new(row["receivedAt"].ToUniversalTime()), row["input"]["publicNote"].AsString, Q.Input(row["input"].AsBsonDocument).Lines)));
+            return new AfterSalesReturnEarlier(items, items.Length > 0 && items[^1].Revision > 1);
         }, ct);
     }
     public async Task<BsonDocument> ReceiveReturnAsync(ActorContext actor, long id, long revision, string binding, ReturnedStockInput input, AuthorizationCommandMetadata metadata, CancellationToken ct = default) {

@@ -8,6 +8,7 @@ import { RevisionFacts } from "./StockSourceRevisionForms";
 import common from "../administration/access.module.css";
 import styles from "./stock-source-policy.module.css";
 import { formatDateTime } from "@/lib/format";
+import { MoreText } from "@/components/workspace-kit/more-text";
 
 type Wire = components["schemas"];
 export const policyStatus = { proposed: "Menunggu peninjauan", approved: "Disetujui", rejected: "Ditolak", withdrawn: "Ditarik" };
@@ -29,7 +30,7 @@ export function PolicyConfigurationFacts({ configuration }: { configuration: Wir
       <span>Organisasi {mapping.location.organizationId} · Toko {mapping.location.shopId} · Gudang {mapping.location.warehouseId}</span>
       <span>Pemetaan {mapping.aliasId} · versi {mapping.aliasVersion}</span>
     </li>)}</ul> : <p>Belum ada pemetaan kanal lain pada catatan ini.</p>}
-    <p className={common.help}>Cadangan pengaman berlaku untuk alokasi fisik bersama. Pemetaan yang dinonaktifkan tetap perlu diperiksa kewajibannya.</p>
+    <MoreText className={common.help}>Cadangan pengaman berlaku untuk alokasi fisik bersama. Pemetaan yang dinonaktifkan tetap perlu diperiksa kewajibannya.</MoreText>
   </section>;
 }
 export function PolicyInputFacts({ input }: { input: Wire["StockSourcePolicyInputDto"] }) {

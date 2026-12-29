@@ -3,6 +3,7 @@ import {useId} from "react";
 import type {VariantDraft} from "./catalog-editor-state";
 import common from "../administration/access.module.css";
 import styles from "./catalog-editor.module.css";
+import { MoreText } from "@/components/workspace-kit/more-text";
 
 export function CatalogVariantFields({draft,mode,disabled,onChange}:{draft:VariantDraft;mode:"create"|"revise"|"replace";disabled:boolean;onChange:(draft:VariantDraft)=>void}){
  const id=useId(),materialLocked=disabled||mode==="revise";
@@ -10,7 +11,7 @@ export function CatalogVariantFields({draft,mode,disabled,onChange}:{draft:Varia
  return <fieldset className={common.fields} disabled={disabled}>
   <legend className={styles.legend}>Identitas dan isi kemasan</legend>
   {mode==="revise"&&<p className={common.help}>Perubahan deskripsi dan aturan pemesanan membuat versi baru pada SKU yang sama. Untuk mengubah isi atau sifat barang, pilih Buat SKU pengganti.</p>}
-  {mode==="replace"&&<p className={styles.notice}>SKU pengganti memiliki kode dan identitas baru. SKU lama beserta riwayatnya tetap ada; penggantian tidak menghentikan SKU lama secara otomatis.</p>}
+  {mode==="replace"&&<MoreText className={styles.notice}>SKU pengganti memiliki kode dan identitas baru. SKU lama beserta riwayatnya tetap ada; penggantian tidak menghentikan SKU lama secara otomatis.</MoreText>}
   <div className={styles.twoFields}>
    <label>Kode SKU<input required maxLength={64} autoComplete="off" value={draft.code} disabled={materialLocked} onChange={event=>update("code",event.target.value)}/></label>
    <label>Identitas barang dasar<input required maxLength={128} value={draft.physicalItemKey} disabled={materialLocked} aria-describedby={id+"-physical"} onChange={event=>update("physicalItemKey",event.target.value)}/></label>

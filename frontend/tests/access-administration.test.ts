@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { AccessFailure, MutationLedger, PreviewSession, stableContent, submitLogicalRequest } from "../src/modules/administration/workflow";
+import { AccessFailure, MutationLedger, PreviewSession, accessStatusLabel, stableContent, submitLogicalRequest } from "../src/modules/administration/workflow";
 import { validReference } from "../src/modules/organizations/access-scope";
 import type { GrantRequest, GrantPreview } from "../src/modules/administration/workflow";
 
@@ -86,4 +86,10 @@ test("duplicate clicks cannot submit concurrently and object property order does
   assert.throws(() => ledger.begin("revoke:22", { version: "9007199254740993", reason: "Perubahan tugas" }), /request_in_progress/);
   ledger.fail("revoke:22", new AccessFailure(409, "version_conflict"));
   assert.equal(ledger.begin("revoke:22", { version: "9007199254740993", reason: "Perubahan tugas" }), "one-key");
+});
+
+test("access statuses read in Indonesian and an unknown code is said to be unknown, not passed off as a label", () => {
+  assert.equal(accessStatusLabel("approved"), "Disetujui");
+  assert.equal(accessStatusLabel("redeemed"), "Dipakai");
+  assert.equal(accessStatusLabel("mystery"), "Status tidak dikenal (mystery)");
 });

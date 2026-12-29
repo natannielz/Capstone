@@ -27,12 +27,14 @@ internal static class OrderProgressSeals
     internal static (string Collection, BsonDocument Filter)[] Scopes(long orderId, long revision, long dispatchSequence) => [
         ("orderDecisions", new BsonDocument { { "orderId", orderId }, { "revision", new BsonDocument("$lte", revision) } }),
         (S.Decisions, new BsonDocument { { "orderId", orderId }, { "revision", new BsonDocument("$lte", revision) } }),
+        (OrderReplacementSchemas.Collection, new BsonDocument { { "orderId", orderId }, { "confirmation.revision", new BsonDocument("$lte", revision) } }),
         (ShipmentDispatchBson.Collection, new BsonDocument { { "orderId", orderId }, { "orderSequence", new BsonDocument("$lte", dispatchSequence) } })];
 
     // Rows the prefix names directly; their own evidence is bound by Evidence below.
     private static IEnumerable<(string Collection, BsonDocument Filter)> Sources(RowsOf rows) {
         foreach (var (collection, ids) in new[] {
             (S.Proposals, rows(S.Decisions).Select(row => row["proposalId"])),
+            (ReturnResolutionRecords.Collection, rows(OrderReplacementSchemas.Collection).Select(row => row["_id"])),
             (ShipmentPreparationBson.Versions, rows(ShipmentDispatchBson.Collection).Select(row => row["preparationVersionId"])) })
             if (In(ids) is { } filter) yield return (collection, new BsonDocument("_id", filter));
     }
@@ -57,6 +59,14 @@ internal static class OrderProgressSeals
             Moves("ordering.substitution", row["_id"], "release", row["releases"].AsBsonArray.Select(release => release["allocation"]["poolId"]));
             Moves("ordering.substitution", row["_id"], "reserve", row["allocations"].AsBsonArray.Select(allocation => allocation["poolId"]));
         }
+        var replacements = rows(OrderReplacementSchemas.Collection);
+        foreach (var row in replacements) {
+            var confirmation = row["confirmation"];
+            receipts.Add(Receipt(row["actorId"], OrderReplacementBson.Operation, row["requestKey"]));
+            receipts.Add(Receipt(confirmation["actorId"], OrderReplacementBson.ConfirmOperation, confirmation["requestKey"]));
+            outbox.Add(OrderReplacementBson.Operation + ":" + row["_id"].AsInt64); outbox.Add(OrderReplacementBson.ConfirmOperation + ":" + row["_id"].AsInt64);
+            Moves(OrderReplacementBson.Namespace, row["_id"], "reserve", confirmation["allocations"].AsBsonArray.Select(allocation => allocation["poolId"]));
+        }
         foreach (var row in proposals) { receipts.Add(Receipt(row["actorId"], S.ProposeOperation, row["requestKey"])); outbox.Add(S.ProposeOperation + ":" + row["_id"].AsInt64); }
         foreach (var row in versions) receipts.Add(Receipt(row["preparedBy"], ShipmentPreparationBson.Operation, row["requestKey"]));
         var transitions = new List<BsonValue>();
@@ -68,12 +78,13 @@ internal static class OrderProgressSeals
                 transitions.AddRange(ShipmentDispatchSeals.Scopes(row).Select(scope => (BsonValue)scope.Filter));
             }
         }
-        if (In(decisions.Concat(substitutions).Concat(proposals).Concat(shipments).Concat(versions).Select(row => row["auditId"])) is { } audits)
+        if (In(decisions.Concat(substitutions).Concat(proposals).Concat(shipments).Concat(versions).Concat(replacements).Select(row => row["auditId"])
+            .Concat(replacements.Select(row => row["confirmation"]["auditId"]))) is { } audits)
             yield return ("auditEvents", new BsonDocument("_id", audits));
         if (receipts.Count > 0) yield return ("idempotencyRecords", new BsonDocument("$or", Distinct(receipts)));
         if (In(outbox) is { } events) yield return ("outboxEvents", new BsonDocument("sourceKey", events));
         if (In(movements) is { } moved) yield return ("movements", new BsonDocument("sourceEvent", moved));
-        if (In(substitutions.Concat(shipments).Select(row => row["suborderId"])) is { } suborders)
+        if (In(substitutions.Concat(shipments).Concat(replacements).Select(row => row["suborderId"])) is { } suborders)
             yield return (OrderSubmissionBson.Suborders, new BsonDocument("_id", suborders));
         if (transitions.Count > 0) yield return (LotValueStore.Transitions, new BsonDocument("$or", Distinct(transitions)));
     }

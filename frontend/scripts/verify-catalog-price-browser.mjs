@@ -234,11 +234,11 @@ try {
     assert.equal(await maker.page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
     await maker.page.screenshot({ path: resolve(directory, 'price-review-mobile.png'), fullPage: true });
     await maker.context.addCookies([cookie('checker')]); await maker.page.getByRole('button', { name: 'Konfirmasi dan kirim', exact: true }).click();
-    await maker.page.getByRole('heading', { name: 'Ruang harga belum dapat dibuka', exact: true }).waitFor();
+    await maker.page.getByRole('heading', { name: 'Sesi Anda perlu diperbarui', exact: true }).waitFor();
     assert.equal(await maker.page.getByLabel('Harga per kemasan', { exact: true }).count(), 0);
   });
   await check('buyer reads entitled current price and fresh explicit package details while staff history and unpublished details remain private', async () => {
-    const buyer = await user('buyer'); await buyer.page.getByRole('heading', { name: 'Ruang harga belum dapat dibuka', exact: true }).waitFor();
+    const buyer = await user('buyer'); await buyer.page.getByRole('heading', { name: 'Halaman ini di luar tugas akun Anda', exact: true }).waitFor();
     assert.equal(await buyer.page.getByRole('button', { name: /Pensil browser/ }).count(), 0);
     await buyer.page.goto(origin.origin + '/shop');
     const open = buyer.page.getByRole('button', { name: 'Rincian BROWSER-12 Dus dua belas', exact: true }); await open.waitFor();

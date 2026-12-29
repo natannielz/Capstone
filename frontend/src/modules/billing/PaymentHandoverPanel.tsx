@@ -9,6 +9,7 @@ import {PaymentHandoverJournal, paymentHandoverPrefix, parsePaymentHandoverRefer
 import type {PaymentDraft} from './payment-client';
 import styles from '../administration/access.module.css';
 import { Button } from '@/components/workspace-kit/button';
+import { MoreText } from "@/components/workspace-kit/more-text";
 
 const states = {active: 'Delegasi masih dalam masa berlaku', expired: 'Delegasi telah berakhir; penanggung jawab perlu diperiksa',
   revoked: 'Delegasi telah dicabut; penanggung jawab perlu diperiksa', not_yet_effective: 'Delegasi belum berlaku'};
@@ -65,7 +66,7 @@ export function PaymentHandoverPanel({actorId, owner, allowed, fresh, locked, cu
     }
   }
   return <section className={styles.accountSection} aria-label="Serah-terima pemeriksaan pembayaran">
-    <h2>Serah-terima pemeriksaan</h2><p>Pengambilalihan dilakukan oleh reviewer yang berwenang. Delegasi yang berakhir atau dicabut tidak memberikan akses baru.</p>
+    <h2>Serah-terima pemeriksaan</h2><MoreText>Pengambilalihan dilakukan oleh reviewer yang berwenang. Delegasi yang berakhir atau dicabut tidak memberikan akses baru.</MoreText>
     {error !== null && <p role="alert">{paymentHandoverMessage(error)}</p>}
     {notice && <p role="status">{notice}</p>}{busy && <p role="status">Memeriksa serah-terima…</p>}
     {pending.length > 0 && <section aria-label="Pemulihan serah-terima"><h3>Hasil serah-terima belum dipastikan</h3><p>Periksa hasil memakai kunci asli. Jangan mengirim pengambilalihan baru sebelum hasilnya jelas.</p>

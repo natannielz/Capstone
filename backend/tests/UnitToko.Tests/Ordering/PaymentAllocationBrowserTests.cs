@@ -45,6 +45,8 @@ public sealed class PaymentAllocationBrowserTests(MongoFixture fixture, ITestOut
         var checker = await PaymentAllocationCorrectionTests.Checker(data);
         var originalCash = await data.Rows("journalEntries").Find(new BsonDocument("source.namespace", "billing.bank-receipt")).SingleAsync();
         var duplicate = await PaymentDuplicateTests.AdditionalAsync(data.Source.Read, "browser-duplicate", data.Source.Read.Payment.Input);
+        // J09 step 5: the reviewer also rejects the repeated submission, so the payment audit trail shows a rejection with its reason.
+        await data.Source.Read.Catalog.Base.AddGrantAsync(data.Actor, 74610, CatalogAuthoringTestData.Shop, [Permissions.PaymentReviewManage]);
         var outside = await data.Source.Read.Catalog.ActorAsync(7490, CatalogAuthoringTestData.OtherOwner,
             [Permissions.PaymentReviewRead, Permissions.InvoiceRead, Permissions.PaymentAllocate]);
         foreach (var actor in new[] { data.Actor, checker, data.Source.Reader, outside })

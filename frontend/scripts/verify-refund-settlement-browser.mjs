@@ -2,6 +2,12 @@
 import assert from 'node:assert/strict';
 import { resolve } from 'node:path';
 const recordNo = (prefix, id) => prefix + '-' + String(id).padStart(6, '0');
+// Pick an option the way a person does: by a fact written in its text (a transfer reference, a file name), never by its internal id.
+async function choose(select, fact) { const label = await select.locator('option', { hasText: fact }).first().textContent(); await select.selectOption({ label }); }
+async function choosePayout(panel, config) {
+  await panel.getByRole('button', { name: 'Muat refund yang dicatat untuk keluhan ini', exact: true }).click();
+  await choose(panel.getByLabel(/^Refund yang dicatat/), config.payoutTransferReference);
+}
 
 export async function verifyRefundSettlementBrowser({ config, verifier, user, origin, directory, settlementWrites, settlementRecoveries, originalReads, dropNext, dropped }) {
   const { page, context } = verifier;
@@ -10,7 +16,7 @@ export async function verifyRefundSettlementBrowser({ config, verifier, user, or
     await page.getByRole('button', { name: 'Buka keluhan ' + recordNo('KLH', config.caseId), exact: true }).click();
     const panel = page.getByRole('region', { name: 'Verifikasi debit bank refund', exact: true }); await panel.waitFor();
     assert.equal(await page.getByRole('region', { name: 'Pencatatan bukti refund', exact: true }).count(), 0);
-    await panel.getByLabel('ID pencatatan refund', { exact: true }).fill(config.payoutId);
+    await choosePayout(panel, config);
     await panel.getByRole('button', { name: 'Buka refund untuk pemeriksaan bank', exact: true }).click();
     await panel.getByText('Bukti refund telah dicatat; pembayaran belum diverifikasi.', { exact: true }).waitFor({ timeout: 60000 });
     return panel;
@@ -27,7 +33,7 @@ export async function verifyRefundSettlementBrowser({ config, verifier, user, or
   assert.deepEqual(originalReads[0].body, { purpose: 'refund-settlement-evidence-view', reference: config.evidence });
   assert.equal(originalReads[0].path, '/api/v1/billing/refund-payouts/' + config.payoutId + '/settlement/evidence/' + config.reservationId + '/original/query');
   await panel.getByRole('button', { name: 'Tutup bukti asli refund', exact: true }).click();
-  await panel.getByLabel('ID impor mutasi bank untuk debit refund', { exact: true }).fill(config.bankImportId);
+  await choose(panel.getByLabel(/^Impor mutasi bank untuk debit refund/), config.bankFilename);
   await panel.getByLabel('Nomor baris debit pada impor', { exact: true }).fill(String(config.bankRowNumber));
   await panel.getByLabel('Referensi pemeriksaan penerima refund', { exact: true }).fill(config.beneficiaryReference);
   await panel.getByLabel('Referensi pemeriksaan transfer dan debit bank', { exact: true }).fill(config.transferReference);
@@ -71,7 +77,7 @@ export async function verifyRefundSettlementBrowser({ config, verifier, user, or
   }
   await page.getByRole('button', { name: 'Buka keluhan ' + recordNo('KLH', config.caseId), exact: true }).click();
   panel = page.getByRole('region', { name: 'Verifikasi debit bank refund', exact: true }); await panel.waitFor();
-  await panel.getByLabel('ID pencatatan refund', { exact: true }).fill(config.payoutId); await panel.getByRole('button', { name: 'Buka refund untuk pemeriksaan bank', exact: true }).click();
+  await choosePayout(panel, config); await panel.getByRole('button', { name: 'Buka refund untuk pemeriksaan bank', exact: true }).click();
   const saved = panel.getByRole('region', { name: 'Hasil verifikasi debit refund', exact: true }); await saved.waitFor({ timeout: 60000 });
   await saved.getByRole('heading', { name: 'Debit bank refund terverifikasi', exact: true }).waitFor();
   const receipts = saved.getByRole('listitem'); assert.equal(await receipts.count(), config.receipts.length);

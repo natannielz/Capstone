@@ -33,7 +33,7 @@ public sealed partial class AfterSalesCaseService
     public AfterSalesCaseService(IMongoDatabase database, MongoUnitOfWork unit, IdAllocator ids, IClock clock, InvoiceService invoices) {
         if (!ReferenceEquals(database.Client, invoices.PaymentSourceDatabase.Client) || !database.DatabaseNamespace.Equals(invoices.PaymentSourceDatabase.DatabaseNamespace))
             throw new ArgumentException("Case and finalized-sale owners must share the same transaction");
-        this.database = database; this.clock = clock; this.ids = ids; this.invoices = invoices; authorization = new(database, unit, clock); records = new(database);
+        this.database = database; this.clock = clock; this.ids = ids; this.invoices = invoices; authorization = new(database, unit, clock); records = new(database); orders = new(database, unit, ids, clock);
     }
     private DateTimeOffset Now => DateTimeOffset.FromUnixTimeMilliseconds(clock.UtcNow.ToUnixTimeMilliseconds());
     private async Task StorageAsync(CancellationToken ct) {

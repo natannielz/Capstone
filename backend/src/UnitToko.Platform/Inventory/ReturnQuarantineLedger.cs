@@ -35,7 +35,8 @@ internal sealed class ReturnQuarantineLedger(IMongoDatabase database, IClock clo
     internal static BsonDocument Audit(BsonDocument row) => new() { { "_id", row["auditId"] }, { "schemaVersion", 1 }, { "kind", Operation }, { "operation", Operation },
         { "actorId", row["actorId"] }, { "actorGrantVersion", row["actorGrantVersion"] }, { "bodyHash", row["bodyHash"] }, { "snapshotHash", row["snapshotHash"] }, { "reason", row["reason"] },
         { "requestKey", row["requestKey"] }, { "correlationId", row["correlationId"] }, { "createdAt", row["receivedAt"] }, { "result", Result(row) } };
-    internal async Task<ReturnQuarantineHistory> ReadAsync(IClientSessionHandle tx, BsonDocument source, CancellationToken ct) {
+    /// <param name="before">Only receipts with a lower revision go into <c>Recent</c> (the 25 newest of them); the whole chain is still verified.</param>
+    internal async Task<ReturnQuarantineHistory> ReadAsync(IClientSessionHandle tx, BsonDocument source, CancellationToken ct, long before = long.MaxValue) {
         if (!tx.IsInTransaction || !ReferenceEquals(tx.Client, database.Client)) throw R.Broken();
         var revision = 0L; BsonValue head = BsonNull.Value; var quantities = new Dictionary<(long, long), long>(); var recent = new Queue<BsonDocument>();
         // ponytail: verify the case's immutable custody chain; checkpoint only if measured return volume requires it.
@@ -58,7 +59,7 @@ internal sealed class ReturnQuarantineLedger(IMongoDatabase database, IClock clo
                     PersonApprovalReceipt.Create(Permissions.CaseManage, new(1, 1, RequestedBy: source["requestedBy"].AsInt64))) || audit is null || !InvoiceRecords.Equal(audit, Audit(row)) ||
                 effect is null || effect["kind"] != Operation || effect["actorId"] != row["actorId"] || effect["requestKey"] != row["requestKey"] || effect["createdAt"] != row["receivedAt"] || !InvoiceRecords.Equal(effect["payload"], Result(row))) throw R.Broken();
             RequireCapacity(source, quantities, input.Lines); foreach (var line in input.Lines) quantities[(line.ReceiptId, line.SkuId)] = checked(quantities.GetValueOrDefault((line.ReceiptId, line.SkuId)) + line.ReceivedBaseUnits);
-            revision++; head = row["snapshotHash"]; recent.Enqueue(row); if (recent.Count > 25) recent.Dequeue();
+            revision++; head = row["snapshotHash"]; if (revision < before) { recent.Enqueue(row); if (recent.Count > 25) recent.Dequeue(); }
         }
         foreach (var (table, path) in new[] { ("idempotencyRecords", "result.caseId"), ("auditEvents", "result.caseId"), ("outboxEvents", "payload.caseId") })
             if (await Rows(table).CountDocumentsAsync(tx, new BsonDocument { { table == "idempotencyRecords" ? "operation" : "kind", Operation }, { path, source["caseId"] } }, cancellationToken: ct) != revision) throw R.Broken();

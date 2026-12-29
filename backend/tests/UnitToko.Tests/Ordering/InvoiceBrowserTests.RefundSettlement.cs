@@ -70,7 +70,7 @@ public sealed partial class InvoiceBrowserTests
             importerId = data.Importer.UserId.ToString(), caseId = source.CaseId.ToString(), returnId = source.ReturnId.ToString(), invoiceId = source.Allocation.InvoiceId.ToString(),
             payoutId = data.PayoutId.ToString(), reservationId = payout.Reservation.ReservationId.ToString(), amount = payout.Input.Amount.ToString(),
             evidence = new { id = payout.Reference.Id.ToString(), version = payout.Reference.Version.ToString(), sha256 = payout.Reference.Sha256 },
-            bankImportId = data.Input.BankImportId.ToString(), bankRowNumber = data.Input.BankRowNumber,
+            bankImportId = data.Input.BankImportId.ToString(), bankRowNumber = data.Input.BankRowNumber, bankFilename = "synthetic-actual-settlement.csv", payoutTransferReference = payout.Input.TransferReference,
             beneficiaryReference = data.Input.BeneficiaryVerificationReference, transferReference = data.Input.TransferVerificationReference,
             receipts = expected, refundSettlement = true
         };

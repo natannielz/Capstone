@@ -44,6 +44,21 @@ public sealed class TemporaryDelegationLifecycleTests(MongoFixture fixture)
         Assert.Single(detail.History);
     }
     [Fact]
+    public async Task Delegation_reads_name_only_the_people_in_the_rows_the_actor_may_read() {
+        await using var d = await CreateAsync();
+        foreach (var (user, name) in new[] { (d.Giver.UserId, "Pemberi Satu"), (d.Recipient.UserId, "Penerima Dua"), (5999L, "Orang Lain Di Toko Lain") })
+            await d.Base.Database.GetCollection<BsonDocument>("accountProfiles").InsertOneAsync(new BsonDocument { { "_id", user }, { "schemaVersion", 1 }, { "version", 1L },
+                { "displayName", name }, { "verifiedEmail", "orang" + user + "@example.test" }, { "verifiedAt", d.Base.Clock.UtcNow.UtcDateTime }, { "updatedAt", d.Base.Clock.UtcNow.UtcDateTime } });
+        var id = (await d.Service.ChangeAsync(d.Giver, "propose", null, 0, d.Request, Meta("named-propose")))["delegationId"].AsInt64;
+        var listed = (await d.Service.ListAsync(d.Giver)).Items.Single(item => item.Id == id);
+        Assert.Equal(("Pemberi Satu", "Penerima Dua", (string?)null), (listed.SourceUserName, listed.BeneficiaryName, listed.ApprovedByName));
+        await d.Service.ChangeAsync(d.Checker, "approve", id, 1, null, Meta("named-approve"));
+        var detail = await d.Service.ReadAsync(d.Giver, id);
+        Assert.Equal(("Pemberi Satu", "Penerima Dua", (string?)null), (detail.Item.SourceUserName, detail.Item.BeneficiaryName, detail.Item.ApprovedByName)); // the checker has no profile
+        Assert.Equal(("Pemberi Satu", (string?)null), (detail.History[0].ActorName, detail.History[1].ActorName));
+        Assert.DoesNotContain(detail.History, row => row.ActorName == "Orang Lain Di Toko Lain");
+    }
+    [Fact]
     public async Task Governed_lifecycle_preserves_original_results_and_handover_without_business_effects() {
         await using var d = await CreateAsync();
         var proposed = await d.Service.ChangeAsync(d.Giver, "propose", null, 0, d.Request, Meta("propose"));

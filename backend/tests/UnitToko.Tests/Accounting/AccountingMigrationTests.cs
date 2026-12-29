@@ -413,10 +413,18 @@ internal static class AccountingTestDocuments
             "test"
         }
     };
-    internal static async Task ConfigureAsync(IMongoDatabase db)
+    internal static async Task ConfigureAsync(IMongoDatabase db, DateTimeOffset? now = null)
     {
         await db.GetCollection<BsonDocument>("accountingBooks").InsertOneAsync(Book());
         await db.GetCollection<BsonDocument>("accountingChartVersions").InsertOneAsync(Chart());
-        await db.GetCollection<BsonDocument>("periods").InsertManyAsync([Period(1, "2026-09"), Period(2, "2026-10"), Period(3, "2026-11")]);
+        // Worlds on the system clock post into this month and the next, so the caller's time opens those too.
+        List<string> months = ["2026-09", "2026-10", "2026-11"];
+        if (now is { } time)
+        {
+            var today = UnitToko.Modules.Accounting.AccountingCalendar.BusinessDate(time);
+            foreach (var date in new[] { today, today.AddMonths(1) })
+                if (date.ToString("yyyy-MM", System.Globalization.CultureInfo.InvariantCulture) is var month && string.CompareOrdinal(month, months[^1]) > 0) months.Add(month);
+        }
+        await db.GetCollection<BsonDocument>("periods").InsertManyAsync(months.Select((month, index) => Period(index + 1, month)));
     }
 }

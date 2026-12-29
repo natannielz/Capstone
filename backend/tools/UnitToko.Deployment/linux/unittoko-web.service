@@ -1,0 +1,19 @@
+[Unit]
+Description=Unit Toko web (Next.js)
+After=network-online.target
+
+[Service]
+Type=exec
+# No state and no secrets: a transient account is enough, and it cannot read the API's files.
+DynamicUser=yes
+WorkingDirectory=/opt/unittoko/web
+ExecStart=/usr/bin/node node_modules/next/dist/bin/next start --hostname 127.0.0.1 --port 3080
+EnvironmentFile=/etc/unittoko/web.env
+Restart=on-failure
+RestartSec=5
+MemoryMax=2G
+ProtectHome=yes
+PrivateDevices=yes
+
+[Install]
+WantedBy=multi-user.target

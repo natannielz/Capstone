@@ -11,6 +11,7 @@ import styles from '../administration/access.module.css';
 import invoice from './invoice.module.css';
 import { dateTimeFormatter } from '@/lib/format';
 import { Button } from '@/components/workspace-kit/button';
+import { MoreText } from "@/components/workspace-kit/more-text";
 
 const labels = paymentCorrectionLabels;
 const formats: Record<string, string> = { amount: 'Contoh: 2000.01', currency: 'IDR atau kosong jika tidak diketahui', transfer_date: 'YYYY-MM-DD', transfer_time: 'HH:mm:ss; zona waktu tetap perlu diperiksa' };
@@ -88,7 +89,7 @@ export function PaymentCorrectionPanel({ actorId, owner, ocr, allowed, fresh, lo
         {confirm && <section className={styles.state} aria-label="Konfirmasi koreksi"><h4 ref={heading} tabIndex={-1}>Periksa perubahan sebelum menyimpan</h4>
           <ul>{values.filter((item, index) => item.value !== view.fields[index].value).map(item => <li key={item.field}>{labels[item.field]}: {view.fields.find(row => row.field === item.field)?.value ?? 'Belum diketahui'} → {item.value ?? 'Belum diketahui'}</li>)}</ul>
           {confirm.command.body.supplementaryObservations && <><h4>Rujukan PDF yang ikut disimpan</h4><ObservationList observations={confirm.command.body.supplementaryObservations}/>
-            <p>PDF asli pada halaman yang dipilih telah diperiksa. Rujukan ini melengkapi pemeriksaan foto utama; nilai PDF tidak menetapkan nilai koreksi.</p></>}
+            <MoreText>PDF asli pada halaman yang dipilih telah diperiksa. Rujukan ini melengkapi pemeriksaan foto utama; nilai PDF tidak menetapkan nilai koreksi.</MoreText></>}
           <p>Alasan: {confirm.command.body.reason}</p><p>Nama akun pemeriksa, waktu, nilai sebelum dan sesudah akan disimpan. Dana tetap menunggu konfirmasi bank independen.</p>
           <Button variant="primary" type="button" disabled={!canSave} onClick={() => void work(async () => {
             if (journal.list(actorId).length) throw new AccessFailure(400, 'resolve_previous_attempt');

@@ -11,7 +11,7 @@ import { WorkQueue } from './WorkQueue';
 
 type State = { kind: 'loading' } | { kind: 'ready'; summary: Summary } | { kind: 'offline' } | { kind: 'denied' } | { kind: 'error' };
 
-/** "Pekerjaan saya": waiting work across owners, oldest first. Each count comes from the owner's own authorised queue. */
+/** "Pekerjaan saya": waiting work across owners, earliest deadline first. Each count comes from the owner's own authorised queue. */
 export function WorkSummary({ actorId, actions, heading = 'Pekerjaan saya' }: { actorId: string; actions: readonly string[]; heading?: string }) {
   const [gateway] = useState(createWorkSummaryGateway);
   const [state, setState] = useState<State>({ kind: 'loading' });
@@ -36,7 +36,7 @@ export function WorkSummary({ actorId, actions, heading = 'Pekerjaan saya' }: { 
   const reload = () => setRefresh(value => value + 1);
   const copy = (kind: OutcomeKind) => outcomeCopy(kind);
   return <Section title={heading} id="work-heading" variant="plain" focusable busy={state.kind === 'loading'}
-    description="Pekerjaan yang menunggu Anda, dari yang paling lama. Jumlah dihitung dari antrean yang dapat Anda buka."
+    description="Pekerjaan yang menunggu Anda, dari tenggat terdekat, lalu yang paling lama menunggu. Jumlah dihitung dari antrean yang dapat Anda buka."
     actions={<Button onClick={reload} disabled={state.kind === 'loading'}>Muat ulang</Button>}>
     {state.kind === 'loading' && <StateView kind="loading" title={copy('loading').title} />}
     {state.kind === 'offline' && <StateView kind="offline" title={copy('offline').title} message={copy('offline').body} />}

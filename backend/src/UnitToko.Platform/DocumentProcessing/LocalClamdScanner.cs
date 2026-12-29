@@ -68,6 +68,14 @@ internal sealed class LocalClamdScanner : IContentScanner
         } catch (OperationCanceledException) when (ct.IsCancellationRequested) { throw; }
         catch { return new("scanner_unavailable"); }
     }
+    // Operator health probe: the VERSION reply alone, with the same engine, definition version and age checks as a scan.
+    // No content is sent and nothing is written.
+    internal async Task<bool> IsReadyAsync(CancellationToken ct) {
+        using var timeout = CancellationTokenSource.CreateLinkedTokenSource(ct); timeout.CancelAfter(options.Timeout);
+        try { await VersionAsync(timeout.Token); return true; }
+        catch (OperationCanceledException) when (ct.IsCancellationRequested) { throw; }
+        catch { return false; }
+    }
     private async Task<TcpClient> ConnectAsync(CancellationToken ct) {
         var client = new TcpClient(AddressFamily.InterNetwork) { NoDelay = true };
         try { await client.ConnectAsync(IPAddress.Loopback, options.Port, ct); return client; } catch { client.Dispose(); throw; }

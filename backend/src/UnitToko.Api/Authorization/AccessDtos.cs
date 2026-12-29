@@ -70,12 +70,17 @@ public sealed record AccessNodeDto(LongId Id, ScopeNodeKind Kind, LongId? Parent
 public sealed record CurrentAccessDto(LongId UserId, string GrantVersion, string Status,
     AccessMembershipDto[] Memberships, AccessGrantDto[] Grants, AccessNodeDto[] Scopes, string[] AllowedActions);
 public sealed record AccessMembershipDto(LongId Id, AccessScopeDto Scope, string Status, string Version, string[] AllowedActions,
-    DateTimeOffset EffectiveAt, DateTimeOffset? ExpiresAt);
+    DateTimeOffset EffectiveAt, DateTimeOffset? ExpiresAt, string? ScopeName = null);
 public sealed record AccessGrantDto(LongId Id, LongId MembershipId, string TemplateId, int TemplateVersion,
     string[] Permissions, AccessScopeDto Scope, string Status, string Version, string[] AllowedActions,
-    string[] DelegablePermissions, DateTimeOffset EffectiveAt, DateTimeOffset? ExpiresAt);
+    string[] DelegablePermissions, DateTimeOffset EffectiveAt, DateTimeOffset? ExpiresAt, string? ScopeName = null);
 public sealed record AccessSubjectDto(LongId UserId, string Status, string GrantVersion,
-    AccessMembershipDto[] Memberships, AccessGrantDto[] Grants, string[] AllowedActions);
+    AccessMembershipDto[] Memberships, AccessGrantDto[] Grants, string[] AllowedActions, string? DisplayName, AccessEffectiveDto[] Effective);
+/// <summary>One line of effective access: source is membership, grant or temporaryDelegation; scopeName names the units.</summary>
+public sealed record AccessEffectiveDto(string Source, string? TemplateId, AccessScopeDto Scope, string ScopeName, string[] Permissions, DateTimeOffset? EndsAt);
+public sealed record MembershipMoveProposalDto([property: JsonRequired] AccessScopeDto Scope,
+    [property: JsonRequired] DateTimeOffset EffectiveAt, [property: JsonRequired] string Reason);
+public sealed record AccessScopeChoiceDto(LongId Id, ScopeNodeKind Kind, LongId? ParentId, string Name);
 public sealed record AccessPreviewDto(LongId UserId, LongId MembershipId, string TemplateId, int TemplateVersion,
     string[] Permissions, string[] ExistingPermissions, AccessScopeDto Scope, bool RequiresIndependentApproval,
     string[] DelegablePermissions, DateTimeOffset EffectiveAt, DateTimeOffset? ExpiresAt);
@@ -83,7 +88,8 @@ public sealed record AccessProposalResultDto(LongId Id, string Kind, LongId Subj
 public sealed record AccessProposalDto(LongId Id, string Kind, LongId SubjectId, AccessScopeDto Scope,
     LongId RequestedBy, string Reason, string Status, string Version, DateTimeOffset CreatedAt,
     string? TemplateId, string[] Permissions, string[] AllowedActions, string[] DelegablePermissions,
-    DateTimeOffset EffectiveAt, DateTimeOffset? ExpiresAt, LongId? MembershipId, int? TemplateVersion);
+    DateTimeOffset EffectiveAt, DateTimeOffset? ExpiresAt, LongId? MembershipId, int? TemplateVersion, AccessScopeDto? MovedFrom,
+    string? SubjectName, string? RequesterName, string? ScopeName, string? MovedFromName);
 public sealed record AccessChangeDto(LongId Id, LongId SubjectId, string Version, string GrantVersion, string Status);
 
 internal static class AccessResponses
@@ -101,12 +107,15 @@ internal static class AccessResponses
         new(value.SubjectId), AccessScopeDto.From(value.Scope), new(value.RequestedBy), value.Reason,
         value.Status, Version(value.Version), value.CreatedAt, value.TemplateId, [.. value.Permissions], [.. value.AllowedActions],
         [.. value.DelegablePermissions], value.EffectiveAt, value.ExpiresAt,
-        value.MembershipId.HasValue ? new LongId(value.MembershipId.Value) : null, value.TemplateVersion);
+        value.MembershipId.HasValue ? new LongId(value.MembershipId.Value) : null, value.TemplateVersion,
+        value.MovedFrom is null ? null : AccessScopeDto.From(value.MovedFrom), value.SubjectName, value.RequesterName, value.ScopeName, value.MovedFromName);
     internal static AccessSubjectDto From(AccessSubjectSummary value) => new(new(value.UserId), value.Status,
-        Version(value.GrantVersion), value.Memberships.Select(From).ToArray(), value.Grants.Select(From).ToArray(), [.. value.AllowedActions]);
+        Version(value.GrantVersion), value.Memberships.Select(From).ToArray(), value.Grants.Select(From).ToArray(), [.. value.AllowedActions],
+        value.DisplayName, value.Effective.IsDefault ? [] : value.Effective.Select(row => new AccessEffectiveDto(row.Source, row.TemplateId,
+            AccessScopeDto.From(row.Scope), row.ScopeName, [.. row.Permissions], row.EndsAt)).ToArray());
     internal static AccessMembershipDto From(MembershipSummary value) => new(new(value.Id),
-        AccessScopeDto.From(value.Scope), value.Status, Version(value.Version), [.. value.AllowedActions], value.EffectiveAt, value.ExpiresAt);
+        AccessScopeDto.From(value.Scope), value.Status, Version(value.Version), [.. value.AllowedActions], value.EffectiveAt, value.ExpiresAt, value.ScopeName);
     internal static AccessGrantDto From(GrantSummary value) => new(new(value.Id), new(value.MembershipId),
         value.TemplateId, value.TemplateVersion, [.. value.Permissions], AccessScopeDto.From(value.Scope),
-        value.Status, Version(value.Version), [.. value.AllowedActions], [.. value.DelegablePermissions], value.EffectiveAt, value.ExpiresAt);
+        value.Status, Version(value.Version), [.. value.AllowedActions], [.. value.DelegablePermissions], value.EffectiveAt, value.ExpiresAt, value.ScopeName);
 }

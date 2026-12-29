@@ -15,6 +15,7 @@ import { sourceActor } from './stock-source-workflow';
 import { createStockSourceActivationGateway } from './stock-source-activation-client';
 import { StockSourceActivationEditor, type ActivationHandoffDraft } from './stock-source-activation-editor-state';
 import { PolicyConfigurationFacts } from './StockSourcePolicyForms';
+import { ProposalChooser, StockSourceChooser } from './StockSourceChooser';
 import type { ActivationCommand, ActivationDetail, ActivationHandoff, ActivationPreview } from './stock-source-activation-workflow';
 import common from '../administration/access.module.css';
 import styles from './stock-source-policy.module.css';
@@ -117,9 +118,9 @@ function ActivationDesk({ loaded, refresh }: { loaded: Loaded; refresh: () => Pr
     {state.error !== null && <StateView kind="error" title={message(state.error)} />}
     {state.recoveryError !== null && <StateView kind="error" title={message(state.recoveryError)} />}
     {state.references.length > 0 && <Section title="Periksa permintaan semula">
-      <p>Gunakan referensi sumber yang dipakai saat mengirim. Periksa hasil terlebih dahulu; jangan mengulangi pengiriman.</p>
-      <label>Referensi sumber semula<input inputMode="numeric" maxLength={19} value={state.recoveryPoolId} disabled={busy || state.review !== null}
-        onChange={event => editor.setRecoveryPool(event.target.value)} /></label></Section>}
+      <p>Pilih sumber yang dipakai saat mengirim. Periksa hasil terlebih dahulu; jangan mengulangi pengiriman.</p>
+      <StockSourceChooser actorId={loaded.actorId} recovery value={state.recoveryPoolId} disabled={busy || state.review !== null}
+        onChange={poolId => editor.setRecoveryPool(poolId)} /></Section>}
     <OperationRecovery entries={state.references} journal={editor.journal} disabled={state.sending || state.review !== null ||
       !editor.canPropose && !editor.canApprove || !/^[1-9][0-9]{0,18}$/.test(state.recoveryPoolId)}
       recoveryAdapters={{ 'stock.source.activation': { lookup: editor.receipt } }} onResolved={editor.reconciled}
@@ -130,11 +131,10 @@ function ActivationDesk({ loaded, refresh }: { loaded: Loaded; refresh: () => Pr
     {state.attempt && <section className={styles.notice}><h2>Hasil belum terkonfirmasi</h2>
       <p>Permintaan mungkin telah tersimpan. Formulir ditahan sampai hasil permintaan semula dapat dipastikan.</p></section>}
     <Section title="Pilih sumber stok">
-      <p className={common.help}>Gunakan referensi dari pengaturan sumber yang sudah disetujui. <Link href="/inventory/sources/revisions">Lihat pengaturan sumber</Link></p>
+      <p className={common.help}>Pilih sumber dari pengaturan yang sudah disetujui. <Link href="/inventory/sources/revisions">Lihat pengaturan sumber</Link></p>
       <form className={styles.selection} onSubmit={event => { event.preventDefault(); void editor.loadPool(); }}>
-        <label>Referensi sumber stok<input required inputMode="numeric" pattern="[1-9][0-9]{0,18}" maxLength={19} value={state.poolInput}
-          disabled={locked || state.loadingPool} onChange={event => editor.changePool(event.target.value)} /></label>
-        <Button variant={state.preview ? 'secondary' : 'primary'} type="submit" disabled={locked || state.loadingPool}>{state.loadingPool ? 'Memeriksa sumber…' : 'Periksa sumber'}</Button>
+        <StockSourceChooser actorId={loaded.actorId} value={state.poolInput} disabled={locked || state.loadingPool} onChange={poolId => editor.changePool(poolId)} />
+        <Button variant={state.preview ? 'secondary' : 'primary'} type="submit" disabled={locked || state.loadingPool || !state.poolInput}>{state.loadingPool ? 'Memeriksa sumber…' : 'Periksa sumber'}</Button>
       </form>
       {state.preview && <section className={styles.preview}><div><PolicyConfigurationFacts configuration={state.preview.configuration} />
         <p>Acuan serah terima yang disetujui: <strong>{state.preview.requiredHandoffReference}</strong></p></div><div><h3>Kewajiban pada pemeriksaan ini</h3>
@@ -150,7 +150,9 @@ function ActivationDesk({ loaded, refresh }: { loaded: Loaded; refresh: () => Pr
       <p>Periksa keadaan fisik secara mandiri. Pengaju dan peninjau harus orang yang berbeda.</p>
       <form className={styles.decision} onSubmit={event => { event.preventDefault(); void editor.loadAction(); }}>
         <fieldset className={common.fields} disabled={locked || state.loadingAction}><legend>Pengajuan dan keputusan</legend>
-          <label>Referensi pengajuan<input required inputMode="numeric" pattern="[1-9][0-9]{0,18}" maxLength={19} value={state.proposalInput} onChange={event => editor.changeProposal(event.target.value)} /></label>
+          <ProposalChooser label="Pengajuan yang ditinjau" value={state.proposalInput} disabled={locked || state.loadingAction} readable={editor.canRead}
+            options={state.history.items.filter(item => item.status === 'proposed').map(item => ({ id: item.id, text: status[item.status] + ' · diajukan ' + time(item.proposedAt) }))}
+            onChange={id => editor.changeProposal(id)} />
           <label>Keputusan<select value={state.action} onChange={event => editor.changeAction(event.target.value === 'reject' ? 'reject' : 'approve')}>
             <option value="approve">Setujui aktivasi</option><option value="reject">Tolak pengajuan</option></select></label>
         </fieldset>

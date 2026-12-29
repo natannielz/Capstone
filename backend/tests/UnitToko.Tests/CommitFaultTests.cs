@@ -178,6 +178,7 @@ public sealed class CommitFaultTests(MongoFixture fixture)
         settings.ApplicationName = appName;
         settings.ServerSelectionTimeout = TimeSpan.FromSeconds(10);
         var commitCommands = 0;
+        var ready = false; // migrations commit too; only the test's own commits may trigger the callback
         settings.ClusterConfigurator = builder =>
         {
             builder.Subscribe<CommandStartedEvent>(command =>
@@ -186,7 +187,7 @@ public sealed class CommitFaultTests(MongoFixture fixture)
             });
             builder.Subscribe<CommandSucceededEvent>(command =>
             {
-                if (command.CommandName == "commitTransaction") afterCommitReply?.Invoke();
+                if (command.CommandName == "commitTransaction" && Volatile.Read(ref ready)) afterCommitReply?.Invoke();
             });
         };
         var client = new MongoClient(settings);
@@ -194,6 +195,7 @@ public sealed class CommitFaultTests(MongoFixture fixture)
         try
         {
             await new CollectionMigrations(database, new SystemClock()).ApplyAsync();
+            Volatile.Write(ref ready, true);
             await test(client, database, appName, () => Volatile.Read(ref commitCommands));
         }
         finally

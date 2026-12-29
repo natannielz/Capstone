@@ -1,3 +1,4 @@
+using MongoDB.Driver;
 using UnitToko.Modules.Identity.Contracts;
 using UnitToko.Modules.Contracts;
 using UnitToko.Platform.Mongo;
@@ -19,6 +20,7 @@ public sealed class UnavailableRequestActorResolver : IRequestActorResolver
 
 public sealed class ActorRequiredFilter : IEndpointFilter
 {
+    private const int MaximumReadAttempts = 4;
     public async ValueTask<object?> InvokeAsync(EndpointFilterInvocationContext context, EndpointFilterDelegate next)
     {
         var http = context.HttpContext;
@@ -39,7 +41,16 @@ public sealed class ActorRequiredFilter : IEndpointFilter
             if (LongId.Parse(expected[0]!).Value != actor.UserId)
                 throw new PersistenceConflictException("actor_changed", "The authenticated account changed; reload before continuing");
         }
-        return await next(context);
+        // Reads lock the reader's own session rows, so one page's parallel reads can outlast a transaction's retries. A read that
+        // lost that race changed nothing and runs again; a write keeps its 409, and so does a version that really is stale.
+        var isRead = http.Request.Path.Value?.EndsWith("/query", StringComparison.OrdinalIgnoreCase) == true;
+        for (var attempt = 1; ; attempt++)
+        {
+            try { return await next(context); }
+            catch (PersistenceConflictException conflict) when (isRead && attempt < MaximumReadAttempts &&
+                conflict is { Code: "version_conflict", InnerException: MongoException })
+            { await Task.Delay(Random.Shared.Next(50, 250), http.RequestAborted); }
+        }
     }
     internal static bool NeedsExpectedActor(string method, string path) => HttpMethods.IsPost(method) &&
         (path.StartsWith("/api/v1/catalog/", StringComparison.OrdinalIgnoreCase) ||

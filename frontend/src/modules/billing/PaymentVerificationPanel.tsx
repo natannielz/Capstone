@@ -11,7 +11,7 @@ import { orderAmount } from '../ordering/order-quote-client';
 import type { PaymentDraft } from './payment-client';
 import styles from '../administration/access.module.css';
 import invoice from './invoice.module.css';
-import { dateTimeFormatter } from '@/lib/format';
+import { dateTimeFormatter, formatDate } from '@/lib/format';
 import { autoLoadEndsSession } from './payment-review-session';
 import { Button } from '@/components/workspace-kit/button';
 
@@ -88,7 +88,7 @@ export function PaymentVerificationPanel({ actorId, owner, allowed, allocationAl
       <Button variant="secondary" disabled={!canVerify || !checked} onClick={() => void work(() => receipts(null))}>Pilih penerimaan bank</Button>
       <p>Jika dana belum dikonfirmasi, buka <Link href="/billing/bank-receipts">penerimaan bank</Link>. Nama atau referensi yang mirip bukan bukti identitas transfer.</p>
       {page && <><ul className={invoice.candidates}>{page.items.map(item => <li key={item.receiptId}><strong>Penerimaan {item.receiptId} · {orderAmount('IDR', item.amount)}</strong>
-        <p>{item.bookedDate} · Identitas bank {item.transactionId}</p><Button variant="secondary" disabled={!canVerify || confirm !== null} onClick={() => void work(() => choose(item.receiptId))}>Periksa penerimaan {item.receiptId}</Button></li>)}</ul>
+        <p>{formatDate(item.bookedDate)} · Identitas bank {item.transactionId}</p><Button variant="secondary" disabled={!canVerify || confirm !== null} onClick={() => void work(() => choose(item.receiptId))}>Periksa penerimaan {item.receiptId}</Button></li>)}</ul>
         {page.items.length === 0 && <p>Tidak ada penerimaan yang sesuai pada halaman ini. Penerimaan untuk pemasok atau pembayar lain tidak ditampilkan.</p>}
         {page.nextAfterId !== null && <Button variant="secondary" disabled={!canVerify || confirm !== null} onClick={() => void work(() => receipts(page.nextAfterId))}>Penerimaan berikutnya</Button>}</>}
       {shown && <form onSubmit={event => { event.preventDefault(); if (!canVerify) return; setError(null); try {
@@ -97,7 +97,7 @@ export function PaymentVerificationPanel({ actorId, owner, allowed, allocationAl
       } catch (failure) { setError(failure); } }}>
         <h4 ref={heading} tabIndex={-1}>Tinjau pengaitan dana</h4><p>{shown.buyerName} · Nama yang dinyatakan: {shown.declaredPayerName}</p>
         <dl className={invoice.facts}><div><dt>Dana bank</dt><dd>{orderAmount('IDR', shown.amount)}</dd></div><div><dt>Identitas transfer bank</dt><dd>{shown.transactionId}</dd></div>
-          <div><dt>Rekening penerimaan</dt><dd>{shown.bankCode} · {shown.accountNumber} · {shown.accountHolder}</dd></div><div><dt>Tanggal pembukuan</dt><dd>{shown.bookedDate}</dd></div>
+          <div><dt>Rekening penerimaan</dt><dd>{shown.bankCode} · {shown.accountNumber} · {shown.accountHolder}</dd></div><div><dt>Tanggal pembukuan</dt><dd>{formatDate(shown.bookedDate)}</dd></div>
           <div><dt>Prosedur pembayar yang disetujui</dt><dd>{shown.payerVerificationProcedureReference}</dd></div><div><dt>Pemeriksaan bukti</dt><dd>Versi {shown.reviewRevision}</dd></div></dl>
         <h5>Nilai dari bukti yang diperiksa</h5><ul>{shown.fields.map(item => <li key={item.field}>{labels[item.field]}: {item.value ?? 'Belum diketahui'}</li>)}</ul>
         <h5>Perbedaan yang perlu dijelaskan</h5>{shown.discrepancies.map(item => <div key={item.field} className={invoice.correctionField}>

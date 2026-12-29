@@ -22,6 +22,7 @@ public sealed record OrderTimelineShipmentPageDto(LongId OrderId, OrderTimelineS
 public sealed record OrderTimelineInvoicePageDto(LongId OrderId, OrderTimelineInvoiceDto[] Items, bool HasMore);
 public sealed record OrderTimelinePaymentPageDto(LongId OrderId, OrderTimelinePaymentDto[] Items, bool HasMore);
 public sealed record OrderTimelineCasePageDto(LongId OrderId, OrderTimelineCaseDto[] Items, bool HasMore);
+public sealed record OrderTimelineReplacementPageDto(LongId OrderId, OrderReplacementItem[] Items, bool HasMore);
 
 public static class OrderTimelineEndpoints
 {
@@ -65,6 +66,13 @@ public static class OrderTimelineEndpoints
             return TypedResults.Ok(new OrderTimelineCasePageDto(id, [.. page.Items.Select(row =>
                 new OrderTimelineCaseDto(row.Id, Number(row.Revision), row.RequestedAt, row.State, row.Source.InvoiceId, row.Issue))], page.HasMore));
         }).WithName("ListOwnOrderTimelineCases");
+        group.MapPost("/replacements/query", async (string orderId, OrderTimelineQueryDto request, HttpContext http,
+            AfterSalesCaseService service, OrderSubmissionService orders, CancellationToken ct) => {
+            var id = Query(http, orderId, request);
+            var items = await service.ListReplacementsForOrderAsync(Actor(http), id.Value, ct);
+            await orders.ReadOwnAsync(Actor(http), id.Value, ct);
+            return TypedResults.Ok(new OrderTimelineReplacementPageDto(id, [.. items], false));
+        }).WithName("ListOwnOrderTimelineReplacements");
         group.MapPost("/payments/{declarationId}/query", async (string orderId, string declarationId, OrderReadDto request, HttpContext http,
             PaymentDraftService service, OrderSubmissionService orders, CancellationToken ct) => {
             var id = Detail(http, orderId, request);

@@ -1,0 +1,30 @@
+[Unit]
+Description=Unit Toko API
+After=network-online.target mongod.service
+Wants=network-online.target
+
+[Service]
+Type=exec
+User=unittoko
+Group=unittoko
+WorkingDirectory=/opt/unittoko/api
+ExecStart=/opt/unittoko/dotnet/dotnet /opt/unittoko/api/UnitToko.Api.dll
+EnvironmentFile=/etc/unittoko/api.env
+Restart=on-failure
+RestartSec=5
+# Helpers run in sibling cgroups the service creates itself; ProtectControlGroups would make that impossible.
+Delegate=memory pids
+DelegateSubgroup=app
+MemoryMax=4G
+TasksMax=512
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+RestrictSUIDSGID=yes
+LockPersonality=yes
+ReadWritePaths=/var/lib/unittoko
+
+[Install]
+WantedBy=multi-user.target

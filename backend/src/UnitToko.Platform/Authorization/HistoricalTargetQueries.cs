@@ -44,12 +44,10 @@ public sealed partial class AccessAdministrationService
                 var page = nodes.Skip(offset).Take(limit).ToArray();
                 var profiles = await Collection("organizationProfiles").Find(session, F.In("_id", page.Select(node => node.Id)))
                     .Project<BsonDocument>(new BsonDocument { { "_id", 1 }, { "name", 1 }, { "code", 1 } }).ToListAsync(token);
-                static string? Label(BsonDocument? profile, string field) => profile is not null && profile.TryGetValue(field, out var value) &&
-                    value.IsString && value.AsString.Length is > 0 and <= 256 && !value.AsString.Any(char.IsControl) ? value.AsString : null;
                 var items = page.Select(node =>
                 {
                     var profile = profiles.SingleOrDefault(value => value["_id"].IsInt64 && value["_id"].AsInt64 == node.Id);
-                    return new HistoricalTargetSummary(node.Id, node.Kind, node.ParentId, Label(profile, "name"), Label(profile, "code"),
+                    return new HistoricalTargetSummary(node.Id, node.Kind, node.ParentId, HistoricalReadBson.Label(profile, "name"), HistoricalReadBson.Label(profile, "code"),
                         AuthorizationBson.Name(node.Status), node.Version, Target(node));
                 }).ToImmutableArray();
                 var grants = snapshot.Grants.Where(grant => authority.GrantIds.Contains(grant.Id)).ToArray();

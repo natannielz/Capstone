@@ -6,6 +6,7 @@ import { OperationRecovery, useOperationRecovery } from '../administration/Opera
 import { submitTrackedRequest } from '../administration/operation-journal';
 import { createReceiptProofGateway, prepareReceiptProof, type ReceiptProof } from './receipt-proof-client';
 import common from '../administration/access.module.css';
+import { MoreText } from "@/components/workspace-kit/more-text";
 
 export function ReceiptProofPanel({ actorId, shipmentId, receiptId, asRecipient, canIssue, current, onDenied }: {
   actorId: string; shipmentId: string; receiptId: string; asRecipient: boolean; canIssue: boolean; current: () => boolean; onDenied: (error: unknown) => void;
@@ -47,7 +48,7 @@ export function ReceiptProofPanel({ actorId, shipmentId, receiptId, asRecipient,
         if (alive.current && current() && recovered.current?.shipmentId === shipmentId && recovered.current.receiptId === receiptId) setDocument(recovered.current); recovered.current = null; }} />
     {error !== null && <p role="alert">{accessMessage(error)}</p>}{recovery.error !== null && <p role="alert">{accessMessage(recovery.error)}</p>}
     {offline && <p role="status">Belum tersambung. Penerbitan dan unduhan menunggu koneksi.</p>}{busy && <p role="status">Memeriksa bukti…</p>}
-    {document ? <><p role="status">Bukti penerimaan versi 1 tersimpan.</p><p>Salinan memuat pernyataan penerima dan jumlah barang yang telah dikonfirmasi. Buka berkas HTML untuk membaca atau mencetaknya.</p>
+    {document ? <><p role="status">Bukti penerimaan versi 1 tersimpan.</p><MoreText>Salinan memuat pernyataan penerima dan jumlah barang yang telah dikonfirmasi. Buka berkas HTML untuk membaca atau mencetaknya.</MoreText>
       <button className={common.primary} disabled={busy || offline} onClick={() => void download()}>Unduh bukti penerimaan</button></>
       : loaded && <><p>Bukti penerimaan belum diterbitkan.</p>{canIssue && (review ? <><h4 ref={heading} tabIndex={-1}>Konfirmasi penerbitan bukti</h4>
         <p>Kiriman {shipmentId}, penerimaan {receiptId}. Jumlah yang telah dikonfirmasi dan pernyataan penerima akan disimpan sebagai salinan tetap.</p><p>Catatan: {reason}</p>

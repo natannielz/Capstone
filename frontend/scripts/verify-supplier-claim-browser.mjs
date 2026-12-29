@@ -1,6 +1,7 @@
 // Actual production Next/HTTPS/Kestrel/Mongo with genuine synthetic procurement sources and protected sessions.
 import assert from 'node:assert/strict';
 import { resolve } from 'node:path';
+import { displayDate } from './workspace-rehearsal.mjs';
 
 export async function verifySupplierClaimBrowser({ config, maker, user, origin, directory, claimWrites, claimRecoveries, dropNext, dropped }) {
   const { page, context } = maker, path = '/procurement/supplier-claims', api = '/api/v1/procurement/supplier-claims', purpose = 'supplier-claim-review';
@@ -27,12 +28,12 @@ export async function verifySupplierClaimBrowser({ config, maker, user, origin, 
     await current.getByRole('button', { name: 'Periksa hasil', exact: true }).click(); assert.equal((await response).status(), 200);
     await current.getByRole('button', { name: 'Periksa hasil', exact: true }).waitFor({ state: 'hidden', timeout: 60000 }); assert.equal((await references(current)).length, 0); await choose(current);
   }
-  const row = current => current.getByRole('button').filter({ has: current.locator('strong').filter({ hasText: input.claimReference + ' · ' }) });
+  const row = current => current.getByRole('button').filter({ has: current.locator('.data-list-title').filter({ hasText: input.claimReference + ' · ' }) });
   async function open(current, state) { await row(current).click(); const detail = current.getByRole('region', { name: 'Rincian klaim pemasok', exact: true }); await detail.getByRole('heading', { name: state, exact: true }).waitFor({ timeout: 60000 }); return detail; }
   async function fullFacts(current, region, source) {
     const facts = region.getByRole('list', { name: 'Rincian barang dalam klaim', exact: true }); await facts.waitFor(); const text = await region.innerText();
-    for (const value of [input.claimReference, input.businessDate, input.responseDueOn, input.deadlineBasisReference, input.reason, source.inspectionReference, 'Invoice tidak ditautkan. Nilai sumber invoice belum diketahui.', 'Keputusan internal belum berarti pemasok menyetujui klaim.']) assert.ok(text.includes(value), value);
-    for (const value of [source.lines[0].input.lotCode, source.lines[0].input.expiryDate, source.lines[0].input.putawayReference, source.lines[0].input.discrepancy]) if (value !== null) assert.ok((await facts.innerText()).includes(value), value);
+    for (const value of [input.claimReference, displayDate(input.businessDate), displayDate(input.responseDueOn), input.deadlineBasisReference, input.reason, source.inspectionReference, 'Invoice tidak ditautkan. Nilai sumber invoice belum diketahui.', 'Keputusan internal belum berarti pemasok menyetujui klaim.']) assert.ok(text.includes(value), value);
+    for (const value of [source.lines[0].input.lotCode, source.lines[0].input.expiryDate && displayDate(source.lines[0].input.expiryDate), source.lines[0].input.putawayReference, source.lines[0].input.discrepancy]) if (value !== null) assert.ok((await facts.innerText()).includes(value), value);
     assert.equal(await current.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
     assert.equal(await facts.evaluate(element => { for (let parent = element; parent; parent = parent.parentElement) { const style = getComputedStyle(parent); if (['auto', 'scroll', 'hidden'].includes(style.overflowY) && parent.scrollHeight > parent.clientHeight + 1 && parent !== document.documentElement) return false; } return true; }), true, 'All line observations must be available without a clipped nested list');
   }

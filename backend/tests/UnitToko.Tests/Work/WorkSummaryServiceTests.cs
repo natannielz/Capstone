@@ -26,6 +26,8 @@ public sealed class WorkSummaryServiceTests
     }
     private static Source Returns(string key, int count, DateTimeOffset? oldest, bool hasMore = false) =>
         new(key, _ => Task.FromResult<WorkCount?>(new(count, hasMore, oldest)));
+    private static Source Due(string key, DateTimeOffset? oldest, DateOnly? due) =>
+        new(key, _ => Task.FromResult<WorkCount?>(new(1, false, oldest, due)));
     private static WorkSummaryService Service(params IWorkSource[] sources) => new(sources, new Permissions(_ => _ => true));
 
     [Fact]
@@ -85,6 +87,17 @@ public sealed class WorkSummaryServiceTests
         var service = Service(Returns("recent", 1, T0.AddHours(2)), Returns("undated", 1, null), Returns("oldest", 4, T0),
             Returns("tie-b", 1, T0.AddHours(1)), Returns("tie-a", 1, T0.AddHours(1)));
         Assert.Equal(["oldest", "tie-a", "tie-b", "recent", "undated"], (await service.ReadAsync(Actor, default)).Select(item => item.Key));
+    }
+
+    // J11 step 2: the earliest deadline leads; queues without one follow, longest waiting first; a queue that could not be read is last.
+    [Fact]
+    public async Task Items_with_a_deadline_come_first_earliest_deadline_before_longest_waiting() {
+        var service = Service(Due("old-no-deadline", T0, null), Due("later-deadline-oldest", T0, new(2026, 11, 5)), Due("sooner-deadline-newest", T0.AddHours(5), new(2026, 11, 2)),
+            Due("tie-b", T0.AddHours(2), new(2026, 11, 5)), Due("tie-a", T0.AddHours(2), new(2026, 11, 5)), new Source("broken", _ => throw new TimeoutException()));
+        var items = await service.ReadAsync(Actor, default);
+        Assert.Equal(["sooner-deadline-newest", "later-deadline-oldest", "tie-a", "tie-b", "old-no-deadline", "broken"], items.Select(item => item.Key));
+        Assert.Equal(new DateOnly(2026, 11, 2), items[0].DueOn);
+        Assert.Null(items[^1].DueOn);
     }
 
     [Fact]

@@ -20,6 +20,7 @@ import { Section } from '@/components/workspace-kit/section';
 import { StateView } from '@/components/workspace-kit/state-view';
 import { Facts } from '@/components/workspace-kit/facts';
 import { Pagination } from '@/components/workspace-kit/pagination';
+import { MoreText } from "@/components/workspace-kit/more-text";
 
 const path = '/inventory/replenishment';
 type Account = {actorId: string; actions: readonly string[]; session: IdentitySession; observedAt: number};
@@ -211,7 +212,7 @@ function Desk({account, refresh}: {account: Account; refresh: () => void}) {
       <Facts items={([['Stok layak sebelum reservasi', value.usableBeforeReservations], ['Direservasi untuk pesanan', value.reservedPackages], ['Komitmen tambahan di luar reservasi', value.additionalUnreservedCommitments],
         ['Tersedia setelah komitmen', value.availableAfterCommitments], ['Pasokan terverifikasi dalam masa tunggu', value.eligibleSupplyPackages], ['Posisi stok', value.inventoryPosition], ['Kebutuhan selama masa tunggu dan stok pengaman', value.requiredStockPackages],
         ['Saran jumlah pembelian', value.suggestedPurchasePackages]] as [string, string | null][]).map(([label, number]) => ({ term: label, value: <>{amount(number)}{number !== null ? ' kemasan' : ''}</> }))} />
-      <p>Perhitungan: pemakaian per hari × hari tunggu dibulatkan ke atas, ditambah stok pengaman, lalu dikurangi posisi stok. Kekurangan mengikuti minimum dan kelipatan pembelian yang Anda isi.</p>
+      <MoreText>Perhitungan: pemakaian per hari × hari tunggu dibulatkan ke atas, ditambah stok pengaman, lalu dikurangi posisi stok. Kekurangan mengikuti minimum dan kelipatan pembelian yang Anda isi.</MoreText>
       <p>Dasar angka: {value.inputReference}</p><p>Aturan: {value.ruleVersion}</p>
       {value.warnings.length > 0 && <div role="status"><h3>Data yang perlu diperiksa</h3><ul>{value.warnings.map(code => <li key={code}>{warnings[code] ?? 'Ada informasi sumber yang perlu diperiksa sebelum jumlah pembelian dapat dipastikan.'}</li>)}</ul></div>}
       {value.supplies.length > 0 && <><h3>Pasokan masuk</h3><ul>{value.supplies.map(item => <li key={item.reference}>{item.reference} · {amount(item.packages)} kemasan · {item.expectedAt ? when(item.expectedAt) : 'Tanggal belum diketahui'} · {supplyStates[item.state]}</li>)}</ul></>}

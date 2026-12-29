@@ -196,7 +196,7 @@ internal sealed class InvoiceData(ShipmentDispatchTestData dispatch) : IAsyncDis
                 foreach (var key in new[] { "invoice_ar", "invoice_revenue", "invoice_tax", "invoice_charges" })
                     Assert.Single(chart["mappings"].AsBsonArray, mapping => mapping["mappingKey"] == key);
             } else {
-                await AccountingTestDocuments.ConfigureAsync(data.Order.Database);
+                await AccountingTestDocuments.ConfigureAsync(data.Order.Database, data.Order.Prices.Catalog.Clock.UtcNow);
                 await data.Rows("accountingChartVersions").UpdateOneAsync(new BsonDocument("_id", 20L), Builders<BsonDocument>.Update.Set("mappings", new BsonArray {
                     AccountingTestDocuments.Mapping("invoice_ar", 801, "A1101"), AccountingTestDocuments.Mapping("invoice_revenue", 802, "A4101"),
                     AccountingTestDocuments.Mapping("invoice_tax", 803, "A2101"), AccountingTestDocuments.Mapping("invoice_charges", 804, "A4102") }));

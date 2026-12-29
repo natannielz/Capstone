@@ -20,7 +20,7 @@ public sealed class EvidenceValidationRuntime
     private EvidenceValidationRuntime(EvidenceValidationProcessor processor, CollectionMigrations migrations) { this.processor = processor; this.migrations = migrations; }
     public static EvidenceValidationRuntime Create(IMongoDatabase database, MongoUnitOfWork unit, IdAllocator ids, IClock clock, EvidenceValidationRuntimeOptions options) {
         ArgumentNullException.ThrowIfNull(options);
-        if (!OperatingSystem.IsWindows() || options.Decoder is null || options.Scanner is null || options.Limits is null || options.TrustedOperatorSids is null ||
+        if (!(OperatingSystem.IsWindows() || OperatingSystem.IsLinux()) || options.Decoder is null || options.Scanner is null || options.Limits is null || options.TrustedOperatorSids is null ||
             string.IsNullOrWhiteSpace(options.HostAcceptanceReference) || options.HostAcceptanceReference.Length > 256 || options.HostAcceptanceReference.Any(char.IsControl) ||
             options.Scanner.MaximumBytes != options.Limits.MaximumBytes) throw new ArgumentException("Evidence processing configuration is incomplete or unsupported");
         var registration = EvidenceStoreRegistration.OpenLocal(options.Root, options.StoreId, options.TrustedOperatorSids);

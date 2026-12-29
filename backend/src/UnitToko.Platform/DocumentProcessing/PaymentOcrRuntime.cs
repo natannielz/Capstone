@@ -16,7 +16,7 @@ public sealed class PaymentOcrRuntime
     private PaymentOcrRuntime(PaymentOcrProcessor processor, CollectionMigrations migrations) { this.processor = processor; this.migrations = migrations; }
     public static PaymentOcrRuntime Create(IMongoDatabase database, MongoUnitOfWork unit, IdAllocator ids, IClock clock, PaymentOcrRuntimeOptions options) {
         ArgumentNullException.ThrowIfNull(options);
-        if (!OperatingSystem.IsWindows() || options.Engine is null || options.Engine.Files is null || options.TrustedOperatorSids is null ||
+        if (!(OperatingSystem.IsWindows() || OperatingSystem.IsLinux()) || options.Engine is null || options.Engine.Files is null || options.TrustedOperatorSids is null ||
             !Reference(options.HostAcceptanceReference) || !Reference(options.ModelSelectionReference)) throw new ArgumentException("OCR processing configuration is incomplete or unsupported");
         var registration = EvidenceStoreRegistration.OpenLocal(options.Root, options.StoreId, options.TrustedOperatorSids);
         if (registration.Store is null) throw new InvalidOperationException("Private evidence storage is unavailable");

@@ -23,6 +23,7 @@ public sealed class BankReceiptTests(MongoFixture fixture)
         var selected=data.Statements.Selection with { ProfileRevision=2 }; var bytes=BankStatementTestData.Original(); var service=data.Statements.Service;
         var preview=await service.PreviewAsync(data.Statements.Maker,selected,bytes);
         var staged=await service.StageAsync(data.Statements.Maker,selected,bytes,"new-domain.csv",preview.Binding,"synthetic-bank-source",true,BankStatementTestData.Meta("changed-domain"));
+        await data.Statements.ApproveAsync(staged["importId"].AsInt64,"approve-changed-domain");
         var before=await data.StateAsync(); var error=await Assert.ThrowsAsync<PersistenceConflictException>(()=>data.PreviewAsync(staged["importId"].AsInt64));
         Assert.Equal("bank_receipt_namespace_locked",error.Code); Assert.Equal(before,await data.StateAsync());
     }
@@ -32,7 +33,7 @@ public sealed class BankReceiptTests(MongoFixture fixture)
         var csv=System.Text.Encoding.UTF8.GetString(BankStatementTestData.Original(fault=="missing"?"":"0002"));
         if(fault=="debit") csv=csv.Replace(",C,",",D,");
         if(fault=="repeated") csv+=csv.Split("\r\n")[1]+"\r\n";
-        var import=(await data.Statements.StageAsync("unresolved",System.Text.Encoding.UTF8.GetBytes(csv)))["importId"].AsInt64;
+        var import=(await data.Statements.StageApprovedAsync("unresolved",System.Text.Encoding.UTF8.GetBytes(csv)))["importId"].AsInt64;
         var before=await data.StateAsync(); var failure=await Assert.ThrowsAsync<DomainValidationException>(()=>data.PreviewAsync(import));
         Assert.Equal("bank_receipt_identity_unresolved",failure.Code); Assert.Equal(before,await data.StateAsync());
     }
@@ -44,6 +45,7 @@ public sealed class BankReceiptTests(MongoFixture fixture)
         var selected=data.Statements.Selection with { AccountVersionId=version["_id"].AsInt64 }; var bytes=BankStatementTestData.Original();
         var preview=await data.Statements.Service.PreviewAsync(data.Statements.Maker,selected,bytes);
         var staged=await data.Statements.Service.StageAsync(data.Statements.Maker,selected,bytes,"later-version.csv",preview.Binding,"synthetic-current-bank-export",true,BankStatementTestData.Meta("later-version"));
+        await data.Statements.ApproveAsync(staged["importId"].AsInt64,"approve-later-version");
         var repeated=await data.ConfirmAsync(await data.PreviewAsync(staged["importId"].AsInt64),"confirm-v2");
         Assert.Equal(original["receiptId"],repeated["receiptId"]); Assert.False(repeated["createdReceipt"].AsBoolean);
         Assert.Equal(1,await data.Rows("journalEntries").CountDocumentsAsync(new BsonDocument())); Assert.Equal(original,await data.Service.RecoverAsync(data.Reviewer,"confirm"));
@@ -62,7 +64,7 @@ public sealed class BankReceiptTests(MongoFixture fixture)
         Assert.Equal(result,await data.ConfirmAsync(preview)); Assert.Equal(result,await data.Service.RecoverAsync(data.Reviewer,"confirm"));
     }
     [Fact] public async Task Overlapping_statements_race_to_one_cash_event_but_distinct_transfers_with_shared_reference_stay_distinct() {
-        await using var data=await BankReceiptTestData.CreateAsync(fixture); var other=(await data.Statements.StageAsync("overlap",filename:"renamed.csv"))["importId"].AsInt64;
+        await using var data=await BankReceiptTestData.CreateAsync(fixture); var other=(await data.Statements.StageApprovedAsync("overlap",filename:"renamed.csv"))["importId"].AsInt64;
         var a=await data.PreviewAsync(); var b=await data.PreviewAsync(other);
         var attempts=await Task.WhenAll(Record.ExceptionAsync(()=>data.ConfirmAsync(a,"a")),Record.ExceptionAsync(()=>data.ConfirmAsync(b,"b")));
         Assert.Contains(attempts,value=>value is null);
@@ -71,7 +73,7 @@ public sealed class BankReceiptTests(MongoFixture fixture)
         var results=new[] { await data.ConfirmAsync(a,"a"),await data.ConfirmAsync(b,"b") };
         Assert.Equal(results[0]["receiptId"],results[1]["receiptId"]); Assert.Single(results,result=>result["createdReceipt"].AsBoolean);
         Assert.Equal(1,await data.Rows(B.Receipts).CountDocumentsAsync(new BsonDocument())); Assert.Equal(1,await data.Rows("journalEntries").CountDocumentsAsync(new BsonDocument()));
-        var next=(await data.Statements.StageAsync("distinct",BankStatementTestData.Original("0002")))["importId"].AsInt64;
+        var next=(await data.Statements.StageApprovedAsync("distinct",BankStatementTestData.Original("0002")))["importId"].AsInt64;
         await data.ConfirmAsync(await data.PreviewAsync(next),"distinct-credit",BankReceiptTestData.Observation("0002"));
         Assert.Equal(2,await data.Rows(B.Receipts).CountDocumentsAsync(new BsonDocument())); Assert.Equal(2,await data.Rows("journalEntries").CountDocumentsAsync(new BsonDocument()));
     }
@@ -89,7 +91,7 @@ public sealed class BankReceiptTests(MongoFixture fixture)
         var error=await Assert.ThrowsAsync<DomainValidationException>(()=>data.ConfirmAsync(preview,observation:BankReceiptTestData.Observation(amount:1m)));
         Assert.Equal("bank_receipt_observation_mismatch",error.Code); Assert.Equal(before,await data.StateAsync());
         await data.ConfirmAsync(preview);
-        var changed=(await data.Statements.StageAsync("conflicting",BankStatementTestData.Original(amount:"2000.25")))["importId"].AsInt64;
+        var changed=(await data.Statements.StageApprovedAsync("conflicting",BankStatementTestData.Original(amount:"2000.25")))["importId"].AsInt64;
         before=await data.StateAsync(); var conflict=await Assert.ThrowsAsync<PersistenceConflictException>(()=>data.PreviewAsync(changed));
         Assert.Equal("bank_receipt_identity_conflict",conflict.Code); Assert.Equal(before,await data.StateAsync());
     }

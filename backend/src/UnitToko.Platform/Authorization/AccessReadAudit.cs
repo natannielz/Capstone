@@ -75,6 +75,7 @@ public sealed partial class AccessAdministrationService
                     document["subjectId"].AsInt64, SafeHistoryScope(document, structuralDirectory), new(document["createdAt"].ToUniversalTime(), TimeSpan.Zero),
                     document["reason"].AsString, metadata.Id, metadata.BeforeVersion, metadata.AfterVersion, metadata.Status);
             }).ToImmutableArray();
+            entries = await NameHistoryAsync(entries, session, token);
             return new AuditedValue<AccessHistoryPage>(new(count, entries), entries.Length, scopes);
         }, cancellationToken);
     }

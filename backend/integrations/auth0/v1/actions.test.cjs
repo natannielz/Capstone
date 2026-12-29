@@ -65,3 +65,16 @@ test("unverified email, wrong connection, unsupported flow and arbitrary callbac
     await request(event, api); assert.equal(events.length, 1); assert.equal(events[0].kind, "deny", variation);
   }
 });
+test("transaction metadata survives the provider's primitive-only rule and malformed metadata denies", async () => {
+  for (const malformed of [undefined, "not json", "null", "[]"]) {
+    const { event, api, events } = fixture();
+    api.transaction.setMetadata = (key, value) => {
+      if (value !== null && !["string", "number", "boolean"].includes(typeof value)) throw new TypeError("The transaction metadata value must be of type null, string, number or boolean.");
+      event.transaction.metadata[key] = value;
+    };
+    await request(event, api);
+    event.authentication.methods.push({ name: "mfa", type: "otp", timestamp: new Date().toISOString() });
+    if (malformed !== undefined) event.transaction.metadata.unitTokoOtpV1 = malformed;
+    await attest(event, api); assert.equal(events.at(-1).kind, malformed === undefined ? "claim" : "deny", malformed);
+  }
+});

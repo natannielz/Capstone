@@ -1,10 +1,10 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { parseWorkSummary, visibleWorkItems, workAgeText, workCountText } from "../src/modules/identity/work-summary-client";
+import { parseWorkSummary, visibleWorkItems, workAgeText, workCountText, workDueText } from "../src/modules/identity/work-summary-client";
 
 const now = Date.parse("2026-10-20T10:00:00Z");
 const item = { key: "billing.payment-reviews", area: "finance", label: "Bukti pembayaran menunggu pemeriksaan", href: "/billing/payment-reviews",
-  count: 3, hasMore: false, oldestAt: "2026-10-20T08:00:00Z", unavailable: false };
+  count: 3, hasMore: false, oldestAt: "2026-10-20T08:00:00Z", dueOn: null, unavailable: false };
 
 test("waiting age reads naturally in Bahasa Indonesia", () => {
   assert.equal(workAgeText("2026-10-20T09:59:30Z", now), "menunggu kurang dari 1 menit");
@@ -46,4 +46,15 @@ test("items whose workspace is not in the actor's navigation are dropped", () =>
   assert.deepEqual(visibleWorkItems([item, hidden], ["payment.review.read", "invoice.read"]).map(entry => entry.key), ["billing.payment-reviews"]);
   assert.deepEqual(visibleWorkItems([item, hidden], ["payment.review.read", "invoice.read", "shipment.dispatch", "shipment.assign"]).map(entry => entry.key),
     ["billing.payment-reviews", "fulfillment.dispatches"]);
+});
+
+// Lateness is written out, so it never depends on colour. 2026-10-20 10:00 UTC is 17:00 on 20 Oct in Jakarta.
+test("a stored deadline reads as a date plus how late or how many days are left", () => {
+  const observed = "2026-10-20T10:00:00Z";
+  assert.equal(workDueText(null, observed), "");
+  assert.equal(workDueText("2026-10-18", observed), "Tenggat 18 Okt 2026, terlambat 2 hari");
+  assert.equal(workDueText("2026-10-20", observed), "Tenggat 20 Okt 2026, jatuh tempo hari ini");
+  assert.equal(workDueText("2026-10-24", observed), "Tenggat 24 Okt 2026, sisa 4 hari");
+  assert.equal(workDueText("2026-10-24", observed, true), "Tenggat 24 Okt 2026 atau lebih awal, sisa paling banyak 4 hari");
+  assert.equal(workDueText("2026-10-19", "2026-10-20T20:00:00Z"), "Tenggat 19 Okt 2026, terlambat 2 hari", "after 17:00 UTC it is already the next day in Jakarta");
 });

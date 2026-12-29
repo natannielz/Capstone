@@ -110,6 +110,7 @@ internal sealed partial class OrderTimelineFinancialTestData
         var debitPreview = await Bank.Statements.Service.PreviewAsync(importer, Bank.Statements.Selection, debitBytes);
         var imported = await Bank.Statements.Service.StageAsync(importer, Bank.Statements.Selection, debitBytes, "synthetic-refund-bank.csv",
             debitPreview.Binding, "synthetic-private-statement-reference", true, Meta("timeline-refund-bank-debit"));
+        await Bank.Statements.ApproveAsync(imported["importId"].AsInt64, "timeline-refund-bank-approve");
         var settlementPolicy = new BsonDocument { { "rule", "independent_exact_bank_debit" } };
         foreach (var field in new[] { "bankDebitVerificationProcedureReference", "beneficiaryVerificationProcedureReference", "operatingOwnerReference", "approvalReference" })
             settlementPolicy[field] = "synthetic-test-only-" + field;

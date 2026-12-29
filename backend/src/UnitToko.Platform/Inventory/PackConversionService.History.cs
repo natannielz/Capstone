@@ -178,7 +178,10 @@ public sealed partial class PackConversionService
             internal void Record(object completedProof, InventorySource source, string hash) {
                 if (completedProof is not CompletedConversionProof proof) throw B.Broken();
                 Require(owner, owner.owner.database, tx); proof.RequireSource(owner.owner, tx, source, hash);
-                if (accountRead || !proof.HasAxis(balanceId) || !origins.Any(origin => proof.HasOrigin(origin))) throw B.Broken();
+                if (accountRead || !origins.Any(origin => proof.HasOrigin(origin))) throw B.Broken();
+                // Each conversion opens its own lot, so a source lot converted before has sibling conversions in this ancestry.
+                // They were just authenticated in full; only conversions on this head's own axis may defer their origin check.
+                if (!proof.HasAxis(balanceId)) return;
                 if (conversions.TryGetValue(proof.Id, out var previous)) {
                     if (!ReferenceEquals(previous, proof)) throw B.Broken();
                 } else {

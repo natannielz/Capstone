@@ -167,6 +167,7 @@ public sealed class Auth0ClaimsTests
     [InlineData("/ordering/spending-policies")]
     [InlineData("/accounting/books")]
     [InlineData("/reporting/accounts")]
+    [InlineData("/reporting/aging")]
     [InlineData("/procurement/requests")]
     [InlineData("/procurement/suppliers")]
     [InlineData("/procurement/purchase-orders")]

@@ -47,14 +47,14 @@ public sealed class RefundSettlementBankSourceTests(MongoFixture fixture)
         var csv = Encoding.UTF8.GetString(BankStatementTestData.Original(fault == "missing" ? "" : "0002"));
         if (fault != "credit") csv = csv.Replace(",C,", ",D,", StringComparison.Ordinal);
         if (fault == "ambiguous") csv += csv.Split("\r\n", StringSplitOptions.None)[1].Replace(",D,", ",C,", StringComparison.Ordinal) + "\r\n";
-        var import = (await data.Statements.StageAsync("debit-denied-" + fault, Encoding.UTF8.GetBytes(csv)))["importId"].AsInt64;
+        var import = (await data.Statements.StageApprovedAsync("debit-denied-" + fault, Encoding.UTF8.GetBytes(csv)))["importId"].AsInt64;
         var before = await FinancialAsync(data); var error = await Assert.ThrowsAsync<DomainValidationException>(() => CaptureAsync(data, import));
         Assert.Equal("refund_settlement_debit_unavailable", error.Code); Assert.Equal(before, await FinancialAsync(data));
     }
     [Fact]
     public async Task Canonical_credit_claim_and_its_orphan_confirmation_never_become_an_unclaimed_debit() {
         await using var data = await BankReceiptTestData.CreateAsync(fixture); await data.ConfirmAsync(await data.PreviewAsync());
-        var credit = (await data.Statements.StageAsync("second-real-credit", BankStatementTestData.Original("0003")))["importId"].AsInt64;
+        var credit = (await data.Statements.StageApprovedAsync("second-real-credit", BankStatementTestData.Original("0003")))["importId"].AsInt64;
         var receipt = await data.ConfirmAsync(await data.PreviewAsync(credit), "confirm-second-real-credit", BankReceiptTestData.Observation("0003"));
         var debit = await DebitAsync(data, "0003"); var original = await FinancialAsync(data);
         var error = await Assert.ThrowsAsync<UnitToko.Platform.Mongo.PersistenceConflictException>(() => CaptureAsync(data, debit));
@@ -78,7 +78,7 @@ public sealed class RefundSettlementBankSourceTests(MongoFixture fixture)
     }
     private static async Task<long> DebitAsync(BankReceiptTestData data, string transactionId = "0002") {
         var csv = Encoding.UTF8.GetString(BankStatementTestData.Original(transactionId)).Replace(",C,", ",D,", StringComparison.Ordinal);
-        return (await data.Statements.StageAsync("debit-" + transactionId, Encoding.UTF8.GetBytes(csv)))["importId"].AsInt64;
+        return (await data.Statements.StageApprovedAsync("debit-" + transactionId, Encoding.UTF8.GetBytes(csv)))["importId"].AsInt64;
     }
     private static Task<bool> CaptureAsync(BankReceiptTestData data, long import, bool outside = false) {
         var catalog = data.Statements.Accounts.Catalog; var actor = outside ? data.Other : data.Reader;

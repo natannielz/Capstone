@@ -23,7 +23,9 @@ import zipfile
 
 PIPELINE = "pdfium-static-gray-25over9-bounded-pages-v1"
 PARSER_VERSION = "5.13.0"
-WHEEL_SHA256 = "47dcca2a8d507b5fd24f94c3c9d48fb379430f097bc20f01beff6c963ffbcedb"
+# One pinned pypdfium2 5.13.0 wheel per OS (the C# side keeps the same two constants); any other platform never matches.
+WHEEL_SHA256 = {"win32": "47dcca2a8d507b5fd24f94c3c9d48fb379430f097bc20f01beff6c963ffbcedb",
+                "linux": "81df25c1ab4c13ff773102d3cbea1967511d079123b067fc077bd0c4d57d91d8"}.get(sys.platform, "")
 MAX_SOURCE = 10 * 1024 * 1024
 MAX_EDGE = 4096
 MAX_PAGE_PIXELS = 4_000_000

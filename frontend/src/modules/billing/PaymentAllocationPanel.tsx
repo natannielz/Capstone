@@ -12,6 +12,8 @@ import styles from '../administration/access.module.css';
 import invoice from './invoice.module.css';
 import { rupiahAmount } from '@/lib/rupiah-input';
 import { Button } from '@/components/workspace-kit/button';
+import { MoreText } from "@/components/workspace-kit/more-text";
+import { formatDate } from '@/lib/format';
 
 const rupiah = (value: string) => orderAmount('IDR', value);
 export const allocationInvoiceNumber = (item: PaymentAllocationView['invoices'][number]) => `${item.numberEntity}/${item.numberChannel}/${item.numberYear}/${item.number.padStart(6, '0')}`;
@@ -72,16 +74,16 @@ export function PaymentAllocationPanel({ actorId, owner, verified, allowed, fres
     if (active()) { setAdditional(next); setView(result); setShown(null); setConfirm(null); }
   }
   return <section className={invoice.correctionPanel} aria-label="Alokasi pembayaran"><h3>Alokasi dana ke invoice</h3>
-    <p>Dana bank dibukukan satu kali. Pilih bagian dana yang digunakan untuk setiap invoice; sisanya tetap tersedia sebagai dana belum dialokasikan.</p>
+    <MoreText>Dana bank dibukukan satu kali. Pilih bagian dana yang digunakan untuk setiap invoice; sisanya tetap tersedia sebagai dana belum dialokasikan.</MoreText>
     <Button variant="secondary" disabled={disabled} onClick={() => void work(read)}>Muat saldo alokasi</Button>
     {busy && <p role="status">Memeriksa saldo dan alokasi…</p>}{error !== null && <p role="alert" className={styles.alert}>{message(error)}</p>}
     {allowed && (!fresh || error instanceof AccessFailure && error.code === 'step_up_required') && <p className={styles.alert}>Verifikasi dua langkah terbaru diperlukan. <Link href="/identity/account?operation=payment.allocate&returnPath=%2Fbilling%2Fpayment-reviews">Verifikasi dua langkah untuk alokasi</Link></p>}
     {saved && <p role="status">Alokasi {rupiah(saved.amount)} tersimpan. Dana belum dialokasikan saat pencatatan: {rupiah(saved.unapplied)}.</p>}
-    {view && <><h4 ref={balanceHeading} tabIndex={-1}>Saldo dana dan tagihan</h4><p>{view.buyerName} · Transfer bank {view.transactionId} · {view.bookedDate}</p>
+    {view && <><h4 ref={balanceHeading} tabIndex={-1}>Saldo dana dan tagihan</h4><p>{view.buyerName} · Transfer bank {view.transactionId} · {formatDate(view.bookedDate)}</p>
       <dl className={invoice.facts}><div><dt>Dana diterima</dt><dd>{rupiah(view.received)}</dd></div><div><dt>Sudah dialokasikan</dt><dd>{rupiah(view.allocated)}</dd></div>
         <div><dt>Dicadangkan untuk pengembalian</dt><dd>{rupiah(view.reservedForRefund)}</dd></div><div><dt>Dana tersedia</dt><dd>{rupiah(view.available)}</dd></div></dl>
       {allowed && <section aria-label="Pilihan invoice pembeli"><h4>Invoice lain untuk pembeli ini</h4>
-        <p>Invoice dari pengajuan tetap tersedia di bawah. Pilihan tambahan berasal dari pihak pembeli dan toko yang sama; pilih invoice dan nominalnya secara terpisah.</p>
+        <MoreText>Invoice dari pengajuan tetap tersedia di bawah. Pilihan tambahan berasal dari pihak pembeli dan toko yang sama; pilih invoice dan nominalnya secara terpisah.</MoreText>
         <Button variant="secondary" type="button" disabled={!canAllocate || !!confirm} onClick={() => void work(() => findInvoices())}>Cari invoice lain pembeli ini</Button>
         {choices && <><ul className={invoice.candidates}>{choices.items.map(item => {
           const included = view.invoices.some(line => line.invoiceId === item.invoiceId);

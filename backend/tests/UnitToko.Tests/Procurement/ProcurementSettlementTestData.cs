@@ -73,7 +73,7 @@ internal sealed class ProcurementSettlementTestData(ProcurementDisbursementTestD
             (date ?? AccountingCalendar.BusinessDate(Clock.UtcNow)).ToString("yyyy-MM-dd", CultureInfo.InvariantCulture) +
             ",D," + amount + ",Synthetic supplier,SYNTHETIC-TRANSFER-0001,0000123456789,IDR\r\n");
     internal async Task<long> ImportDebitAsync(string key = "settlement-actual-debit", byte[]? original = null) =>
-        (await Disbursement.Bank.Statements.StageAsync(key, original ?? DebitOriginal(), "synthetic-advance-debit.csv"))["importId"].AsInt64;
+        (await Disbursement.Bank.Statements.StageApprovedAsync(key, original ?? DebitOriginal(), "synthetic-advance-debit.csv"))["importId"].AsInt64;
     internal static async Task<ProcurementSettlementTestData> CreateAsync(MongoFixture fixture)
     {
         var source = await ProcurementDisbursementTestData.CreateAsync(fixture, includeSupplierAdvanceMapping: true);

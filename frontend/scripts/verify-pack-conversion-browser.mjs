@@ -8,6 +8,7 @@ import { mkdir, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { createRequire } from "node:module";
 import next from "next";
+import { arrivesAtSignIn } from './workspace-rehearsal.mjs';
 
 const chunks = [];
 for await (const chunk of process.stdin) chunks.push(chunk);
@@ -138,8 +139,7 @@ async function signIn(account, actorId, workspace = true) {
   const page = await context.newPage(); page.setDefaultTimeout(20000);
   page.on("pageerror", error => failures.push(error.message)); page.on("dialog", dialog => dialog.accept());
   await page.goto(origin.origin + route);
-  await page.getByRole("heading", { name: /^(Masuk untuk melanjutkan|Sesi Anda perlu diperbarui)$/ }).waitFor();
-  await page.locator('section[aria-labelledby="workspace-access-state"]').getByRole("link", { name: /^Masuk( kembali)?$/ }).click();
+  await arrivesAtSignIn(page, route);
   await page.getByRole("button", { name: "Lanjutkan ke layanan akun", exact: true }).click();
   await page.waitForURL(origin.origin + route);
   if (workspace) await page.getByLabel("Gudang dan kanal", { exact: true }).waitFor();

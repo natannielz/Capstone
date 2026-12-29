@@ -29,6 +29,8 @@ public sealed class HistoricalReadSource
 
 public sealed record HistoricalMetadata(long Id, string? PublicId, string? DisplayName);
 public sealed record HistoricalMetadataPage(long Total, ImmutableArray<HistoricalMetadata> Items);
+/// <summary>One target the reader's own grant names. Status is suspended when the branch or the named division is.</summary>
+public sealed record HistoricalReadTarget(GrantScope Scope, string? BranchName, string? DivisionName, string Status);
 public enum HistoricalMetadataPurpose { Image, Evidence, Export, Event }
 public sealed record HistoricalMetadataReference(HistoricalMetadataPurpose Purpose, HistoricalMetadata Item);
 
@@ -67,6 +69,48 @@ public sealed class HistoricalReadStore
                 return (new HistoricalMetadataPage(count, rows.Select(HistoricalReadBson.Metadata).ToImmutableArray()), (long)rows.Count);
             }, cancellationToken);
     }
+
+    /// <summary>Newest complete stored rows for the owning module, which must verify and project each one inside this read.</summary>
+    internal Task<(long Total, ImmutableArray<T> Items)> QueryRowsAsync<T>(ActorContext actor, HistoricalReadSource source, HistoricalReadRequest request,
+        string correlationId, int offset, int limit, Func<BsonDocument, T> project, CancellationToken cancellationToken)
+    {
+        AuthorizationStore.ValidatePage(offset, limit);
+        return ReadCurrentAsync(actor, source, request, correlationId, "query", F.Empty,
+            new BsonDocument { { "offset", offset }, { "limit", limit } }, async (session, filter, token) =>
+            {
+                var collection = database.GetCollection<BsonDocument>(source.CollectionName);
+                var count = await collection.CountDocumentsAsync(session, filter, cancellationToken: token);
+                var rows = await collection.Find(session, filter).Sort(new BsonDocument("_id", -1)).Skip(offset).Limit(limit).ToListAsync(token);
+                return ((count, rows.Select(project).ToImmutableArray()), (long)rows.Count);
+            }, cancellationToken);
+    }
+
+    /// <summary>Only the targets the reader's own effective history.read grants name; nothing else in the directory is disclosed.</summary>
+    public Task<ImmutableArray<HistoricalReadTarget>> ListTargetsAsync(ActorContext actor, CancellationToken cancellationToken = default) =>
+        authorization.ReadAsync(actor, async (snapshot, session, token) =>
+        {
+            var queries = HistoricalReadPolicy.EffectiveReads(actor, snapshot, clock.UtcNow);
+            if (queries.IsEmpty) throw new AuthorizationDeniedException("historical_read_denied");
+            if (queries.Length > 256) throw new AuthorizationDeniedException("historical_authority_limit");
+            var profiles = await database.GetCollection<BsonDocument>("organizationProfiles")
+                .Find(session, F.In("_id", queries.SelectMany(query => new[] { query.Request.TargetScope.BranchId, query.Request.TargetScope.DivisionId }).OfType<long>().Distinct()))
+                .Project<BsonDocument>(new BsonDocument { { "_id", 1 }, { "name", 1 } }).ToListAsync(token);
+            string? Name(long? id) => HistoricalReadBson.Label(profiles.SingleOrDefault(profile => profile["_id"] == new BsonInt64(id ?? 0)), "name");
+            var targets = queries.Select(query =>
+            {
+                var scope = query.Request.TargetScope;
+                var suspended = new[] { snapshot.Directory.Find(scope.BranchId!.Value, ScopeNodeKind.Branch),
+                    scope.DivisionId is { } division ? snapshot.Directory.Find(division, ScopeNodeKind.Division) : null }
+                    .Any(node => node?.Status == AuthorizationStatus.Suspended);
+                return new HistoricalReadTarget(scope, Name(scope.BranchId), Name(scope.DivisionId),
+                    AuthorizationBson.Name(suspended ? AuthorizationStatus.Suspended : AuthorizationStatus.Active));
+            }).ToImmutableArray();
+            var clauses = queries.SelectMany(query => query.Clauses).ToArray();
+            await new HistoricalAuthorizationFence(database, authorization).FenceAsync(actor, clauses.SelectMany(clause => clause.AuthorityNodes),
+                clauses.SelectMany(clause => clause.TargetNodes), clauses.Select(clause => clause.Grant), clauses.Select(clause => clause.Membership), session, token);
+            foreach (var query in queries) RequireStillEffective(actor, snapshot, query);
+            return targets;
+        }, cancellationToken);
 
     public Task<long> CountAsync(ActorContext actor, HistoricalReadSource source, HistoricalReadRequest request, string correlationId,
         string? search = null, CancellationToken cancellationToken = default) =>

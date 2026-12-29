@@ -10,7 +10,7 @@ import { AdministrationNavigation } from '../administration/AdministrationNaviga
 import { OperationRecovery, useOperationRecovery } from '../administration/OperationRecovery';
 import { submitTrackedRequest } from '../administration/operation-journal';
 import { orderAmount } from '../ordering/order-quote-client';
-import { createInvoiceGateway, invoicePayment, prepareInvoice, type Invoice, type InvoiceCandidate, type InvoicePreview } from './invoice-client';
+import { createInvoiceGateway, invoiceNumber as number, invoicePayment, prepareInvoice, type Invoice, type InvoiceCandidate, type InvoicePreview } from './invoice-client';
 import common from '../administration/access.module.css';
 import styles from './invoice.module.css';
 import { longDateFormatter } from '@/lib/format';
@@ -25,7 +25,6 @@ import { Field } from '@/components/workspace-kit/field';
 import { Facts } from '@/components/workspace-kit/facts';
 
 type Account = { actorId: string; actions: readonly string[]; session: IdentitySession; observedAt: number };
-const number = (item: Invoice) => `${item.numberEntity}/${item.numberChannel}/${item.numberYear}/${item.number}`;
 const rupiah = (value: string) => orderAmount('IDR', value);
 const date = (value: string) => longDateFormatter.format(new Date(value));
 function message(error: unknown) {

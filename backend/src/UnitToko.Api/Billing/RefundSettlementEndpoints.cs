@@ -32,10 +32,23 @@ public sealed record RefundSettlementReceiptPreviewDto(LongId ReceiptId, string 
     string Pending, string ReservedForRefund, string Available, string Received, string Allocated);
 public sealed record RefundSettlementPreviewDto(string Binding, RefundSettlementViewDto View, RefundSettlementInputDto Input, RefundSettlementDebitDto Debit,
     RefundSettlementProcedureDto Policy, ImmutableArray<RefundSettlementReceiptPreviewDto> Receipts);
+[JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
+public sealed record RefundSettlementPayoutListRequestDto([property: JsonRequired] string Purpose, LongId? BeforeId);
+public sealed record RefundSettlementPayoutItemDto(LongId PayoutId, LongId ReturnId, string Amount, DateOnly TransferDate, string TransferReference, string BeneficiaryName, DateTimeOffset RecordedAt, bool Verified);
+public sealed record RefundSettlementPayoutListDto(ImmutableArray<RefundSettlementPayoutItemDto> Items, bool HasMore);
 public sealed record RefundSettlementRecoveryDto(string Status, RefundSettlementResultDto? Result);
 
 public static class RefundSettlementEndpoints {
     public static void MapRefundSettlementEndpoints(this WebApplication app) {
+        app.MapPost("/api/v1/billing/cases/{id}/refund-payouts/query", async (string id, RefundSettlementPayoutListRequestDto request, HttpContext http, RefundPayoutService service, CancellationToken ct) => {
+            if (request.Purpose != "refund-settlement-payouts") throw RefundSettlementPolicy.Invalid(); A.Private(http);
+            var page = await service.ListSettlementPayoutsAsync(http.Features.Get<ResolvedActor>()!.Actor, LongId.Parse(id).Value, request.BeforeId?.Value, ct);
+            return TypedResults.Ok(new RefundSettlementPayoutListDto([.. page.Items.Select(row => new RefundSettlementPayoutItemDto(new(row["payoutId"].AsInt64), new(row["returnId"].AsInt64), A.MoneyText(row["amount"]),
+                DateOnly.ParseExact(row["transferDate"].AsString, "yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture), row["transferReference"].AsString, row["beneficiaryName"].AsString,
+                new(row["recordedAt"].ToUniversalTime()), row["verified"].AsBoolean))], page.HasMore));
+        }).RequireAuthorization().AddEndpointFilter<ActorRequiredFilter>().WithName("ListRefundSettlementPayouts")
+            .WithMetadata(new ProducesResponseTypeMetadata(400, typeof(ApiProblem), ["application/problem+json"]), new ProducesResponseTypeMetadata(401, typeof(ApiProblem), ["application/problem+json"]),
+                new ProducesResponseTypeMetadata(403, typeof(ApiProblem), ["application/problem+json"]), new ProducesResponseTypeMetadata(409, typeof(ApiProblem), ["application/problem+json"]), new ProducesResponseTypeMetadata(503, typeof(ApiProblem), ["application/problem+json"]));
         var group = app.MapGroup("/api/v1/billing/refund-payouts/{id}/settlement").RequireAuthorization().AddEndpointFilter<ActorRequiredFilter>();
         foreach (var status in new[] { 400, 401, 403, 409, 503 }) group.WithMetadata(new ProducesResponseTypeMetadata(status, typeof(ApiProblem), ["application/problem+json"]));
         group.MapPost("/query", async (string id, OrderReadDto request, HttpContext http, RefundPayoutService service, CancellationToken ct) => {

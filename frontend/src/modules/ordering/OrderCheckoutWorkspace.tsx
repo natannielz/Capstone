@@ -22,6 +22,7 @@ import styles from './order-checkout.module.css';
 import { SessionAccessState } from "@/components/workspace-kit/session-access-state";
 import { orderNumber } from '@/lib/document-numbers';
 import { requestedDraftId } from './order-links';
+import { MoreText } from "@/components/workspace-kit/more-text";
 
 type Account = { actorId: string; session: IdentitySession; observedAt: number; draftId: string | null };
 function message(error: unknown, reading = false) {
@@ -229,7 +230,7 @@ function CheckoutDesk({ account, onFailure }: { account: Account; onFailure: (er
           {!item.result && !item.review && !item.uncertain && <Button variant="primary" disabled={locked} busy={acting === 'prepare:' + item.group.groupKey} onClick={() => void prepare(item)}>Tinjau pesanan dan biaya</Button>}
           {shown && <OrderCheckoutDetails value={shown} reviewing={item.review !== null}>
             {item.review && <><p>{item.review.spendingState === 'Pending' ? 'Pesanan memerlukan persetujuan belanja cabang sebelum diterima toko.' : 'Aturan pembelian yang berlaku tidak memerlukan persetujuan belanja tambahan.'}</p>
-              <p className={common.help}>Stok kelompok ini diperiksa dan dicadangkan saat pengajuannya berhasil. Kelompok lain memerlukan konfirmasi terpisah.</p>
+              <MoreText className={common.help}>Stok kelompok ini diperiksa dan dicadangkan saat pengajuannya berhasil. Kelompok lain memerlukan konfirmasi terpisah.</MoreText>
               <div className={styles.submitActions}><Button variant="primary" disabled={locked} busy={acting === 'submit:' + item.group.groupKey} onClick={() => void submit(item)}>{item.review.spendingState === 'Pending' ? 'Ajukan untuk persetujuan' : 'Ajukan pesanan'}</Button>
                 <Button disabled={locked} onClick={() => update(item.group.groupKey, { review: null })}>Batal pengajuan</Button></div></>}
           </OrderCheckoutDetails>}

@@ -7,6 +7,7 @@ import {RequestNotSentError} from '@/api/client';
 import common from '@/modules/administration/access.module.css';
 import {createPdfEvidenceGateway, pdfEvidenceLabel, pdfEvidenceReady, pdfFileAllowed, pdfReservationKey, pdfReserveOperation,
   type PdfEvidenceTarget, type PdfEvidenceStatus} from './pdf-evidence-client';
+import { MoreText } from "@/components/workspace-kit/more-text";
 
 export type PdfEvidenceAdmissionPanelProps = {owner: PdfEvidenceTarget; locked: boolean; fresh: boolean; now: number;
   current: () => boolean; journal: OperationJournal; onBusyChange: (busy: boolean) => void; onDenied: (failure: unknown) => void;
@@ -68,7 +69,7 @@ export function PdfEvidenceAdmissionPanel(props: PdfEvidenceAdmissionPanelProps)
     });
   }
   return <section className={common.accountSection} aria-label="Bukti PDF asli"><h3>Bukti PDF asli</h3>
-    <p>Unggah PDF asli paling besar 10 MiB, sampai 10 halaman. Dokumen terenkripsi, formulir, lampiran dan JavaScript tidak didukung. Pemeriksaan seluruh PDF dapat menolak dokumen; hasil sebagian tidak dipakai.</p>
+    <MoreText>Unggah PDF asli paling besar 10 MiB, sampai 10 halaman. Dokumen terenkripsi, formulir, lampiran dan JavaScript tidak didukung. Pemeriksaan seluruh PDF dapat menolak dokumen; hasil sebagian tidak dipakai.</MoreText>
     {error !== null && <p className={common.alert} role="alert">{describeError(error)}</p>}{notice && <p role="status">{notice}</p>}
     {recoveryUnavailable && <p role="alert">Rujukan pemulihan belum dapat disimpan. Aktifkan penyimpanan situs di browser sebelum mengunggah.</p>}
     <label>PDF asli<input ref={fileInput} type="file" accept="application/pdf,.pdf" disabled={commandLocked || uncertainUpload}

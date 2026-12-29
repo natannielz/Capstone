@@ -97,6 +97,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/access/delegations/recipients/query": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["TemporaryDelegationRecipient"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/access/delegations/sources/query": {
         parameters: {
             query?: never;
@@ -241,6 +257,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/access/memberships/{id}/move/proposals": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["ProposeMembershipMove"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/access/memberships/{id}/suspend": {
         parameters: {
             query?: never;
@@ -379,6 +411,22 @@ export interface paths {
         get?: never;
         put?: never;
         post: operations["SuspendAccessScope"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/access/scopes/choices": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["AccessScopeChoices"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -737,6 +785,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/billing/bank-statements/imports/{id}/decisions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["DecideBankStatementImport"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/billing/bank-statements/imports/{id}/original/query": {
         parameters: {
             query?: never;
@@ -827,6 +891,22 @@ export interface paths {
         get?: never;
         put?: never;
         post: operations["ListBankStatementProfiles"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/billing/cases/{id}/refund-payouts/query": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["ListRefundSettlementPayouts"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1291,6 +1371,22 @@ export interface paths {
         get?: never;
         put?: never;
         post: operations["ReadPaymentAllocationCorrectionBalances"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/billing/payment-audit/query": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["ListPaymentAuditTrail"];
         delete?: never;
         options?: never;
         head?: never;
@@ -4001,6 +4097,38 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/fulfillment/cases/{id}/returns/{returnId}/replacement": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["ApproveAfterSalesReplacement"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/fulfillment/cases/{id}/returns/{returnId}/replacement/query": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["ReadAfterSalesReplacement"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/fulfillment/cases/{id}/returns/{returnId}/resolution": {
         parameters: {
             query?: never;
@@ -4059,6 +4187,22 @@ export interface paths {
         get?: never;
         put?: never;
         post: operations["ReadAfterSalesResolutionRequest"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/fulfillment/cases/{id}/returns/earlier/query": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["ReadEarlierAfterSalesReturns"];
         delete?: never;
         options?: never;
         head?: never;
@@ -7267,6 +7411,38 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/ordering/history/orders/query": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["ListHistoricalOrders"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/ordering/history/targets/query": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["ListHistoricalOrderTargets"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/ordering/order-views": {
         parameters: {
             query?: never;
@@ -7475,6 +7651,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/ordering/orders/{orderId}/timeline/replacements/query": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["ListOwnOrderTimelineReplacements"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/ordering/orders/{orderId}/timeline/shipments/query": {
         parameters: {
             query?: never;
@@ -7550,6 +7742,22 @@ export interface paths {
         put?: never;
         /** @description Current branch-scoped catalog subtotal only. No stock hold, order submission, tax/credit approval or payable commitment. Submission must recalculate in its own transaction. */
         post: operations["OrderQuotePreview"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/ordering/replacements/{returnId}/confirm": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["ConfirmOrderReplacement"];
         delete?: never;
         options?: never;
         head?: never;
@@ -11748,6 +11956,54 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/reporting/invoice-ready/query": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["ReadInvoiceReady"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/reporting/payables-aging/query": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["ReadPayablesAging"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/reporting/receivables-aging/query": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["ReadReceivablesAging"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/system/status": {
         parameters: {
             query?: never;
@@ -11877,6 +12133,15 @@ export interface components {
             subjectId: components["schemas"]["LongId"];
             version: string;
         };
+        AccessEffectiveDto: {
+            /** Format: date-time */
+            endsAt: null | string;
+            permissions: string[];
+            scope: components["schemas"]["AccessScopeDto"];
+            scopeName: string;
+            source: string;
+            templateId: null | string;
+        };
         AccessGrantDto: {
             allowedActions: string[];
             delegablePermissions: string[];
@@ -11888,6 +12153,7 @@ export interface components {
             membershipId: components["schemas"]["LongId"];
             permissions: string[];
             scope: components["schemas"]["AccessScopeDto"];
+            scopeName?: null | string;
             status: string;
             templateId: string;
             /** Format: int32 */
@@ -11896,6 +12162,7 @@ export interface components {
         };
         AccessHistoryEntryDto: {
             actorId: components["schemas"]["LongId"];
+            actorName: null | string;
             afterVersion: null | string;
             beforeVersion: null | string;
             /** Format: date-time */
@@ -11905,8 +12172,10 @@ export interface components {
             reason: string;
             resourceId: null | components["schemas"]["LongId"];
             scope: null | components["schemas"]["AccessScopeDto"];
+            scopeName: null | string;
             status: null | string;
             subjectId: components["schemas"]["LongId"];
+            subjectName: null | string;
         };
         AccessHistoryPageDto: {
             items: components["schemas"]["AccessHistoryEntryDto"][];
@@ -11935,6 +12204,7 @@ export interface components {
             expiresAt: null | string;
             id: components["schemas"]["LongId"];
             scope: components["schemas"]["AccessScopeDto"];
+            scopeName?: null | string;
             status: string;
             version: string;
         };
@@ -11984,12 +12254,17 @@ export interface components {
             id: components["schemas"]["LongId"];
             kind: string;
             membershipId: null | components["schemas"]["LongId"];
+            movedFrom: null | components["schemas"]["AccessScopeDto"];
+            movedFromName: null | string;
             permissions: string[];
             reason: string;
             requestedBy: components["schemas"]["LongId"];
+            requesterName: null | string;
             scope: components["schemas"]["AccessScopeDto"];
+            scopeName: null | string;
             status: string;
             subjectId: components["schemas"]["LongId"];
+            subjectName: null | string;
             templateId: null | string;
             /** Format: int32 */
             templateVersion: null | number | string;
@@ -12013,6 +12288,12 @@ export interface components {
             /** Format: int32 */
             version: number | string;
         };
+        AccessScopeChoiceDto: {
+            id: components["schemas"]["LongId"];
+            kind: components["schemas"]["ScopeNodeKind"];
+            name: string;
+            parentId: null | components["schemas"]["LongId"];
+        };
         AccessScopeDto: {
             /** @description Positive decimal Int64 string, from 1 through 9223372036854775807. JSON numbers are invalid. */
             branchId?: null | string;
@@ -12030,6 +12311,8 @@ export interface components {
         };
         AccessSubjectDto: {
             allowedActions: string[];
+            displayName: null | string;
+            effective: components["schemas"]["AccessEffectiveDto"][];
             grants: components["schemas"]["AccessGrantDto"][];
             grantVersion: string;
             memberships: components["schemas"]["AccessMembershipDto"][];
@@ -12395,6 +12678,25 @@ export interface components {
             revision: string;
             state: string;
         };
+        AfterSalesReplacementView: {
+            /** Format: date-time */
+            approvedAt: null | string;
+            /** Format: int64 */
+            baseUnitsPerPackage: number | string;
+            canApprove: boolean;
+            caseId: components["schemas"]["LongId"];
+            /** Format: date-time */
+            confirmedAt: null | string;
+            /** Format: int64 */
+            maxPackages: number | string;
+            needsOtherApprover: boolean;
+            /** Format: int64 */
+            packages: null | number | string;
+            resolutionHash: null | string;
+            returnId: components["schemas"]["LongId"];
+            skuId: components["schemas"]["LongId"];
+            state: string;
+        };
         AfterSalesReturnDto: {
             binding: string;
             caseId: components["schemas"]["LongId"];
@@ -12403,6 +12705,14 @@ export interface components {
             limits: components["schemas"]["AfterSalesReturnLimitDto"][];
             recent: components["schemas"]["AfterSalesReturnReceiptDto"][];
             revision: string;
+        };
+        AfterSalesReturnEarlierDto: {
+            hasMore: boolean;
+            items: components["schemas"]["AfterSalesReturnReceiptDto"][];
+        };
+        AfterSalesReturnEarlierRequestDto: {
+            beforeRevision: string;
+            purpose: string;
         };
         AfterSalesReturnLimitDto: {
             authorizedBaseUnits: string;
@@ -12461,6 +12771,16 @@ export interface components {
             shipmentId: components["schemas"]["LongId"];
             skuCode: string;
             skuId: components["schemas"]["LongId"];
+        };
+        AgingBucketTotal: {
+            bucket: string;
+            /** Format: int32 */
+            count: number | string;
+            outstanding: components["schemas"]["Money"];
+        };
+        AgingReportQueryDto: {
+            from: string;
+            to: string;
         };
         AnomalyConfigureDto: {
             expectedRevision: components["schemas"]["LongId"];
@@ -13504,6 +13824,7 @@ export interface components {
         DelegationEventDto: {
             action: string;
             actorId: components["schemas"]["LongId"];
+            actorName: null | string;
             id: components["schemas"]["LongId"];
             reason: string;
             /** Format: date-time */
@@ -13518,6 +13839,17 @@ export interface components {
             /** @description Positive decimal Int64 string, from 1 through 9223372036854775807. JSON numbers are invalid. */
             beforeId?: null | string;
             purpose: string;
+        };
+        DelegationRecipientDto: {
+            displayName: null | string;
+            maskedEmail: string;
+            memberships: components["schemas"]["AccessMembershipDto"][];
+            userId: components["schemas"]["LongId"];
+        };
+        DelegationRecipientQueryDto: {
+            email: string;
+            purpose: string;
+            sourceGrantId: components["schemas"]["LongId"];
         };
         DelegationRecoveryDto: {
             key: string;
@@ -13556,17 +13888,21 @@ export interface components {
             id: components["schemas"]["LongId"];
             permissions: string[];
             scope: components["schemas"]["AccessScopeDto"];
+            scopeName?: null | string;
             version: string;
         };
         DelegationSummaryDto: {
             allowedActions: string[];
             approvedBy: null | components["schemas"]["LongId"];
+            approvedByName: null | string;
+            beneficiaryName: null | string;
             id: components["schemas"]["LongId"];
             reason: string;
             request: components["schemas"]["DelegationRequestDto"];
             revision: string;
             sourceState: string;
             sourceUserId: components["schemas"]["LongId"];
+            sourceUserName: null | string;
             status: string;
             taskReassignmentState: string;
             /** Format: date-time */
@@ -13616,6 +13952,12 @@ export interface components {
         DeliveryAttemptRecoveryDto: {
             attempt: null | components["schemas"]["DeliveryAttemptDto"];
             status: string;
+        };
+        DependencyHealth: {
+            /** Format: date-time */
+            checkedAt: string;
+            name: string;
+            state: string;
         };
         DispatchCommandDto: {
             reason: string;
@@ -13781,6 +14123,39 @@ export interface components {
             permissions: string[];
             scope: components["schemas"]["AccessScopeDto"];
             userId: components["schemas"]["LongId"];
+        };
+        HistoricalOrderDto: {
+            currency: string;
+            id: components["schemas"]["LongId"];
+            lines: components["schemas"]["HistoricalOrderLineDto"][];
+            /** Format: date-time */
+            orderedAt: string;
+            total: components["schemas"]["Money"];
+        };
+        HistoricalOrderLineDto: {
+            itemName: string;
+            packageLabel: string;
+            /** Format: int32 */
+            packages: number | string;
+        };
+        HistoricalOrderPageDto: {
+            items: components["schemas"]["HistoricalOrderDto"][];
+            total: string;
+        };
+        HistoricalOrderQueryDto: {
+            context: components["schemas"]["OrderContextDto"];
+            /** Format: int32 */
+            offset: number;
+            purpose: string;
+        };
+        HistoricalOrderTargetDto: {
+            branchName: null | string;
+            context: components["schemas"]["OrderContextDto"];
+            divisionName: null | string;
+            status: string;
+        };
+        HistoricalOrderTargetListDto: {
+            items: components["schemas"]["HistoricalOrderTargetDto"][];
         };
         HistoricalTargetDto: {
             code: null | string;
@@ -14056,6 +14431,25 @@ export interface components {
             beforeId: null | components["schemas"]["LongId"];
             purpose: string;
         };
+        InvoiceReadyReport: {
+            businessDate: string;
+            from: string;
+            /** Format: int32 */
+            readyCount: number | string;
+            rows: components["schemas"]["InvoiceReadyRow"][];
+            to: string;
+        };
+        InvoiceReadyRow: {
+            /** Format: int32 */
+            acceptedLines: number | string;
+            buyerName: string;
+            /** Format: int32 */
+            daysSinceReceipt: number | string;
+            invoiced: boolean;
+            receiptId: components["schemas"]["LongId"];
+            receivedDate: string;
+            shipmentId: components["schemas"]["LongId"];
+        };
         InvoiceReceiptDto: {
             receiptId: components["schemas"]["LongId"];
             shipmentId: components["schemas"]["LongId"];
@@ -14219,6 +14613,12 @@ export interface components {
         };
         /** @description Positive decimal Int64 string, from 1 through 9223372036854775807. JSON numbers are invalid. */
         LongId: string;
+        MembershipMoveProposalDto: {
+            /** Format: date-time */
+            effectiveAt: string;
+            reason: string;
+            scope: components["schemas"]["AccessScopeDto"];
+        };
         MembershipProposalDto: {
             membership: components["schemas"]["MembershipRequestDto"];
             reason: string;
@@ -14267,6 +14667,7 @@ export interface components {
         };
         OperatorHealthReport: {
             databaseWritable: boolean;
+            dependencies: components["schemas"]["DependencyHealth"][];
             /** Format: date-time */
             lastDraftPurgeAt: null | string;
             /** Format: date-time */
@@ -14783,6 +15184,24 @@ export interface components {
         OrderReadDto: {
             purpose: string;
         };
+        OrderReplacementItem: {
+            /** Format: date-time */
+            approvedAt: string;
+            baseUnitCode: string;
+            /** Format: int64 */
+            baseUnitsPerPackage: number | string;
+            caseId: components["schemas"]["LongId"];
+            /** Format: date-time */
+            confirmedAt: null | string;
+            id: components["schemas"]["LongId"];
+            packageLabel: string;
+            /** Format: int64 */
+            packages: number | string;
+            productName: string;
+            recordHash: string;
+            skuId: components["schemas"]["LongId"];
+            state: string;
+        };
         OrderReviewDto: {
             buyerName: string;
             cancelled: boolean;
@@ -15058,6 +15477,11 @@ export interface components {
             /** Format: int32 */
             limit: number | string;
             purpose: string;
+        };
+        OrderTimelineReplacementPageDto: {
+            hasMore: boolean;
+            items: components["schemas"]["OrderReplacementItem"][];
+            orderId: components["schemas"]["LongId"];
         };
         OrderTimelineShipmentDto: {
             courierId: components["schemas"]["LongId"];
@@ -15670,6 +16094,28 @@ export interface components {
             /** @enum {boolean} */
             physicalConversionAvailable: false;
         };
+        PayableAgingRow: {
+            amount: components["schemas"]["Money"];
+            applied: components["schemas"]["Money"];
+            bucket: string;
+            commercialReference: string;
+            /** Format: int32 */
+            daysOverdue: number | string;
+            dueDate: null | string;
+            invoiceDocumentReference: string;
+            outstanding: components["schemas"]["Money"];
+            payableId: components["schemas"]["LongId"];
+            recordedDate: string;
+            supplierName: string;
+        };
+        PayablesAgingReport: {
+            buckets: components["schemas"]["AgingBucketTotal"][];
+            businessDate: string;
+            from: string;
+            outstanding: components["schemas"]["Money"];
+            rows: components["schemas"]["PayableAgingRow"][];
+            to: string;
+        };
         PaymentAllocationCommandDto: {
             binding: string;
             input: components["schemas"]["PaymentAllocationInputDto"];
@@ -15821,6 +16267,24 @@ export interface components {
             reservedForRefund: string;
             transactionId: string;
             verificationId: components["schemas"]["LongId"];
+        };
+        PaymentAuditEntryDto: {
+            action: null | string;
+            actorId: components["schemas"]["LongId"];
+            actorName: null | string;
+            auditId: components["schemas"]["LongId"];
+            kind: string;
+            reason: null | string;
+            /** Format: date-time */
+            recordedAt: string;
+        };
+        PaymentAuditPageDto: {
+            items: components["schemas"]["PaymentAuditEntryDto"][];
+            nextBeforeId: null | components["schemas"]["LongId"];
+        };
+        PaymentAuditQueryDto: {
+            beforeId: null | components["schemas"]["LongId"];
+            purpose: string;
         };
         PaymentCorrectionBindingDto: {
             declarationRevision: string;
@@ -19422,6 +19886,29 @@ export interface components {
             receipt: null | components["schemas"]["ReceiptDto"];
             status: string;
         };
+        ReceivableAgingRow: {
+            allocatedPayment: components["schemas"]["Money"];
+            approvedCredit: components["schemas"]["Money"];
+            bucket: string;
+            buyerName: string;
+            /** Format: int32 */
+            daysOverdue: number | string;
+            dueDate: string;
+            invoiceId: components["schemas"]["LongId"];
+            invoiceNumber: string;
+            issueDate: string;
+            outstanding: components["schemas"]["Money"];
+            paymentState: string;
+            total: components["schemas"]["Money"];
+        };
+        ReceivablesAgingReport: {
+            buckets: components["schemas"]["AgingBucketTotal"][];
+            businessDate: string;
+            from: string;
+            outstanding: components["schemas"]["Money"];
+            rows: components["schemas"]["ReceivableAgingRow"][];
+            to: string;
+        };
         ReceivingAccountDecisionDto: {
             decision: string;
             observationId: null | components["schemas"]["LongId"];
@@ -19668,6 +20155,26 @@ export interface components {
             beneficiaryVerificationReference: string;
             transferVerificationReference: string;
         };
+        RefundSettlementPayoutItemDto: {
+            amount: string;
+            beneficiaryName: string;
+            payoutId: components["schemas"]["LongId"];
+            /** Format: date-time */
+            recordedAt: string;
+            returnId: components["schemas"]["LongId"];
+            /** Format: date */
+            transferDate: string;
+            transferReference: string;
+            verified: boolean;
+        };
+        RefundSettlementPayoutListDto: {
+            hasMore: boolean;
+            items: components["schemas"]["RefundSettlementPayoutItemDto"][];
+        };
+        RefundSettlementPayoutListRequestDto: {
+            beforeId: null | components["schemas"]["LongId"];
+            purpose: string;
+        };
         RefundSettlementPreviewDto: {
             binding: string;
             debit: components["schemas"]["RefundSettlementDebitDto"];
@@ -19738,6 +20245,30 @@ export interface components {
             /** Format: date */
             transferDate: string;
             transferReference: string;
+        };
+        ReplacementApproveDto: {
+            /** Format: int32 */
+            packages: number | string;
+            reason: string;
+            resolutionHash: string;
+        };
+        ReplacementConfirmDto: {
+            reason: string;
+            recordHash: string;
+        };
+        ReplacementResultDto: {
+            /** Format: date-time */
+            at: string;
+            caseId: components["schemas"]["LongId"];
+            operation: string;
+            orderId: components["schemas"]["LongId"];
+            /** Format: int64 */
+            packages: number | string;
+            returnId: components["schemas"]["LongId"];
+            skuId: components["schemas"]["LongId"];
+            state: string;
+            stockReserved: boolean;
+            suborderId: components["schemas"]["LongId"];
         };
         ReplenishmentHistoryDto: {
             items: components["schemas"]["ReplenishmentViewDto"][];
@@ -20417,9 +20948,27 @@ export interface components {
             profileRevision: string;
             purpose: string;
         };
+        StatementDecideDto: {
+            decision: string;
+            reason: string;
+        };
+        StatementDecisionDto: {
+            actorId: components["schemas"]["LongId"];
+            reason: string;
+            /** Format: date-time */
+            recordedAt: string;
+        };
+        StatementDecisionResultDto: {
+            decision: string;
+            importId: components["schemas"]["LongId"];
+            operation: string;
+            /** Format: date-time */
+            recordedAt: string;
+        };
         StatementDetailDto: {
             account: components["schemas"]["StatementAccountDto"];
             actorId: components["schemas"]["LongId"];
+            decision: null | components["schemas"]["StatementDecisionDto"];
             filename: string;
             importId: components["schemas"]["LongId"];
             preview: components["schemas"]["StatementParsedDto"];
@@ -22948,6 +23497,8 @@ export interface components {
             area: string;
             /** Format: int32 */
             count: number | string;
+            /** Format: date */
+            dueOn: null | string;
             hasMore: boolean;
             href: string;
             key: string;
@@ -23359,6 +23910,80 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["DelegationPageDto"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ApiProblem"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ApiProblem"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ApiProblem"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ApiProblem"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ApiProblem"];
+                };
+            };
+        };
+    };
+    TemporaryDelegationRecipient: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Fresh same-origin anti-forgery token from GET /api/v1/identity/csrf; the matching cookie and exact Origin are also required when identity is enabled. */
+                "X-CSRF-Token": string;
+                /** @description The account reference that reviewed this request. Compared with the verified session; never used to authenticate. */
+                "X-Expected-Actor-Id"?: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DelegationRecipientQueryDto"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DelegationRecipientDto"];
                 };
             };
             /** @description Bad Request */
@@ -24090,6 +24715,86 @@ export interface operations {
             };
         };
     };
+    ProposeMembershipMove: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Reuse this key only for an unchanged logical command, including after an uncertain response. */
+                "Idempotency-Key": string;
+                /** @description One quoted nonnegative Int64 resource version from the latest response; never a JavaScript number. */
+                "If-Match": string;
+                /** @description Fresh same-origin anti-forgery token from GET /api/v1/identity/csrf; the matching cookie and exact Origin are also required when identity is enabled. */
+                "X-CSRF-Token": string;
+                /** @description The account reference that reviewed this request. Compared with the verified session; never used to authenticate. */
+                "X-Expected-Actor-Id": string;
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MembershipMoveProposalDto"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AccessProposalResultDto"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ApiProblem"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ApiProblem"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ApiProblem"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ApiProblem"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ApiProblem"];
+                };
+            };
+        };
+    };
     SuspendMembership: {
         parameters: {
             query?: never;
@@ -24738,6 +25443,74 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["AccessChangeDto"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ApiProblem"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ApiProblem"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ApiProblem"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ApiProblem"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ApiProblem"];
+                };
+            };
+        };
+    };
+    AccessScopeChoices: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description The account reference that reviewed this request. Compared with the verified session; never used to authenticate. */
+                "X-Expected-Actor-Id"?: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AccessScopeChoiceDto"][];
                 };
             };
             /** @description Bad Request */
@@ -26540,6 +27313,86 @@ export interface operations {
             };
         };
     };
+    DecideBankStatementImport: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Reuse this key only for an unchanged logical command, including after an uncertain response. */
+                "Idempotency-Key": string;
+                /** @description One quoted nonnegative Int64 resource version from the latest response; never a JavaScript number. */
+                "If-Match": string;
+                /** @description Fresh same-origin anti-forgery token from GET /api/v1/identity/csrf; the matching cookie and exact Origin are also required when identity is enabled. */
+                "X-CSRF-Token": string;
+                /** @description The account reference that reviewed this request. Compared with the verified session; never used to authenticate. */
+                "X-Expected-Actor-Id": string;
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["StatementDecideDto"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StatementDecisionResultDto"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ApiProblem"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ApiProblem"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ApiProblem"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ApiProblem"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ApiProblem"];
+                };
+            };
+        };
+    };
     ReadBankStatementOriginal: {
         parameters: {
             query?: never;
@@ -26930,6 +27783,82 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["StatementProfilesDto"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ApiProblem"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ApiProblem"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ApiProblem"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ApiProblem"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ApiProblem"];
+                };
+            };
+        };
+    };
+    ListRefundSettlementPayouts: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Fresh same-origin anti-forgery token from GET /api/v1/identity/csrf; the matching cookie and exact Origin are also required when identity is enabled. */
+                "X-CSRF-Token": string;
+                /** @description The account reference that reviewed this request. Compared with the verified session; never used to authenticate. */
+                "X-Expected-Actor-Id": string;
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RefundSettlementPayoutListRequestDto"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RefundSettlementPayoutListDto"];
                 };
             };
             /** @description Bad Request */
@@ -29244,6 +30173,80 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["PaymentAllocationCorrectionViewDto"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ApiProblem"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ApiProblem"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ApiProblem"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ApiProblem"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ApiProblem"];
+                };
+            };
+        };
+    };
+    ListPaymentAuditTrail: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Fresh same-origin anti-forgery token from GET /api/v1/identity/csrf; the matching cookie and exact Origin are also required when identity is enabled. */
+                "X-CSRF-Token": string;
+                /** @description The account reference that reviewed this request. Compared with the verified session; never used to authenticate. */
+                "X-Expected-Actor-Id": string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PaymentAuditQueryDto"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PaymentAuditPageDto"];
                 };
             };
             /** @description Bad Request */
@@ -43252,6 +44255,162 @@ export interface operations {
             };
         };
     };
+    ApproveAfterSalesReplacement: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Reuse this key only for an unchanged logical command, including after an uncertain response. */
+                "Idempotency-Key": string;
+                /** @description Fresh same-origin anti-forgery token from GET /api/v1/identity/csrf; the matching cookie and exact Origin are also required when identity is enabled. */
+                "X-CSRF-Token": string;
+                /** @description The account reference that reviewed this request. Compared with the verified session; never used to authenticate. */
+                "X-Expected-Actor-Id": string;
+            };
+            path: {
+                id: string;
+                returnId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReplacementApproveDto"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReplacementResultDto"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ApiProblem"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ApiProblem"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ApiProblem"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ApiProblem"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ApiProblem"];
+                };
+            };
+        };
+    };
+    ReadAfterSalesReplacement: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Fresh same-origin anti-forgery token from GET /api/v1/identity/csrf; the matching cookie and exact Origin are also required when identity is enabled. */
+                "X-CSRF-Token": string;
+                /** @description The account reference that reviewed this request. Compared with the verified session; never used to authenticate. */
+                "X-Expected-Actor-Id": string;
+            };
+            path: {
+                id: string;
+                returnId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OrderReadDto"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AfterSalesReplacementView"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ApiProblem"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ApiProblem"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ApiProblem"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ApiProblem"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ApiProblem"];
+                };
+            };
+        };
+    };
     RequestAfterSalesResolution: {
         parameters: {
             query?: never;
@@ -43519,6 +44678,82 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ReturnResolutionDto"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ApiProblem"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ApiProblem"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ApiProblem"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ApiProblem"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ApiProblem"];
+                };
+            };
+        };
+    };
+    ReadEarlierAfterSalesReturns: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Fresh same-origin anti-forgery token from GET /api/v1/identity/csrf; the matching cookie and exact Origin are also required when identity is enabled. */
+                "X-CSRF-Token": string;
+                /** @description The account reference that reviewed this request. Compared with the verified session; never used to authenticate. */
+                "X-Expected-Actor-Id": string;
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AfterSalesReturnEarlierRequestDto"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AfterSalesReturnEarlierDto"];
                 };
             };
             /** @description Bad Request */
@@ -59367,6 +60602,172 @@ export interface operations {
             };
         };
     };
+    ListHistoricalOrders: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Fresh same-origin anti-forgery token from GET /api/v1/identity/csrf; the matching cookie and exact Origin are also required when identity is enabled. */
+                "X-CSRF-Token": string;
+                /** @description The account reference that reviewed this request. Compared with the verified session; never used to authenticate. */
+                "X-Expected-Actor-Id": string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["HistoricalOrderQueryDto"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HistoricalOrderPageDto"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ApiProblem"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ApiProblem"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ApiProblem"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ApiProblem"];
+                };
+            };
+            /** @description Payload Too Large */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ApiProblem"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ApiProblem"];
+                };
+            };
+        };
+    };
+    ListHistoricalOrderTargets: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Fresh same-origin anti-forgery token from GET /api/v1/identity/csrf; the matching cookie and exact Origin are also required when identity is enabled. */
+                "X-CSRF-Token": string;
+                /** @description The account reference that reviewed this request. Compared with the verified session; never used to authenticate. */
+                "X-Expected-Actor-Id": string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OrderReadDto"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HistoricalOrderTargetListDto"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ApiProblem"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ApiProblem"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ApiProblem"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ApiProblem"];
+                };
+            };
+            /** @description Payload Too Large */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ApiProblem"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ApiProblem"];
+                };
+            };
+        };
+    };
     ChangeSavedOrderView: {
         parameters: {
             query?: never;
@@ -60470,6 +61871,91 @@ export interface operations {
             };
         };
     };
+    ListOwnOrderTimelineReplacements: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Fresh same-origin anti-forgery token from GET /api/v1/identity/csrf; the matching cookie and exact Origin are also required when identity is enabled. */
+                "X-CSRF-Token": string;
+                /** @description The account reference that reviewed this request. Compared with the verified session; never used to authenticate. */
+                "X-Expected-Actor-Id": string;
+            };
+            path: {
+                orderId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OrderTimelineQueryDto"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OrderTimelineReplacementPageDto"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ApiProblem"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ApiProblem"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ApiProblem"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ApiProblem"];
+                };
+            };
+            /** @description Payload Too Large */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ApiProblem"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ApiProblem"];
+                };
+            };
+        };
+    };
     ListOwnOrderTimelineShipments: {
         parameters: {
             query?: never;
@@ -60869,6 +62355,84 @@ export interface operations {
             };
             /** @description Payload Too Large */
             413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ApiProblem"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ApiProblem"];
+                };
+            };
+        };
+    };
+    ConfirmOrderReplacement: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Reuse this key only for an unchanged logical command, including after an uncertain response. */
+                "Idempotency-Key": string;
+                /** @description Fresh same-origin anti-forgery token from GET /api/v1/identity/csrf; the matching cookie and exact Origin are also required when identity is enabled. */
+                "X-CSRF-Token": string;
+                /** @description The account reference that reviewed this request. Compared with the verified session; never used to authenticate. */
+                "X-Expected-Actor-Id": string;
+            };
+            path: {
+                returnId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReplacementConfirmDto"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReplacementResultDto"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ApiProblem"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ApiProblem"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ApiProblem"];
+                };
+            };
+            /** @description Conflict */
+            409: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -84018,6 +85582,222 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ApiProblem"];
+                };
+            };
+        };
+    };
+    ReadInvoiceReady: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Fresh same-origin anti-forgery token from GET /api/v1/identity/csrf; the matching cookie and exact Origin are also required when identity is enabled. */
+                "X-CSRF-Token": string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AgingReportQueryDto"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InvoiceReadyReport"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ApiProblem"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ApiProblem"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ApiProblem"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ApiProblem"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ApiProblem"];
+                };
+            };
+        };
+    };
+    ReadPayablesAging: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Fresh same-origin anti-forgery token from GET /api/v1/identity/csrf; the matching cookie and exact Origin are also required when identity is enabled. */
+                "X-CSRF-Token": string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AgingReportQueryDto"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PayablesAgingReport"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ApiProblem"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ApiProblem"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ApiProblem"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ApiProblem"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ApiProblem"];
+                };
+            };
+        };
+    };
+    ReadReceivablesAging: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Fresh same-origin anti-forgery token from GET /api/v1/identity/csrf; the matching cookie and exact Origin are also required when identity is enabled. */
+                "X-CSRF-Token": string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AgingReportQueryDto"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReceivablesAgingReport"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ApiProblem"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ApiProblem"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ApiProblem"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ApiProblem"];
+                };
             };
             /** @description Service Unavailable */
             503: {

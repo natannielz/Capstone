@@ -1,3 +1,4 @@
+using Microsoft.Extensions.Configuration;
 using MongoDB.Bson;
 using MongoDB.Driver;
 using UnitToko.Modules.Contracts;
@@ -16,12 +17,15 @@ public sealed record QueueHealth(long Pending, long Retrying, long Dead, long Le
 
 /// <summary>Q10 operator view. Counts, ages and states only: no names, amounts, identifiers or payloads. The purge audit
 /// is only written when a draft is actually deleted, so overdue discards (restore window ended over a day ago) show
-/// whether the purge worker is keeping up.</summary>
+/// whether the purge worker is keeping up. Dependencies carry names and states only (see <see cref="DependencyHealth"/>).</summary>
 public sealed record OperatorHealthReport(DateTimeOffset ObservedAt, QueueHealth Outbox, QueueHealth Ocr, DateTimeOffset? LastDraftPurgeAt,
-    long OverdueDraftPurges, int SchemaVersion, int TargetSchemaVersion, bool DatabaseWritable, double? ReplicationLagSeconds);
+    long OverdueDraftPurges, int SchemaVersion, int TargetSchemaVersion, bool DatabaseWritable, double? ReplicationLagSeconds,
+    IReadOnlyList<DependencyHealth> Dependencies);
 
-public sealed class OperatorHealthService(IMongoDatabase database, IClock clock, AuthorizationStore authorization)
+public sealed class OperatorHealthService(IMongoDatabase database, IClock clock, AuthorizationStore authorization, OperatorDependencyChecks? checks = null)
 {
+    private readonly OperatorDependencyChecks checks = checks ?? new(new ConfigurationBuilder().Build(), clock);
+
     private static readonly ResourceScope Administrative = new(IsAdministrative: true);
     private static readonly FilterDefinitionBuilder<BsonDocument> F = Builders<BsonDocument>.Filter;
     // OCR work is queued as outbox events whose kind ends in ".ocr.requested" (payment proofs, supplier documents).
@@ -33,6 +37,7 @@ public sealed class OperatorHealthService(IMongoDatabase database, IClock clock,
         var query = ScopePolicy.Compile(actor, snapshot, Permissions.TechnicalConfigure, clock.UtcNow);
         AuthorizationStore.Require(query);
         if (!query.Matches(Administrative)) throw new AuthorizationDeniedException("permission_denied");
+        var dependencies = checks.RunAsync(clock, ct, ("worker", WorkerAsync));
 
         var outbox = database.GetCollection<BsonDocument>("outboxEvents");
         var ocr = await QueueAsync(outbox, OcrKinds, ct);
@@ -46,7 +51,19 @@ public sealed class OperatorHealthService(IMongoDatabase database, IClock clock,
             .Sort(Builders<BsonDocument>.Sort.Descending("_id")).Limit(1).Project(Builders<BsonDocument>.Projection.Include("_id")).FirstOrDefaultAsync(ct);
         var (writable, lag) = await ReplicationAsync(ct);
         return new(clock.UtcNow, other, ocr, purge is null ? null : Time(purge["createdAt"]), overdue, applied is null ? 0 : applied["_id"].ToInt32(),
-            CollectionMigrations.CurrentVersion, writable, lag);
+            CollectionMigrations.CurrentVersion, writable, lag, await dependencies);
+    }
+
+    /// <summary>Worker liveness from outbox leases, since the worker writes no heartbeat. A live lease means a worker claimed work
+    /// just now; a lease that ran out over five minutes ago and that no worker took back means the worker holding it stopped.
+    /// Anything else (an idle worker, or none) is honestly unknown.</summary>
+    private async Task<string> WorkerAsync(CancellationToken ct)
+    {
+        var outbox = database.GetCollection<BsonDocument>("outboxEvents"); var now = clock.UtcNow.UtcDateTime;
+        async Task<bool> Any(FilterDefinition<BsonDocument> lease) =>
+            await outbox.CountDocumentsAsync(F.Eq("status", "leased") & lease, new CountOptions { Limit = 1 }, ct) > 0;
+        if (await Any(F.Lte("leaseUntil", now.AddMinutes(-5)))) return OperatorDependencyChecks.Failing;
+        return await Any(F.Gt("leaseUntil", now)) ? OperatorDependencyChecks.Working : OperatorDependencyChecks.Unknown;
     }
 
     private static async Task<QueueHealth> QueueAsync(IMongoCollection<BsonDocument> outbox, FilterDefinition<BsonDocument> kinds, CancellationToken ct)

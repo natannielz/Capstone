@@ -62,7 +62,11 @@ internal static class ProcurementAdvanceReturnAlternateSources
             BusinessDate = day, CommercialReference = new("quote", "SYNTHETIC-QUOTE-" + key, day, data.Clock.UtcNow.AddDays(1)),
             PaymentTerms = new("deposit", "Synthetic explicit deposit for another genuine purchase order", new(6000), "on_receipt", null),
             Lines = [orders.Line() with { SourceAccountReference = mapping.SourceAccountReference, ExternalItemCode = mapping.ExternalItemCode }] };
-        var poProposal = await orders.ProposeAsync(key + "-order", poInput); var order = await orders.DecideAsync(poProposal, key + "-order-approved");
+        // The fixture request draws on a bound stock source, so another order for it must pick that pool too.
+        var selection = new PurchaseOrderInboundPoolSelection([.. poInput.Lines.Select(line => new PurchaseOrderInboundAllocation(line.RequestSkuId, line.Packages, orders.PoolId, 1))]);
+        var poProposal = orders.PoolId == 0 ? await orders.ProposeAsync(key + "-order", poInput) : await orders.Service.ProposeInboundAsync(orders.Maker, poInput, selection,
+            (await orders.Service.PreviewInboundAsync(orders.Maker, poInput, selection))["binding"].AsString, PurchaseOrderTestData.Meta(key + "-order"));
+        var order = await orders.DecideAsync(poProposal, key + "-order-approved");
         var fundingInput = funding.Input(6000) with { OrderId = order["orderId"].AsInt64, OrderApprovalId = order["decisionId"].AsInt64 };
         var requested = await funding.RequestAsync(key + "-funding", fundingInput); var authorized = await funding.DecideAsync(requested, key + "-funding-approved");
         disbursementInput = disbursementInput with { FundingRequestId = requested["requestId"].AsInt64,

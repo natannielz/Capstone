@@ -14,7 +14,7 @@ import { createBankStatementGateway, type StatementSummary, type StatementDetail
 import { createBankReceiptGateway, prepareBankReceipt, type BankReceiptCommand, type BankReceiptPreview, type BankReceiptResult, type BankReceiptView } from './bank-receipt-client';
 import common from '../administration/access.module.css';
 import sheet from './bank-statement.module.css';
-import { dateTimeFormatter } from '@/lib/format';
+import { dateTimeFormatter, formatDate } from '@/lib/format';
 import { rupiahAmount } from '@/lib/rupiah-input';
 import { SessionAccessState } from "@/components/workspace-kit/session-access-state";
 import { Button } from '@/components/workspace-kit/button';
@@ -23,6 +23,7 @@ import { Section } from '@/components/workspace-kit/section';
 import { StateView } from '@/components/workspace-kit/state-view';
 import { DataList } from '@/components/workspace-kit/data-list';
 import { Field } from '@/components/workspace-kit/field';
+import { MoreText } from "@/components/workspace-kit/more-text";
 
 type Account = { actorId: string; actions: readonly string[]; session: IdentitySession; observedAt: number };
 const rupiah = (value: string) => orderAmount('IDR', value);
@@ -118,7 +119,7 @@ function ReceiptDesk({ account, fresh, onDenied }: { account: Account; fresh: bo
     {recovery.error !== null && <StateView kind="error" title={accessMessage(recovery.error)} />}{offline && <StateView kind="offline" title="Koneksi terputus. Hasil pemeriksaan belum dikirim." />}
     {error !== null && !readFailed && <StateView kind="error" title={message(error)} />}{notice && <p role="status">{notice}</p>}{busy && <p role="status">Memeriksa sumber dan penerimaan…</p>}
     {canConfirm && (!fresh || error instanceof AccessFailure && error.code === 'step_up_required') && <p><Link href="/identity/account?operation=bank.receipt.confirm&returnPath=%2Fbilling%2Fbank-receipts">Verifikasi dua langkah untuk konfirmasi bank</Link></p>}
-    <Section title="Pilih mutasi untuk diperiksa" label="Sumber pemeriksaan" description="Pemeriksa harus berbeda dari pengimpor. Bandingkan dengan sumber bank independen yang disetujui; gambar pembayaran dan hasil OCR tidak membuktikan dana masuk."
+    <Section title="Pilih mutasi untuk diperiksa" label="Sumber pemeriksaan" description={<>Pemeriksa harus berbeda dari pengimpor. Bandingkan dengan sumber bank independen yang disetujui; gambar pembayaran dan hasil OCR tidak membuktikan dana masuk.</>}
       actions={<Button variant="secondary" disabled={locked} onClick={reload}>Muat data terbaru</Button>}>
       {readFailed ? readError : <DataList label="Sumber mutasi" items={imports.items} getKey={item => item.importId} loading={busy && !imports.items.length} empty={{ title: 'Belum ada sumber dalam cakupan akses Anda.' }}
         renderTitle={item => item.filename} renderMeta={item => <>{item.profileName} · {item.maskedAccount} · {item.rowCount} baris · {at(item.recordedAt)}</>}
@@ -126,9 +127,9 @@ function ReceiptDesk({ account, fresh, onDenied }: { account: Account; fresh: bo
       {imports.hasMore && <Button variant="secondary" disabled={locked} onClick={() => void work(async () => { const next = await statements.list(account.actorId, imports.items.at(-1)!.importId); if (current()) { setImports(next); setView(null); clearReview(); } })}>Sumber berikutnya</Button>}
     </Section>
     {view && <Section title={view.filename} label="Baris bank" description={<>{view.account.details.bankCode} · {view.account.details.accountNumber} · {view.account.details.holderName} · Versi {view.account.version}</>}>
-      <p>Sumber impor: {view.sourceReference} · Pengimpor: akun {view.actorId}</p><p>Referensi yang sama dapat dipakai pada transaksi berbeda. Baris tanpa identitas bank yang unik tetap menunggu penyelesaian sumber.</p>
+      <p>Sumber impor: {view.sourceReference} · Pengimpor: akun {view.actorId}</p><MoreText>Referensi yang sama dapat dipakai pada transaksi berbeda. Baris tanpa identitas bank yang unik tetap menunggu penyelesaian sumber.</MoreText>
       <DataList label="Baris bank" items={view.preview.rows.slice(rowPage * 25, (rowPage + 1) * 25)} getKey={row => String(row.number)}
-        renderTitle={row => <>Baris {row.number} · {row.bookedDate} · {row.direction === 'credit' ? 'Masuk' : 'Keluar'} {rupiah(row.amount)}</>}
+        renderTitle={row => <>Baris {row.number} · {formatDate(row.bookedDate)} · {row.direction === 'credit' ? 'Masuk' : 'Keluar'} {rupiah(row.amount)}</>}
         renderMeta={row => <>Identitas bank: {row.transactionId ?? 'belum tersedia'} · Referensi: {row.reference ?? 'tidak tersedia'} · Pengirim: {row.payerName ?? 'belum diketahui'}</>}
         renderContent={row => { const saved = confirmed.find(item => item.rowNumber === row.number), eligible = row.direction === 'credit' && !!row.identityCandidate && !view.preview.issues.some(issue => issue.row === row.number && issue.code === 'identity_repeated');
           return saved ? <p role="status">Terhubung ke penerimaan {saved.receiptId}. {saved.createdReceipt ? 'Kas dicatat sekali pada pemeriksaan ini.' : 'Penerimaan sudah ada; kas tidak dicatat ulang.'}</p>
@@ -137,7 +138,7 @@ function ReceiptDesk({ account, fresh, onDenied }: { account: Account; fresh: bo
           return !saved && canConfirm && eligible ? <Button variant="secondary" disabled={commandLocked || view.actorId === account.actorId} onClick={() => void work(async () => { clearReview(); const shown = await gateway.preview(account.actorId, view.importId, row.number); if (current()) setPreview(shown); })}>Periksa kredit baris {row.number}</Button> : null; }} />
       <div className={sheet.pager}><Button variant="secondary" disabled={locked || rowPage === 0} onClick={() => setRowPage(value => value - 1)}>Baris sebelumnya</Button><span>Halaman {rowPage + 1} dari {Math.ceil(view.preview.rows.length / 25)}</span><Button variant="secondary" disabled={locked || (rowPage + 1) * 25 >= view.preview.rows.length} onClick={() => setRowPage(value => value + 1)}>Baris berikutnya</Button></div>
     </Section>}
-    {preview && <section className="ui-section" aria-label="Pemeriksaan independen"><h2 ref={title} tabIndex={-1}>Periksa kredit dengan sumber bank</h2><p>Baris {preview.rowNumber} · {preview.row.bookedDate} · {rupiah(preview.row.amount)} · Identitas {preview.row.transactionId}</p>
+    {preview && <section className="ui-section" aria-label="Pemeriksaan independen"><h2 ref={title} tabIndex={-1}>Periksa kredit dengan sumber bank</h2><p>Baris {preview.rowNumber} · {formatDate(preview.row.bookedDate)} · {rupiah(preview.row.amount)} · Identitas {preview.row.transactionId}</p>
       <div className={sheet.source}><strong>Kanal pemeriksaan: {preview.policy.trustedSourceReference}</strong><p>Penanggung jawab: {preview.policy.operatingOwnerReference}</p><p>Persetujuan: {preview.policy.approvalReference} · Berlaku hingga {at(preview.policy.expiresAt)}</p><p>Pemetaan buku: kas {preview.policy.cashMapping} → dana belum teralokasi {preview.policy.suspenseMapping}.</p></div>
       {preview.existingReceiptId ? <p role="status">Transfer ini sudah memiliki penerimaan {preview.existingReceiptId}. Pemeriksaan ini menambahkan tautan sumber tanpa mencatat kas lagi.</p> : <p>Konfirmasi akan mencatat penerimaan kas ke dana belum teralokasi. Identitas pembayar dan pelunasan tagihan memerlukan pemeriksaan terpisah.</p>}
       <form className="ui-form" onSubmit={event => { event.preventDefault(); if (commandLocked) return; try { setError(null); setCommand(prepareBankReceipt(account.actorId, preview, { accountNumber, transactionId, bookedDate, amount: rupiahAmount(amount, true) ?? amount }, sourceReference.trim(), attested, reason.trim())); } catch (failure) { setError(failure); } }}>
@@ -152,7 +153,7 @@ function ReceiptDesk({ account, fresh, onDenied }: { account: Account; fresh: bo
         <Button variant="primary" type="submit" disabled={commandLocked || !!command}>Tinjau keputusan bank</Button>
       </form>
     </section>}
-    {command && preview && <section className="ui-section" aria-label="Konfirmasi penerimaan"><h2 ref={confirmTitle} tabIndex={-1}>Konfirmasi hasil pemeriksaan</h2><p>{rupiah(command.body.observed.amount)} · {command.body.observed.bookedDate} · {command.body.observed.transactionId}</p><p>Rekening {command.body.observed.accountNumber} · Sumber {command.body.sourceReference}</p><p>{command.body.reason}</p>
+    {command && preview && <section className="ui-section" aria-label="Konfirmasi penerimaan"><h2 ref={confirmTitle} tabIndex={-1}>Konfirmasi hasil pemeriksaan</h2><p>{rupiah(command.body.observed.amount)} · {formatDate(command.body.observed.bookedDate)} · {command.body.observed.transactionId}</p><p>Rekening {command.body.observed.accountNumber} · Sumber {command.body.sourceReference}</p><p>{command.body.reason}</p>
       <p>{preview.existingReceiptId ? 'Tautkan sumber ke penerimaan yang sudah ada; tidak ada kas tambahan.' : 'Catat kas sekali ke dana belum teralokasi.'} Tagihan belum dilunasi oleh tindakan ini.</p>
       <div className="ui-actions"><Button variant="primary" disabled={commandLocked} onClick={() => void work(async () => {
         const frozen = command, operation = 'billing.bank-receipt.confirm'; const ledger = new MutationLedger(() => `br.confirm.${frozen.body.importId}.${frozen.body.rowNumber}.${crypto.randomUUID()}`);
@@ -162,7 +163,7 @@ function ReceiptDesk({ account, fresh, onDenied }: { account: Account; fresh: bo
     </section>}
     {!readFailed && <Section title="Penerimaan yang dikonfirmasi" label="Riwayat penerimaan" description="Riwayat kas mempertahankan identitas bank dan sumber pertamanya. Konfirmasi ini tidak menetapkan pembayar atau mengurangi tagihan.">
       <DataList label="Penerimaan yang dikonfirmasi" items={receipts.items} getKey={item => item.receiptId} loading={busy && !receipts.items.length} empty={{ title: 'Belum ada penerimaan dalam cakupan akses Anda.' }}
-        renderTitle={item => <>Penerimaan {item.receiptId} · {rupiah(item.amount)}</>} renderMeta={item => <>{item.bookedDate} · Identitas bank {item.transactionId} · Jurnal {item.journalId}</>}
+        renderTitle={item => <>Penerimaan {item.receiptId} · {rupiah(item.amount)}</>} renderMeta={item => <>{formatDate(item.bookedDate)} · Identitas bank {item.transactionId} · Jurnal {item.journalId}</>}
         renderContent={item => <p className={sheet.note}>Diperiksa {at(item.recordedAt)} oleh akun {item.actorId}</p>}
         renderActions={item => <Button variant="secondary" disabled={locked} onClick={() => void work(() => open(item.importId))}>Lihat sumber penerimaan {item.receiptId}</Button>} />
       {receipts.hasMore && <Button variant="secondary" disabled={locked} onClick={() => void work(async () => { const result = await gateway.list(account.actorId, receipts.items.at(-1)!.receiptId); if (current()) setReceipts(result); })}>Penerimaan berikutnya</Button>}

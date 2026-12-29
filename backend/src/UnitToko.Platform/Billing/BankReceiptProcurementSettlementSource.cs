@@ -89,6 +89,8 @@ public sealed partial class BankReceiptService
         foreach (var candidate in candidates.Take(50)) {
             // The owner proves the complete parsed import before exposing even its filename.
             var verified = await new BankStatementRecords(database).ImportAsync(tx, candidate["_id"].AsInt64, ct);
+            // An import without a second person's approval is not offered; it must not block the approved ones.
+            if ((await new BankStatementRecords(database).DecisionAsync(tx, verified, ct))?["decision"].AsString != "approved") continue;
             var first = verified["preview"]["rows"].AsBsonArray.FirstOrDefault()?.AsBsonDocument ?? throw B.Broken();
             var actual = await SourceAsync(context, verified["_id"].AsInt64, first["number"].AsInt32, true, ct);
             RequireProcurementImport(actual.Source, paying, accountId, versionId);

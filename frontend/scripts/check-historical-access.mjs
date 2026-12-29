@@ -50,9 +50,12 @@ async function setup(width = 1365, height = 1000) {
     if (request.headers()['x-expected-actor-id'] !== state.actor) return answer({code: 'actor_changed'}, 409);
     if (url.pathname === '/api/v1/access/catalog') return answer(catalog);
     if (url.pathname === '/api/v1/access/proposals') return answer([{...proposal, allowedActions: state.actions}]);
+    if (url.pathname === '/api/v1/access/scopes/choices') return answer([]);
     if (url.pathname.startsWith('/api/v1/access/subjects/')) return answer({userId: recipient, grantVersion: '1', status: 'active', memberships, grants: [recorded], allowedActions: []});
     assert.equal(request.method(), 'POST'); assert.equal(request.headers()['x-csrf-token'], 'fixture-csrf'); assert.equal(url.search, '');
     const body = request.postDataJSON();
+    if (url.pathname === '/api/v1/identity/administration/directory/search') return answer({total: '1', items: [{userId: recipient, displayName: 'Penerima Sintetis',
+      verifiedEmail: 'penerima@example.invalid', verifiedAt: date, status: 'active', securityVersion: '1', grantVersion: '1'}]});
     if (url.pathname === '/api/v1/access/historical-targets/query') {
       state.queries.push(body);
       if (state.directoryMode === 'denied') return answer({code: 'scope_not_available'}, 403);
@@ -73,8 +76,9 @@ async function setup(width = 1365, height = 1000) {
   });
   await page.goto(base + '/administration/access');
   await page.getByRole('heading', {name: 'Kelola akses', exact: true}).waitFor();
-  await page.getByLabel('Referensi akun', {exact: true}).fill(recipient);
-  await page.getByRole('button', {name: 'Tampilkan akun', exact: true}).click();
+  await page.getByLabel('Nama atau email', {exact: true}).fill('penerima');
+  await page.getByRole('button', {name: 'Cari orang', exact: true}).click();
+  await page.getByRole('button', {name: 'Pilih Penerima Sintetis', exact: true}).click();
   await page.getByRole('button', {name: 'Ajukan akses baca riwayat', exact: true}).click();
   await page.getByRole('option', {name: /Cabang Jakarta/}).waitFor({state: 'attached'});
   return {page, context, state};
@@ -139,7 +143,7 @@ try {
       assert.equal(await page.getByRole('heading', {name: 'Pratinjau dari server', exact: true}).count(), 0);
       await page.getByRole('option', {name: /Cabang Organisasi Kedua/}).waitFor({state: 'attached'});
       assert.equal(await page.getByRole('option', {name: /Cabang Jakarta/}).count(), 0);
-      await page.getByLabel('Referensi akun', {exact: true}).fill('88');
+      await page.getByLabel('Nama atau email', {exact: true}).fill('lain');
       assert.equal(await page.getByRole('combobox', {name: /^Keanggotaan organisasi pembeli aktif/}).count(), 0);
     } finally { await context.close(); }
   });
@@ -177,8 +181,8 @@ try {
     try {
       await draft(page); await preview(page); state.actor = '9007199254740999';
       await page.getByRole('button', {name: 'Muat ulang', exact: true}).click();
-      await page.getByLabel('Referensi akun', {exact: true}).waitFor();
-      assert.equal(await page.getByLabel('Referensi akun', {exact: true}).inputValue(), '');
+      await page.getByLabel('Nama atau email', {exact: true}).waitFor();
+      assert.equal(await page.getByLabel('Nama atau email', {exact: true}).inputValue(), '');
       assert.equal(await page.getByRole('heading', {name: 'Pratinjau dari server', exact: true}).count(), 0);
       assert.equal(await page.getByRole('checkbox').count(), 0); assert.equal(state.calls.length, 0);
     } finally { await context.close(); }
@@ -207,12 +211,13 @@ try {
       await page.getByRole('button', {name: 'Periksa kembali permintaan yang sama', exact: true}).waitFor();
       await page.reload(); await page.getByRole('heading', {name: 'Pemulihan permintaan', exact: true}).waitFor();
       assert.equal(await page.getByRole('heading', {name: 'Pratinjau dari server', exact: true}).count(), 0);
-      assert.equal(await page.getByLabel('Referensi akun', {exact: true}).inputValue(), '');
+      assert.equal(await page.getByLabel('Nama atau email', {exact: true}).inputValue(), '');
       assert.equal(await page.getByRole('button', {name: 'Ajukan akses baca riwayat', exact: true}).isDisabled(), true);
       await page.getByRole('button', {name: 'Periksa hasil', exact: true}).click();
       await page.getByRole('status').filter({hasText: 'Permintaan telah tersimpan'}).waitFor();
-      await page.getByLabel('Referensi akun', {exact: true}).fill(recipient);
-      await page.getByRole('button', {name: 'Tampilkan akun', exact: true}).click();
+      await page.getByLabel('Nama atau email', {exact: true}).fill('penerima');
+      await page.getByRole('button', {name: 'Cari orang', exact: true}).click();
+      await page.getByRole('button', {name: 'Pilih Penerima Sintetis', exact: true}).click();
       await page.getByRole('button', {name: 'Ajukan akses baca riwayat', exact: true}).click();
       await page.getByRole('option', {name: /Cabang Jakarta/}).waitFor({state: 'attached'});
       assert.equal(await page.getByRole('heading', {name: 'Pratinjau dari server', exact: true}).count(), 0);

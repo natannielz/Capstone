@@ -19,7 +19,7 @@ public sealed partial class AccessHttpTests
         var body = await Body(response);
         var roles = body["roles"]!.AsArray().ToDictionary(role => role!["id"]!.GetValue<string>(), role => role!);
         string[] Values(JsonNode role, string key) => role[key]!.AsArray().Select(item => item!.GetValue<string>()).ToArray();
-        Assert.Equal(15, roles.Count);
+        Assert.Equal(16, roles.Count);
         Assert.Equal(new[] { Permissions.BranchOrderRequestRead, Permissions.BranchOrderRequestSubmit, Permissions.SubstitutionAccept, Permissions.OrganizationAddressRead },
             Values(roles["buyer"], "suggestedPermissions"));
         Assert.Contains("order.accept", Values(roles["store-head"], "suggestedPermissions"));

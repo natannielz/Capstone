@@ -43,7 +43,7 @@ public sealed class PaymentAllocationSharedFundsTests(MongoFixture fixture)
         await using var data = await PaymentAllocationTests.Data.CreateAsync(fixture); var receiptId = data.Source.ReceiptId;
         if (distinctReceipt) {
             var bank = data.Source.Bank;
-            var import = await bank.Statements.StageAsync("second-bank-import", BankStatementTestData.Original("0002", "4000.00"));
+            var import = await bank.Statements.StageApprovedAsync("second-bank-import", BankStatementTestData.Original("0002", "4000.00"));
             var bankPreview = await bank.PreviewAsync(import["importId"].AsInt64);
             receiptId = (await bank.ConfirmAsync(bankPreview, "second-bank-confirm", BankReceiptTestData.Observation("0002", 4000m)))["receiptId"].AsInt64;
         }

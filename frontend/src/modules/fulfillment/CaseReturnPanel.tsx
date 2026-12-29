@@ -11,6 +11,7 @@ import { createReturnGateway, prepareReturn, returnConditions, type ReturnLine, 
 import styles from '../administration/access.module.css';
 import { formatDateTime } from '@/lib/format';
 import { recordNumber } from '@/lib/document-numbers';
+import { MoreText } from "@/components/workspace-kit/more-text";
 
 export function CaseReturnPanel({ actorId, owner, canReceive, canInspect, resolutionOptions, canReadInvoice = false, fresh, locked, current, freshCurrent, journal, onSettled, onDenied, onBusyChange }: {
   actorId: string; owner: AfterSalesCase; canReceive: boolean; canInspect: boolean; resolutionOptions: readonly ResolutionAction[]; canReadInvoice?: boolean; fresh: boolean; locked: boolean; current: () => boolean; freshCurrent: () => boolean; journal: OperationJournal;
@@ -30,7 +31,7 @@ export function CaseReturnPanel({ actorId, owner, canReceive, canInspect, resolu
   }
   const product = (receiptId: string, skuId: string) => owner.source.lines.find(item => item.receiptId === receiptId && item.skuId === skuId)!;
   return <section className={styles.state} aria-label="Penerimaan retur"><h3>Barang kembali dan karantina</h3>
-    <p>Catat barang yang benar-benar tiba di gudang pengiriman semula. Setiap penerimaan tetap dalam karantina untuk pemeriksaan dan penyelesaian berikutnya.</p>
+    <MoreText>Catat barang yang benar-benar tiba di gudang pengiriman semula. Setiap penerimaan tetap dalam karantina untuk pemeriksaan dan penyelesaian berikutnya.</MoreText>
     {canReceive && !fresh && <p role="status">Verifikasi dua langkah terbaru diperlukan untuk mencatat retur. <Link href="/identity/account?operation=case.manage&returnPath=%2Ffulfillment%2Fcases">Verifikasi dua langkah untuk penerimaan retur</Link></p>}
     {error !== null && <p role="alert">{error instanceof AccessFailure && error.code === 'invalid_returned_stock' ? 'Isi jumlah barang yang tiba, kondisi terlihat dan catatan penerimaan. Jumlah tidak boleh melebihi sisa izin retur.' : accessMessage(error)}</p>}{busy && <p role="status">Memeriksa penerimaan retur…</p>}
     <button className={styles.secondary} disabled={disabled} onClick={() => void work(async () => { const value = await gateway.read(actorId, owner); if (active()) { setView(value); setPreview(false); setConfirm(null); } })}>Perbarui riwayat retur</button>
@@ -43,7 +44,7 @@ export function CaseReturnPanel({ actorId, owner, canReceive, canInspect, resolu
     {canReceive && preview && view && !confirm && view.limits.some(item => BigInt(item.receivedBaseUnits) < BigInt(item.authorizedBaseUnits)) && <form onSubmit={event => { event.preventDefault(); if (!canAct) return;
       try { const lines = view.limits.flatMap(item => { const key = item.receiptId + ':' + item.skuId; return quantities[key] ? [{ receiptId: item.receiptId, skuId: item.skuId, receivedBaseUnits: quantities[key], observedCondition: conditions[key] ?? 'uninspected' }] : []; });
         setConfirm(prepareReturn(actorId, owner, view, lines, publicNote.trim(), reason.trim())); setConsent(false); setError(null); } catch (failure) { setError(failure); }
-    }}><p>Isi satuan dasar yang tiba pada penerimaan ini. Barang yang belum tiba dapat dicatat pada penerimaan berikutnya.</p>
+    }}><MoreText>Isi satuan dasar yang tiba pada penerimaan ini. Barang yang belum tiba dapat dicatat pada penerimaan berikutnya.</MoreText>
       {view.limits.filter(item => BigInt(item.receivedBaseUnits) < BigInt(item.authorizedBaseUnits)).map(item => { const key = item.receiptId + ':' + item.skuId, original = product(item.receiptId, item.skuId); return <fieldset key={key} disabled={disabled} style={{ minWidth: 0 }}><legend>{original.productName} · Gudang asal {item.warehouseId}</legend>
         <label>Jumlah tiba — {original.productName} ({original.baseUnitCode})<input inputMode="numeric" pattern="[1-9][0-9]*" maxLength={19} value={quantities[key] ?? ''} onChange={event => setQuantities(values => ({ ...values, [key]: event.target.value }))} /></label>
         <label>Kondisi terlihat — {original.productName}<select value={conditions[key] ?? 'uninspected'} onChange={event => setConditions(values => ({ ...values, [key]: event.target.value as ReturnLine['observedCondition'] }))}>{Object.entries(returnConditions).map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></label></fieldset>; })}

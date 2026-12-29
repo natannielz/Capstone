@@ -19,10 +19,11 @@ exports.onExecutePostLogin = async (event, api) => {
       typeof policyVersion !== "string" || !/^[A-Za-z0-9._-]{1,40}$/.test(policyVersion) ||
       event.user?.email_verified !== true || typeof api.transaction?.setMetadata !== "function") return deny();
   const methods = Array.isArray(event.authentication?.methods) ? event.authentication.methods : [];
-  api.transaction.setMetadata("unitTokoOtpV1", {
+  // Auth0 accepts only primitive metadata values.
+  api.transaction.setMetadata("unitTokoOtpV1", JSON.stringify({
     challenge, requestedAt: Date.now(), policyVersion,
     priorMethods: methods.filter(method => method.name === "mfa").map(method => `${method.name}|${method.type}|${method.timestamp}`),
-  });
+  }));
   const factors = Array.isArray(event.user?.enrolledFactors) ? event.user.enrolledFactors : [];
   if (factors.some(factor => factor.type === "otp")) api.authentication.challengeWith({ type: "otp" });
   else api.authentication.enrollWith({ type: "otp" });

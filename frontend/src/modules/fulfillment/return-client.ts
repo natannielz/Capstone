@@ -26,6 +26,9 @@ const view = z.object({ caseId: id, invoiceId: id, revision: count, binding: z.s
     return value.hasEarlier || value.limits.every(item => (totals.get(item.receiptId + ':' + item.skuId) ?? BigInt(0)) === BigInt(item.receivedBaseUnits));
   });
 const result = z.object({ returnId: id, caseId: id, invoiceId: id, revision: id, receivedAt: timestamp, state: z.literal('quarantined'), operation: z.literal('fulfillment.case.return_receive') }).strict();
+// An earlier page: receipts counted down by receipt number from just below the one asked for, so the oldest shown tells whether more remain.
+const earlierPage = z.object({ items: z.array(receipt).max(25), hasMore: z.boolean() }).strict().refine(page => new Set(page.items.map(row => row.id)).size === page.items.length &&
+  page.items.every((row, index) => index === 0 || BigInt(row.revision) === BigInt(page.items[index - 1].revision) - BigInt(1)) && page.hasMore === (page.items.length > 0 && BigInt(page.items[page.items.length - 1].revision) > BigInt(1)));
 export type ReturnView = z.infer<typeof view>;
 export type ReturnLine = z.infer<typeof line>;
 export type ReturnReceipt = z.infer<typeof receipt>;
@@ -63,6 +66,12 @@ export function createReturnGateway(client: ReturnType<typeof createUnitTokoClie
     async read(actorId: string, owner: AfterSalesCase, preview = false) {
       const options = { body: { purpose: 'after-sales-return' }, params: { path: { id: priceId(owner.id) }, header: { ...headers(actorId), 'If-Match': '"2"' } } };
       return parseReturnView(data(preview ? await client.POST('/api/v1/fulfillment/cases/{id}/returns/preview/query', options) : await client.POST('/api/v1/fulfillment/cases/{id}/returns/query', options)), owner);
+    },
+    async earlier(actorId: string, owner: AfterSalesCase, beforeRevision: string) {
+      const asked = priceId(beforeRevision), page = parse(earlierPage, data(await client.POST('/api/v1/fulfillment/cases/{id}/returns/earlier/query', {
+        body: { purpose: 'after-sales-return-earlier', beforeRevision: asked }, params: { path: { id: priceId(owner.id) }, header: headers(actorId) } })));
+      if (page.items.length && BigInt(page.items[0].revision) !== BigInt(asked) - BigInt(1)) return invalid();
+      return { items: page.items.map(row => parseReturnReceipt(row, owner)), hasMore: page.hasMore };
     },
     async receive(command: ReturnType<typeof prepareReturn>, key: string, current: () => boolean) {
       if (returnOwner(key) !== command.caseId) return invalid(); if (!current()) throw new RequestNotSentError(409, 'case_view_stale');

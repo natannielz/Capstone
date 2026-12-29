@@ -27,6 +27,7 @@ import { StateView } from '@/components/workspace-kit/state-view';
 import { Badge } from '@/components/workspace-kit/badge';
 import { DataList } from '@/components/workspace-kit/data-list';
 import { Facts } from '@/components/workspace-kit/facts';
+import { MoreText } from "@/components/workspace-kit/more-text";
 
 type Account = { actorId: string; actions: readonly string[]; session: IdentitySession; observedAt: number };
 type DraftLine = { choice: ProcurementPackage; quantity: string; specification: string };
@@ -215,7 +216,7 @@ function RequestDesk({ account, fresh, onDenied }: { account: Account; fresh: bo
           <fieldset disabled={commandLocked || submissionReview !== null}><Field id="pro-request-workspace-2" label="Jalur pengadaan"><select required value={route} onChange={event => { const next = event.target.value as ProcurementInput['route'] | ''; setRoute(next); setKind(next === '' || next === 'omi_regular' ? '' : 'purchase_request'); setExternalReference(replenishmentReference ?? ''); }}>
             <option value="">Pilih jalur pengadaan</option>{Object.entries(routes).map(([value, label]) => <option value={value} key={value}>{label}</option>)}</select></Field>
             {route === 'omi_regular' ? <><Field id="pro-request-workspace-3" label="Jenis kebutuhan"><select required value={kind} onChange={event => { const next = event.target.value as ProcurementInput['kind'] | ''; setKind(next); setExternalReference(next === 'incoming_notice' ? '' : replenishmentReference ?? ''); }}><option value="">Pilih jenis kebutuhan OMI</option><option value="stock_need">Kebutuhan stok</option><option value="incoming_notice">Pemberitahuan barang masuk</option></select></Field>
-              <p className={styles.help}>Kebutuhan stok mencatat kebutuhan internal. Pemberitahuan barang masuk mencatat referensi pemberitahuan OMI yang telah diterima.</p></> : route !== '' && <p>Jenis kebutuhan: Permintaan pembelian</p>}
+              <MoreText className={styles.help}>Kebutuhan stok mencatat kebutuhan internal. Pemberitahuan barang masuk mencatat referensi pemberitahuan OMI yang telah diterima.</MoreText></> : route !== '' && <p>Jenis kebutuhan: Permintaan pembelian</p>}
             <Field id="pro-request-workspace-4" label="Tanggal kebutuhan"><input required type="date" min="0001-01-02" max="9999-12-31" value={businessDate} onChange={event => setBusinessDate(event.target.value)} /></Field>
             <Field id="pro-request-workspace-5" label={<>{kind === 'incoming_notice' ? 'Referensi pemberitahuan OMI' : 'Referensi pendukung (opsional)'}</>}><input required={kind === 'incoming_notice'} maxLength={128} value={externalReference} onChange={event => setExternalReference(event.target.value)} /></Field>
             <h3>Barang dan kemasan</h3>{draftLines.length === 0 && <p>Tambahkan kemasan dari katalog untuk lokasi ini.</p>}

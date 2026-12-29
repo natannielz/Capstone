@@ -8,6 +8,7 @@ import { mkdir, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { createRequire } from 'node:module';
 import next from 'next';
+import { arrivesAtSignIn } from './workspace-rehearsal.mjs';
 
 const chunks = []; for await (const chunk of process.stdin) chunks.push(chunk);
 const config = JSON.parse(Buffer.concat(chunks).toString('utf8'));
@@ -103,9 +104,8 @@ async function query(page, actorId, suffix, body, options = {}) {
 async function signIn(account, actorId, workspace = true) {
   await control(account); const context = await browser.newContext({ ignoreHTTPSErrors: true, viewport: { width: 1280, height: 960 }, locale: 'id-ID', timezoneId: 'Asia/Jakarta' });
   const page = await context.newPage(); page.setDefaultTimeout(20000); page.on('pageerror', error => failures.push(error.message)); page.on('dialog', dialog => dialog.accept());
-  await page.goto(origin.origin + route); await page.getByRole('heading', { name: /^(Masuk untuk melanjutkan|Sesi Anda perlu diperbarui)$/ }).waitFor();
-  await page.locator('section[aria-labelledby="workspace-access-state"]').getByRole('link', { name: /^Masuk( kembali)?$/ }).click(); await page.getByRole('button', { name: 'Lanjutkan ke layanan akun', exact: true }).click();
-  await page.waitForURL(origin.origin + route); if (workspace) await page.getByLabel('Referensi sumber stok', { exact: true }).waitFor();
+  await page.goto(origin.origin + route); await arrivesAtSignIn(page, route); await page.getByRole('button', { name: 'Lanjutkan ke layanan akun', exact: true }).click();
+  await page.waitForURL(origin.origin + route); if (workspace) await page.getByLabel('Sumber stok', { exact: true }).waitFor();
   const cookies = await context.cookies(origin.origin);
   for (const name of ['__Host-ut_session', '__Host-ut_csrf']) {
     const cookie = cookies.find(value => value.name === name); assert.ok(cookie); assert.equal(cookie.secure, true); assert.equal(cookie.httpOnly, true);
@@ -117,10 +117,23 @@ async function signIn(account, actorId, workspace = true) {
   const session = await page.evaluate(async () => (await fetch('/api/v1/identity/session', { credentials: 'same-origin', cache: 'no-store' })).json());
   assert.equal(session.authenticated, true); assert.equal(session.account.userId, actorId); return { context, page };
 }
+// J11 step 3 evidence: with UNITTOKO_J11_EVIDENCE set, the screen with its pickers is captured once at desktop and 390 px (test data only).
+const shotted = new Set();
+async function shotJ11(page, name) {
+  const folder = process.env.UNITTOKO_J11_EVIDENCE; if (!folder || shotted.has(name)) return; shotted.add(name);
+  const { mkdir: makeFolder } = await import("node:fs/promises"); await makeFolder(folder, { recursive: true });
+  await page.waitForLoadState("networkidle").catch(() => {}); await page.waitForFunction(() => !document.querySelector('[aria-busy="true"]')).catch(() => {});
+  for (const [suffix, width, height] of [["", 1280, 960], ["-390", 390, 844]]) {
+    await page.setViewportSize({ width, height }); await page.screenshot({ path: folder.replace(/[\\/]+$/, "") + "/" + name.replace(".png", suffix + ".png"), fullPage: true });
+  }
+  await page.setViewportSize({ width: 1280, height: 960 });
+}
 async function choosePool(page) {
-  const input = page.getByLabel('Referensi sumber stok', { exact: true }); assert.equal(await input.inputValue(), ''); await input.fill(config.poolId);
+  // The warehouse list holds the one test warehouse; the source is picked by its stored value, which the page never shows.
+  await page.getByLabel('Gudang dan kanal', { exact: true }).selectOption({ index: 1 });
+  const input = page.getByLabel('Sumber stok', { exact: true }); assert.equal(await input.inputValue(), ''); await input.selectOption(config.poolId);
   await page.getByRole('button', { name: 'Periksa sumber', exact: true }).click(); await page.getByRole('heading', { name: 'Riwayat aktivasi', exact: true }).waitFor();
-  await page.getByRole('button', { name: 'Muat ulang riwayat', exact: true }).waitFor();
+  await page.getByRole('button', { name: 'Muat ulang riwayat', exact: true }).waitFor(); await shotJ11(page, 'step3-stock-activation.png');
 }
 async function fillHandoff(page, prefix) {
   const fields = page.locator('fieldset').filter({ has: page.locator('#' + prefix + '-empty') });
@@ -216,7 +229,7 @@ try {
     const changed = await query(maker.page, config.makerId, suffix, { ...body, reason: 'Changed original-key reason' }, { headers }); assert.equal(changed.status, 409); assert.equal(changed.body.code, 'idempotency_key_reused');
     assert.deepEqual(await pending(maker.page), entries); const afterReplay = await control('state'); assert.equal(afterReplay.durableSha256, committed.durableSha256);
     const repeated = successfulWrites()[1]; assert.equal(repeated.key, original.key); assert.equal(repeated.rawBody, original.rawBody); assert.equal(repeated.bodyHash, original.bodyHash);
-    await maker.page.reload(); await maker.page.getByLabel('Referensi sumber semula', { exact: true }).fill(config.poolId);
+    await maker.page.reload(); await maker.page.getByLabel('Gudang dan kanal semula', { exact: true }).selectOption({ index: 1 }); await maker.page.getByLabel('Sumber stok semula', { exact: true }).selectOption(config.poolId);
     await maker.page.getByRole('button', { name: 'Periksa hasil', exact: true }).click(); await maker.page.getByText('Permintaan telah tersimpan', { exact: false }).waitFor();
     assert.equal((await pending(maker.page)).length, 0); assert.equal(successfulWrites().length, 2); assert.equal(await maker.page.getByRole('button', { name: 'Selesaikan dan tutup', exact: true }).count(), 0);
     const own = await query(maker.page, config.makerId, '/activation-proposals/' + proposalId + '/review/query',
@@ -230,7 +243,7 @@ try {
       { purpose: 'inventory-source-activation-review', physicalPoolId: config.poolId, action: 'approve', handoff }); assert.equal(denied.status, 403);
     assert.ok(denied.body.code.includes('person') || denied.body.code.includes('independent'), denied.body.code);
     await control('distinct-people'); const state = await control('state'); assert.deepEqual([state.proposalCount, state.decisionCount, state.activationCount, state.poolActive], [1, 0, 0, false]);
-    await reviewer.page.getByLabel('Referensi pengajuan', { exact: true }).fill(proposalId); await fillHandoff(reviewer.page, 'checker');
+    await reviewer.page.getByLabel('Pengajuan yang ditinjau', { exact: true }).selectOption(proposalId); await fillHandoff(reviewer.page, 'checker');
     const response = reviewer.page.waitForResponse(value => value.url() === origin.origin + apiPath + '/activation-proposals/' + proposalId + '/review/query');
     await reviewer.page.getByRole('button', { name: 'Periksa pengajuan dan serah terima', exact: true }).click(); const actual = await response; assert.equal(actual.status(), 200);
     const result = await actual.json(); privateFieldsAbsent(result); assert.equal(result.proposalId, proposalId); assert.equal(result.physicalPoolId, config.poolId); assert.equal(result.action, 'approve');

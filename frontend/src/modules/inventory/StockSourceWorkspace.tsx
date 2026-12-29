@@ -24,6 +24,7 @@ import { DataList } from "@/components/workspace-kit/data-list";
 import { Badge } from "@/components/workspace-kit/badge";
 import { Tabs } from "@/components/workspace-kit/tabs";
 import { Facts } from "@/components/workspace-kit/facts";
+import { MoreText } from "@/components/workspace-kit/more-text";
 
 const path = "/inventory/sources";
 const factorHref = "/identity/account?operation=stock.source.approve&returnPath=" + encodeURIComponent(path);
@@ -127,7 +128,7 @@ function SourceDesk({ loaded, onRefresh }: { loaded: Loaded; onRefresh: () => Pr
         <p className={common.help}>Setelah kembali, pilih dan periksa pengajuan lagi. Referensi permintaan yang belum selesai tetap disimpan.</p></div>}
     </Section>
     <aside className={styles.notice}><strong>Persetujuan menyimpan pengaturan dalam keadaan belum aktif.</strong>
-      <p>Saldo, jumlah tersedia, dan pemesanan barang belum berubah. Aktivasi memerlukan tahap kesiapan persediaan berikutnya.</p></aside>
+      <MoreText>Saldo, jumlah tersedia, dan pemesanan barang belum berubah. Aktivasi memerlukan tahap kesiapan persediaan berikutnya.</MoreText></aside>
     {state.sending && <p role="status">Menyimpan permintaan… Tunggu hasil sebelum melanjutkan.</p>}
     {state.error !== null && <StateView kind="error" title={message(state.error)}
       message={state.attempt ? "Isian asli masih tersimpan pada tab ini. Pemeriksaan ulang memakai referensi permintaan yang sama." : undefined}

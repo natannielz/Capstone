@@ -13,7 +13,7 @@ public sealed class BankTransactionClaimMigrationTests(MongoFixture fixture)
 {
     [Fact(Skip = Retired.HistoricalUpgrade)]
     public async Task Backfill_proves_every_original_receipt_and_reimport_without_reposting_or_rewriting_history() {
-        await using var data = await TwoCreditsAsync(fixture); var overlap = (await data.Statements.StageAsync("migration-overlap"))["importId"].AsInt64;
+        await using var data = await TwoCreditsAsync(fixture); var overlap = (await data.Statements.StageApprovedAsync("migration-overlap"))["importId"].AsInt64;
         await data.ConfirmAsync(await data.PreviewAsync(overlap), "migration-overlap-confirm");
         var expected = new BsonArray(await data.Rows(C.Collection).Find(new BsonDocument()).Sort(new BsonDocument("_id", 1)).ToListAsync());
         var before = await data.StateAsync(); var money = await BankTransactionClaimTests.MoneyAsync(data); var db = data.Statements.Accounts.Catalog.Database;
@@ -77,7 +77,7 @@ public sealed class BankTransactionClaimMigrationTests(MongoFixture fixture)
         var data = await BankReceiptTestData.CreateAsync(fixture);
         try {
             await data.ConfirmAsync(await data.PreviewAsync(), "migration-original");
-            var next = (await data.Statements.StageAsync("migration-second", BankStatementTestData.Original("0002")))["importId"].AsInt64;
+            var next = (await data.Statements.StageApprovedAsync("migration-second", BankStatementTestData.Original("0002")))["importId"].AsInt64;
             await data.ConfirmAsync(await data.PreviewAsync(next), "migration-second-confirm", BankReceiptTestData.Observation("0002")); return data;
         } catch { await data.DisposeAsync(); throw; }
     }

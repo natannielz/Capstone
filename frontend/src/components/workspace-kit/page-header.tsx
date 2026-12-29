@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import { MoreText } from "@/components/workspace-kit/more-text";
 
 /**
  * The one page header (ui-standard §4): optional breadcrumb, the page's only h1 with an optional badge (`meta`), a one-line
@@ -15,7 +16,7 @@ export function PageHeader({ title, description, primaryAction, secondaryAction,
     <div className="page-header-row">
       <div className="page-header-text">
         <div className="page-header-title"><h1>{title}</h1>{meta}</div>
-        {description && <p className="page-header-description">{description}</p>}
+        {typeof description === "string" ? <MoreText className="page-header-description">{description}</MoreText> : description && <p className="page-header-description">{description}</p>}
       </div>
       {actions && <div className="page-header-actions ui-actions">{secondaryAction}{primaryAction}</div>}
     </div>

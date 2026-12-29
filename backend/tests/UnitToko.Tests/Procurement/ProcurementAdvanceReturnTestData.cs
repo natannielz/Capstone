@@ -79,7 +79,7 @@ internal sealed class ProcurementAdvanceReturnTestData(ProcurementSupplierPayabl
         var original = Encoding.UTF8.GetBytes(string.Join(',', BankStatementParser.Fields) + "\r\n" + reference + "," +
             day.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture) + ",C," + new Money(amount) +
             ",Synthetic supplier," + reference + ",0000123456789,IDR\r\n");
-        var import = await bank.Statements.StageAsync(reference + "-import", original, "synthetic-" + reference + ".csv");
+        var import = await bank.Statements.StageApprovedAsync(reference + "-import", original, "synthetic-" + reference + ".csv");
         var preview = await bank.PreviewAsync(import["importId"].AsInt64);
         return await bank.ConfirmAsync(preview, reference + "-confirmed", BankReceiptTestData.Observation(reference, amount) with { BookedDate = day });
     }

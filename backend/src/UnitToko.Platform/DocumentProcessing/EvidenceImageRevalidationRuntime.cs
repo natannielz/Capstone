@@ -30,7 +30,7 @@ public sealed class EvidenceImageRevalidationRuntime
         IdAllocator ids, IClock clock, EvidenceImageRevalidationOptions options)
     {
         ArgumentNullException.ThrowIfNull(options);
-        if (!OperatingSystem.IsWindows() || options.TrustedOperatorSids is null || options.Decoder is null ||
+        if (!(OperatingSystem.IsWindows() || OperatingSystem.IsLinux()) || options.TrustedOperatorSids is null || options.Decoder is null ||
             options.Scanner is null || options.Limits is null || options.Scanner.MaximumBytes != options.Limits.MaximumBytes ||
             string.IsNullOrWhiteSpace(options.HostAcceptanceReference) || options.HostAcceptanceReference.Length > 256 ||
             options.HostAcceptanceReference.Any(char.IsControl) || string.IsNullOrWhiteSpace(options.ConsumerId) ||

@@ -39,7 +39,7 @@ public static class Permissions
     public const string InvoiceRead = "invoice.read", InvoiceIssue = "invoice.issue", PaymentEvidence = "payment.evidence", PaymentRecord = "payment.record", PaymentAllocate = "payment.allocate", PaymentVerify = "payment.verify";
     public const string ReceivingAccountRead = "receiving.account.read", ReceivingAccountDetailsRead = "receiving.account.details.read", ReceivingAccountPropose = "receiving.account.propose", ReceivingAccountVerify = "receiving.account.verify", ReceivingAccountApprove = "receiving.account.approve";
     public const string BankReceiptRead = "bank.receipt.read", BankReceiptConfirm = "bank.receipt.confirm";
-    public const string BankStatementRead = "bank.statement.read", BankStatementStage = "bank.statement.stage";
+    public const string BankStatementRead = "bank.statement.read", BankStatementStage = "bank.statement.stage", BankStatementApprove = "bank.statement.approve";
     public const string PaymentReviewRead = "payment.review.read", PaymentReviewCorrect = "payment.review.correct", PaymentReviewManual = "payment.review.manual", PaymentReviewManage = "payment.review.manage";
     public const string CreditRequest = "credit.request", CreditApprove = "credit.approve", RefundRequest = "refund.request", RefundApprove = "refund.approve", DisbursementRecord = "disbursement.record", DisbursementVerify = "disbursement.verify";
     public const string FundingRead = "funding.read", FundingRequest = "funding.request", FundingApprove = "funding.approve", ExpenseRequest = "expense.request", ExpenseApprove = "expense.approve";
@@ -112,7 +112,7 @@ public static class Permissions
         Add(ReceivingAccountRead, Operations); Add(ReceivingAccountDetailsRead, Operations); Add(ReceivingAccountPropose, Operations);
         Add(ReceivingAccountVerify, Operations, true); Add(ReceivingAccountApprove, Operations, true);
         Add(BankReceiptRead, Operations); Add(BankReceiptConfirm, Operations, true);
-        Add(BankStatementRead, Operations); Add(BankStatementStage, Operations, true);
+        Add(BankStatementRead, Operations); Add(BankStatementStage, Operations, true); Add(BankStatementApprove, Operations, true);
         Add(PaymentReviewRead, Operations);
         Add(PaymentReviewCorrect, Operations, true);
         Add(PaymentReviewManual, Operations, true);

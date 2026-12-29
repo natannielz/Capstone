@@ -12,6 +12,7 @@ import { createInspectionGateway, prepareInspection, inspectionIdentities, inspe
 import styles from '../administration/access.module.css';
 import { formatDateTime } from '@/lib/format';
 import { recordNumber } from '@/lib/document-numbers';
+import { MoreText } from "@/components/workspace-kit/more-text";
 
 export function CaseInspectionPanel({ actorId, owner, returnId, canInspect, resolutionOptions, canReadInvoice = false, fresh, locked, current, freshCurrent, journal, onSettled, onDenied, onBusyChange }: {
   actorId: string; owner: AfterSalesCase; returnId: string; canInspect: boolean; resolutionOptions: readonly ResolutionAction[]; canReadInvoice?: boolean; fresh: boolean; locked: boolean; current: () => boolean; freshCurrent: () => boolean; journal: OperationJournal;
@@ -33,7 +34,7 @@ export function CaseInspectionPanel({ actorId, owner, returnId, canInspect, reso
     finally { pending.current = false; onBusyChange(false); onSettled(); if (alive.current) setBusy(false); }
   }
   return <section aria-label={'Pemeriksaan retur ' + recordNumber('return', returnId)}><h4>Pemeriksaan penerimaan {recordNumber('return', returnId)}</h4>
-    <p>Pemeriksa membandingkan barang yang tiba dengan produk pada invoice dan mencatat kondisi fisiknya. Barang tetap dalam karantina setelah pemeriksaan.</p>
+    <MoreText>Pemeriksa membandingkan barang yang tiba dengan produk pada invoice dan mencatat kondisi fisiknya. Barang tetap dalam karantina setelah pemeriksaan.</MoreText>
     {canInspect && !fresh && <p role="status">Verifikasi dua langkah terbaru diperlukan. <Link href="/identity/account?operation=case.manage&returnPath=%2Ffulfillment%2Fcases">Verifikasi dua langkah untuk pemeriksaan retur</Link></p>}
     {error !== null && <p role="alert">{error instanceof AccessFailure && error.code === 'invalid_return_inspection' ? 'Periksa seluruh barang pada penerimaan ini, pilih identitas dan kondisi, lalu isi catatan.' : accessMessage(error)}</p>}{busy && <p role="status">Memeriksa hasil pemeriksaan retur…</p>}
     <button className={styles.secondary} disabled={disabled} onClick={() => void work(async () => { const value = await gateway.read(actorId, owner, returnId); if (active()) { setView(value); setPreview(false); setConfirm(null); } })}>Lihat hasil pemeriksaan {recordNumber('return', returnId)}</button>
@@ -47,7 +48,7 @@ export function CaseInspectionPanel({ actorId, owner, returnId, canInspect, reso
       try { setConfirm(prepareInspection(actorId, owner, view, view.receipt.lines.map(line => { const value = valueFor(line.receiptId + ':' + line.skuId); return { receiptId: line.receiptId, skuId: line.skuId,
         inspectedBaseUnits: line.receivedBaseUnits, identity: value.identity, condition: value.condition as InspectionLine['condition'], observedIdentity: value.observedIdentity.trim(), observedLotLabel: value.observedLotLabel.trim() || null }; }), publicNote.trim(), reason.trim())); setConsent(false); setError(null); }
       catch (failure) { setError(failure); }
-    }}><p>Periksa jumlah satuan dasar pada penerimaan ini. Kondisi campuran dan identitas yang belum pasti tetap memerlukan penanganan sebelum keputusan stok berikutnya.</p>
+    }}><MoreText>Periksa jumlah satuan dasar pada penerimaan ini. Kondisi campuran dan identitas yang belum pasti tetap memerlukan penanganan sebelum keputusan stok berikutnya.</MoreText>
       {view.receipt.lines.map(line => { const key = line.receiptId + ':' + line.skuId, item = product(line.receiptId, line.skuId), value = valueFor(key); return <fieldset key={key} disabled={disabled} style={{ minWidth: 0 }}><legend>{item.productName} · {item.skuCode}</legend>
         <p>{line.receivedBaseUnits} {item.baseUnitCode} diterima. Kemasan pada invoice: {item.packageLabel}, {item.baseUnitsPerPackage} {item.baseUnitCode} per kemasan.</p>
         <label>Identitas barang — {item.productName}<select value={value.identity} onChange={event => change(key, { identity: event.target.value as InspectionLine['identity'] })}>{Object.entries(inspectionIdentities).map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></label>

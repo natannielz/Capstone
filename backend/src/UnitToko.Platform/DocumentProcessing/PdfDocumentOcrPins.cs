@@ -1,10 +1,8 @@
 using System.Security.Cryptography;
-using System.Runtime.Versioning;
 
 namespace UnitToko.Platform.DocumentProcessing;
 
 /// <summary>Retain both configured runtimes across all pages; bounded traversal/hash work observes the captured deadline.</summary>
-[SupportedOSPlatform("windows")]
 internal sealed class PdfDocumentOcrPins : IAsyncDisposable
 {
     private readonly List<FileStream> files = [];
@@ -14,27 +12,26 @@ internal sealed class PdfDocumentOcrPins : IAsyncDisposable
         try
         {
             checkpoint();
-            if (ocr.Files.Count is < 5 or > 256 || ocr.Files.Select(pin => pin.Path).Distinct(StringComparer.OrdinalIgnoreCase).Count() != ocr.Files.Count ||
+            if (ocr.Files.Count is < 5 or > 256 || ocr.Files.Select(pin => pin.Path).Distinct(BoundedProcess.PinPaths).Count() != ocr.Files.Count ||
                 ocr.PythonExecutable != raster.PythonExecutable || ocr.PillowRoot != raster.PillowRoot ||
                 !WindowsPdfRaster.RuntimeFiles(raster, checkpoint).SetEquals(raster.Files.Select(pin => pin.Path))) throw new InvalidDataException();
-            var expected = new HashSet<string>(StringComparer.OrdinalIgnoreCase) { ocr.PythonExecutable, ocr.HelperPath,
-                Path.Combine(Path.GetDirectoryName(ocr.PythonExecutable)!, "python312.dll"), Path.Combine(Path.GetDirectoryName(ocr.PythonExecutable)!, "python3.dll"),
-                Path.Combine(Path.GetDirectoryName(ocr.PythonExecutable)!, "vcruntime140.dll"), Path.Combine(Path.GetDirectoryName(ocr.PythonExecutable)!, "vcruntime140_1.dll"),
+            var expected = new HashSet<string>(BoundedProcess.PinPaths) { ocr.PythonExecutable, ocr.HelperPath,
                 Path.Combine(ocr.ModelRoot, "eng.traineddata"), Path.Combine(ocr.ModelRoot, "ind.traineddata") };
+            if (OperatingSystem.IsWindows()) foreach (var name in new[] { "python312.dll", "python3.dll", "vcruntime140.dll", "vcruntime140_1.dll" }) expected.Add(Path.Combine(Path.GetDirectoryName(ocr.PythonExecutable)!, name));
             var entries = 0;
-            foreach (var root in new[] { Path.Combine(ocr.PackageRoot, "tesserocr"), Path.Combine(ocr.PillowRoot, "PIL") })
+            foreach (var root in WindowsLocalOcrEngine.CodeRoots(ocr))
             {
                 Local(root); var pending = new Stack<string>(); pending.Push(root);
                 while (pending.TryPop(out var directory)) foreach (var entry in Directory.EnumerateFileSystemEntries(directory))
                 {
                     checkpoint(); if (++entries > 1024) throw new InvalidDataException(); Local(entry);
                     if (Directory.Exists(entry)) pending.Push(entry);
-                    else if (Path.GetExtension(entry) is ".py" or ".pyc" or ".pyd" or ".dll") expected.Add(entry);
+                    else if (WindowsLocalOcrEngine.IsLibraryCode(entry)) expected.Add(entry);
                     if (expected.Count > 256) throw new InvalidDataException();
                 }
             }
             if (!expected.SetEquals(ocr.Files.Select(pin => pin.Path))) throw new InvalidDataException();
-            var pins = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+            var pins = new Dictionary<string, string>(BoundedProcess.PinPaths);
             foreach (var pin in raster.Files.Concat(ocr.Files.Select(pin => new PdfRasterFilePin(pin.Path, pin.Sha256))))
             {
                 checkpoint();

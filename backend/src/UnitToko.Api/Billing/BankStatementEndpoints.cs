@@ -32,7 +32,11 @@ public sealed record StatementParsedDto(string SourceSha256,StatementRowDto[] Ro
 public sealed record StatementPreviewResultDto(string Binding,StatementParsedDto Preview);
 public sealed record StatementSummaryDto(LongId ImportId,LongId ProfileId,string ProfileName,LongId AccountId,LongId AccountVersionId,string MaskedAccount,string Filename,int RowCount,int IssueCount,Money Credits,Money Debits,LongId ActorId,DateTimeOffset RecordedAt,string State);
 public sealed record StatementImportsDto(StatementSummaryDto[] Items,bool HasMore);
-public sealed record StatementDetailDto(LongId ImportId,StatementProfileDto Profile,StatementAccountDto Account,string Filename,string SourceReference,string Reason,LongId ActorId,DateTimeOffset RecordedAt,StatementParsedDto Preview,string State);
+public sealed record StatementDecisionDto(LongId ActorId,DateTimeOffset RecordedAt,string Reason);
+public sealed record StatementDetailDto(LongId ImportId,StatementProfileDto Profile,StatementAccountDto Account,string Filename,string SourceReference,string Reason,LongId ActorId,DateTimeOffset RecordedAt,StatementParsedDto Preview,string State,StatementDecisionDto? Decision);
+[JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
+public sealed record StatementDecideDto([property:JsonRequired] string Decision,[property:JsonRequired] string Reason);
+public sealed record StatementDecisionResultDto(LongId ImportId,string Operation,string Decision,DateTimeOffset RecordedAt);
 public sealed record StatementResultDto(LongId ImportId,string Operation,int RowCount,DateTimeOffset RecordedAt);
 public sealed record StatementRecoveryDto(string Status,StatementResultDto? Result);
 
@@ -89,8 +93,15 @@ public static class BankStatementEndpoints
         }).WithName("StageBankStatement");
         group.MapPost("/imports/{id}/query",async(string id,ReceivingAccountReadDto request,HttpContext http,BankStatementService service,CancellationToken ct)=>{
             Read(request.Purpose,http); var row=await service.ReadAsync(http.Features.Get<ResolvedActor>()!.Actor,LongId.Parse(id).Value,ct);
-            return TypedResults.Ok(new StatementDetailDto(new(row["_id"].AsInt64),Profile(row["profile"]),Account(row["account"]),row["filename"].AsString,row["sourceReference"].AsString,row["reason"].AsString,new(row["actorId"].AsInt64),Date(row["recordedAt"]),Parsed(row["preview"]),"staged"));
+            return TypedResults.Ok(new StatementDetailDto(new(row["_id"].AsInt64),Profile(row["profile"]),Account(row["account"]),row["filename"].AsString,row["sourceReference"].AsString,row["reason"].AsString,new(row["actorId"].AsInt64),Date(row["recordedAt"]),Parsed(row["preview"]),row["state"].AsString,
+                row["decision"].IsBsonNull?null:new StatementDecisionDto(new(row["decision"]["actorId"].AsInt64),Date(row["decision"]["recordedAt"]),row["decision"]["reason"].AsString)));
         }).WithName("ReadBankStatementImport");
+        group.MapPost("/imports/{id}/decisions",async(string id,StatementDecideDto request,HttpContext http,BankStatementService service,[FromHeader(Name="If-Match")]string expected,[FromHeader(Name="Idempotency-Key")]string key,CancellationToken ct)=>{
+            Private(http); var decision=request.Decision switch { "approve"=>BankStatementDecision.Approve, "reject"=>BankStatementDecision.Reject, _=>throw BankStatementParser.Invalid() };
+            var row=await service.DecideAsync(http.Features.Get<ResolvedActor>()!.Actor,LongId.Parse(id).Value,AccessRequestMetadata.ExpectedVersion(http.Request),decision,
+                new(AccessRequestMetadata.IdempotencyKey(http.Request),request.Reason,http.TraceIdentifier),ct);
+            return TypedResults.Ok(new StatementDecisionResultDto(new(row["importId"].AsInt64),row["operation"].AsString,row["decision"].AsString,Date(row["recordedAt"])));
+        }).WithName("DecideBankStatementImport");
         group.MapPost("/imports/{id}/original/query",async(string id,ReceivingAccountReadDto request,HttpContext http,BankStatementService service,CancellationToken ct)=>{
             Read(request.Purpose,http); if(http.Request.Headers.ContainsKey("Range")) throw BankStatementParser.Invalid(); var selected=LongId.Parse(id);
             var bytes=await service.ReadOriginalAsync(http.Features.Get<ResolvedActor>()!.Actor,selected.Value,ct);

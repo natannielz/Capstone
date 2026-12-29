@@ -7,6 +7,7 @@ import { createRequire } from "node:module";
 import next from "next";
 import { mkdirSync } from "node:fs";
 import { resolve } from "node:path";
+import { arrivesAtSignIn } from './workspace-rehearsal.mjs';
 
 const chunks = [];
 for await (const chunk of process.stdin) chunks.push(chunk);
@@ -93,16 +94,31 @@ async function control(action) {
 }
 async function signin(page, expectedActor) {
   await page.goto(origin.origin + path);
-  await page.getByRole("heading", { name: /^(Masuk untuk melanjutkan|Sesi Anda perlu diperbarui)$/ }).waitFor();
-  await page.locator('section[aria-labelledby="workspace-access-state"]').getByRole("link", { name: /^Masuk( kembali)?$/ }).click();
+  await arrivesAtSignIn(page, path);
   await page.getByRole("button", { name: "Lanjutkan ke layanan akun", exact: true }).click();
-  await page.waitForURL(origin.origin + path); await page.getByLabel("Referensi alokasi", { exact: true }).waitFor();
+  await page.waitForURL(origin.origin + path); await page.getByLabel("Sumber stok", { exact: true }).waitFor();
   const identity = await page.evaluate(async () => (await fetch("/api/v1/identity/session")).json());
   assert.equal(identity.account.userId, expectedActor);
 }
+// The warehouse list holds the one test warehouse; the source is picked by its stored value, which the page never shows.
+async function pickSource(page, suffix = "") {
+  await page.getByLabel("Gudang dan kanal" + suffix, { exact: true }).selectOption({ index: 1 });
+  await page.getByLabel("Sumber stok" + suffix, { exact: true }).selectOption(config.poolId);
+}
+// J11 step 3 evidence: with UNITTOKO_J11_EVIDENCE set, the screen with its pickers is captured once at desktop and 390 px (test data only).
+const shotted = new Set();
+async function shotJ11(page, name) {
+  const folder = process.env.UNITTOKO_J11_EVIDENCE; if (!folder || shotted.has(name)) return; shotted.add(name);
+  const { mkdir: makeFolder } = await import("node:fs/promises"); await makeFolder(folder, { recursive: true });
+  await page.waitForLoadState("networkidle").catch(() => {}); await page.waitForFunction(() => !document.querySelector('[aria-busy="true"]')).catch(() => {});
+  for (const [suffix, width, height] of [["", 1280, 960], ["-390", 390, 844]]) {
+    await page.setViewportSize({ width, height }); await page.screenshot({ path: folder.replace(/[\\/]+$/, "") + "/" + name.replace(".png", suffix + ".png"), fullPage: true });
+  }
+  await page.setViewportSize({ width: 1280, height: 960 });
+}
 async function choose(page) {
-  await page.getByLabel("Referensi alokasi", { exact: true }).fill(config.poolId);
-  await page.getByRole("button", { name: "Muat alokasi", exact: true }).click();
+  await pickSource(page);
+  await page.getByRole("button", { name: "Muat alokasi", exact: true }).click(); await shotJ11(page, "step3-stock-suspension.png");
 }
 async function review(page, reason) {
   await choose(page); await page.getByRole("heading", { name: "Alokasi " + config.poolId, exact: true }).waitFor();
@@ -113,7 +129,7 @@ async function review(page, reason) {
   assert.equal(await form.evaluate(item => item.parentElement === document.activeElement), true);
   for (const channel of ["103", "104"]) assert.equal(await form.getByText("Kanal " + channel, { exact: true }).count(), 1);
   assert.equal(await page.getByRole("button", { name: "Konfirmasi penghentian", exact: true }).isDisabled(), true);
-  assert.equal(await page.getByLabel("Referensi alokasi", { exact: true }).isDisabled(), true);
+  assert.equal(await page.getByLabel("Sumber stok", { exact: true }).isDisabled(), true);
   const checkbox = form.getByRole("checkbox", { name: /Saya telah memeriksa alokasi/ });
   await checkbox.focus(); await checkbox.press("Space"); assert.equal(await checkbox.isChecked(), true);
   await page.keyboard.press("Tab");
@@ -177,7 +193,7 @@ try {
   await check("real MFA returns to the exact suspension task", async () => {
     await page.getByRole("link", { name: "Verifikasi untuk penghentian", exact: true }).click();
     await page.getByRole("button", { name: "Verifikasi dua langkah", exact: true }).click();
-    await page.waitForURL(origin.origin + path); await page.getByLabel("Referensi alokasi", { exact: true }).waitFor();
+    await page.waitForURL(origin.origin + path); await page.getByLabel("Sumber stok", { exact: true }).waitFor();
   });
   await check("frozen keyboard confirmation and command-only reload recover one lost committed response", async () => {
     await review(page, "Penghentian pertama");
@@ -192,9 +208,11 @@ try {
     assert.equal(writes.length, 1); assert.equal(writes[0].key, entries[0].key);
     assert.equal(await page.getByRole("button", { name: "Selesaikan dan tutup", exact: true }).count(), 0);
     const boundary = protectedResponses.length;
-    await page.reload(); await page.getByLabel("Referensi alokasi semula", { exact: true }).waitFor();
+    await page.reload(); await page.getByLabel("Sumber stok semula", { exact: true }).or(page.getByLabel("Referensi alokasi semula", { exact: true })).waitFor();
     assert.equal(await page.getByRole("button", { name: "Periksa hasil", exact: true }).isDisabled(), true);
-    await page.getByLabel("Referensi alokasi semula", { exact: true }).fill(config.poolId);
+    // An account without access to the source list types the number on the request; others pick the source by name.
+    const typed = page.getByLabel("Referensi alokasi semula", { exact: true });
+    if (await typed.count()) await typed.fill(config.poolId); else await pickSource(page, " semula");
     await page.getByRole("button", { name: "Periksa hasil", exact: true }).click();
     await page.getByText("Permintaan telah tersimpan", { exact: false }).waitFor();
     assert.equal((await pending(page)).length, 0); assert.equal(writes.length, 1);
@@ -248,7 +266,7 @@ try {
     await control("account");
     await page.getByRole("button", { name: "Muat ulang sesi dan akses", exact: true }).click();
     await page.getByRole("heading", { name: /^(Masuk untuk melanjutkan|Sesi Anda perlu diperbarui)$/ }).waitFor();
-    assert.equal(await page.getByLabel("Referensi alokasi", { exact: true }).count(), 0);
+    assert.equal(await page.getByLabel("Sumber stok", { exact: true }).count(), 0);
     const rejected = await page.evaluate(async () => ({
       identity: await (await fetch("/api/v1/identity/session")).json(),
       protectedStatus: (await fetch("/api/v1/access/current")).status,

@@ -10,7 +10,10 @@ internal static class PdfRasterProtocol
     internal const string Pipeline = "pdfium-static-gray-25over9-bounded-pages-v1";
     internal const string Wrapper = "5.13.0";
     internal const string Pdfium = "153.0.7999.0";
-    internal const string WheelSha256 = "47dcca2a8d507b5fd24f94c3c9d48fb379430f097bc20f01beff6c963ffbcedb";
+    // One pinned pypdfium2 5.13.0 wheel per OS; pdf_preprocess.py accepts exactly these two and selects by sys.platform.
+    internal const string WindowsWheelSha256 = "47dcca2a8d507b5fd24f94c3c9d48fb379430f097bc20f01beff6c963ffbcedb";
+    internal const string LinuxWheelSha256 = "81df25c1ab4c13ff773102d3cbea1967511d079123b067fc077bd0c4d57d91d8";
+    internal static string WheelSha256 => OperatingSystem.IsWindows() ? WindowsWheelSha256 : LinuxWheelSha256;
     internal static readonly string[] SafeFailures = ["configuration", "runtime_pin", "source_limit", "source_mismatch", "malformed_pdf", "encrypted_pdf",
         "unsupported_forms", "unsupported_attachments", "unsupported_javascript", "page_limit", "geometry_limit", "total_pixel_limit", "output_limit", "deadline", "render_failed", "unavailable"];
 

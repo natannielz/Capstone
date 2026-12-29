@@ -25,6 +25,7 @@ import { StateView } from '@/components/workspace-kit/state-view';
 import { DataList } from '@/components/workspace-kit/data-list';
 import { Badge } from '@/components/workspace-kit/badge';
 import { Facts } from '@/components/workspace-kit/facts';
+import { MoreText } from "@/components/workspace-kit/more-text";
 
 const path = '/inventory/stock-releases';
 const factor = '/identity/account?operation=stock.release.approve&returnPath=' + encodeURIComponent(path);
@@ -137,7 +138,7 @@ function ReleaseDesk({ loaded, refresh }: { loaded: Loaded; refresh: () => Promi
       <label><span id="release-source-label">Barang dan lot</span><select aria-labelledby="release-source-label" required disabled={locked || state.loadingSources} value={state.choice ? releaseChoiceKey(state.choice) : ''} onChange={event => editor.chooseSource(event.target.value)}>
         <option value="">Pilih barang yang sudah diperiksa</option>{state.sources.map(item => <option key={releaseChoiceKey(item)} value={releaseChoiceKey(item)}>
           {item.productName} / {item.packagingLabel} / Lot {item.lotReference} / {item.receiptReference}</option>)}</select></label>
-      {state.loadingSources && <p role="status">Memeriksa barang, mutu dan penilaian…</p>}{!state.loadingSources && state.sources.length === 0 && <p>Belum ada barang yang dapat dilepas. Selesaikan pemeriksaan mutu, penilaian dan pengaturan sumber yang diperlukan.</p>}
+      {state.loadingSources && <p role="status">Memeriksa barang, mutu dan penilaian…</p>}{!state.loadingSources && state.sources.length === 0 && <MoreText>Belum ada barang yang dapat dilepas. Selesaikan pemeriksaan mutu, penilaian dan pengaturan sumber yang diperlukan.</MoreText>}
       {state.unavailableCount !== '0' && <p className={common.help}>{state.unavailableCount} catatan belum dapat dinyatakan memenuhi pemeriksaan pelepasan.</p>}
       {state.choice && <><Facts items={[{ term: "Kemasan", value: state.choice.packagingLabel }, { term: "Lot", value: state.choice.lotReference },
         { term: "Kedaluwarsa", value: state.choice.expiresOn ? formatDate(state.choice.expiresOn) : 'Tidak memiliki tanggal kedaluwarsa menurut catatan yang disetujui' },

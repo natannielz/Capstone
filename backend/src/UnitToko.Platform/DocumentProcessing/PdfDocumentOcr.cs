@@ -7,6 +7,7 @@ namespace UnitToko.Platform.DocumentProcessing;
 
 /// <summary>One pinned OCR engine over a complete private PDF. The caller still owns source/permission/lease admission.</summary>
 [SupportedOSPlatform("windows")]
+[SupportedOSPlatform("linux")]
 internal sealed class PdfDocumentOcr
 {
     private readonly PdfRasterOptions rasterOptions;

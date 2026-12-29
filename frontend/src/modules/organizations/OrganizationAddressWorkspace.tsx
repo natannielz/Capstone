@@ -17,6 +17,7 @@ import styles from '../administration/access.module.css';
 import orgStyles from './organizations.module.css';
 import { dateTimeFormatter } from '@/lib/format';
 import { SessionAccessState } from "@/components/workspace-kit/session-access-state";
+import { MoreText } from "@/components/workspace-kit/more-text";
 
 type Account = { actorId: string; actions: readonly string[]; session: IdentitySession; observedAt: number };
 const path = '/administration/organizations/addresses';
@@ -165,7 +166,7 @@ function AddressDesk({ account, fresh, onDenied }: { account: Account; fresh: bo
       <label><span id="address-target-label">Organisasi / unit</span><select aria-labelledby="address-target-label" value={selected ? selected.target.kind + ':' + selected.target.id : ''} disabled={locked} onChange={event => {
         const choice = targets.find(item => item.target.kind + ':' + item.target.id === event.target.value); if (choice) void work(() => select(choice));
       }}><option value="">Pilih unit yang ditugaskan</option>{targets.map(item => <option key={item.target.kind + ':' + item.target.id} value={item.target.kind + ':' + item.target.id}>{item.code} · {item.name} — {organizationKinds[item.target.kind]}</option>)}</select></label></div>
-      <p className={styles.help}>Alamat penagihan melekat pada organisasi legal; alamat pengiriman pada cabang / divisi; alamat keberangkatan pada gudang. Data ini tidak menetapkan penerima atau kontak verifikasi.</p>
+      <MoreText className={styles.help}>Alamat penagihan melekat pada organisasi legal; alamat pengiriman pada cabang / divisi; alamat keberangkatan pada gudang. Data ini tidak menetapkan penerima atau kontak verifikasi.</MoreText>
       <button className={styles.secondary} disabled={locked} onClick={() => { clearReview(); setRevision(value => value + 1); }}>Muat data terbaru</button>
       {!busy && canReadNow && targets.length === 0 && <p>Belum ada unit aktif dengan nama dan kode yang disetujui dalam penugasan Anda untuk tujuan ini.</p>}
     </section>

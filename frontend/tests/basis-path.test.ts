@@ -11,6 +11,9 @@ const rejects = (code: string) => (error: unknown) => (error as { code?: string 
 test('orderQuantity J1: text that is not a positive whole number is refused', () => {
   for (const value of ['0', '1.5', '-5', '', '01']) assert.throws(() => orderQuantity(value, 10, 5), rejects('order_package_quantity_invalid'), value);
 });
+test('orderQuantity J1b: text whose number would fit the rule is still refused', () => {
+  for (const value of ['015', '15.0', '1.5e1', ' 15', '15\n']) assert.throws(() => orderQuantity(value, 10, 5), rejects('order_package_quantity_invalid'), JSON.stringify(value));
+});
 test('orderQuantity J2: more than 1,000,000 packages is refused', () => {
   assert.throws(() => orderQuantity('1000001', 1, 1), rejects('order_package_quantity_invalid'));
 });
@@ -87,6 +90,10 @@ test('decide J3: a page that changed after sending reports an unknown outcome an
 test('decide J4: a server answer that does not match the decision is refused', async () => {
   const { gateway: g } = gateway(rejected);
   await assert.rejects(() => g.decide('1001', preview('accept'), 'Kemasan tersedia untuk cabang', 'k4', () => true), rejects('branch_request_response_invalid'));
+});
+test('decide J4b: a server answer about another request is refused', async () => {
+  const { gateway: g } = gateway({ ...accepted, requestId: '99', number: 'PT-00000099' });
+  await assert.rejects(() => g.decide('1001', preview('accept'), 'Kemasan tersedia untuk cabang', 'k7', () => true), rejects('branch_request_response_invalid'));
 });
 test('decide J5: an accepted or rejected decision with its reason returns the recorded state', async () => {
   assert.equal((await gateway(accepted).gateway.decide('1001', preview('accept'), 'Kemasan tersedia untuk cabang', 'k5', () => true)).state, 'accepted');

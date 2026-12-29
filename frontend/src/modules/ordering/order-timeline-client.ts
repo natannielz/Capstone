@@ -2,6 +2,7 @@ import {currentCourierSchema, currentCourierMatchesDeparture} from '../fulfillme
 import {z} from 'zod';
 import {fetchCsrfToken} from '../../api/client';
 import {AccessFailure} from '../administration/workflow';
+import {parseReplacementItems} from '../fulfillment/replacement-client';
 
 const id = z.string().regex(/^[1-9][0-9]{0,18}$(?![\s\S])/).refine(value => BigInt(value) <= BigInt('9223372036854775807'));
 const time = z.string().datetime({offset: true}).refine(value => value.endsWith('Z') || value.endsWith('+00:00'));
@@ -115,6 +116,9 @@ export function createOrderTimelineGateway(fetcher: typeof fetch = globalThis.fe
     },
     async cases(actor: string, order: string, before: string | null, signal?: AbortSignal) {
       return parseTimelineCases(await query(actor, order, 'cases', request(before), signal), order, before);
+    },
+    async replacements(actor: string, order: string, before: string | null, signal?: AbortSignal) {
+      return parseReplacementItems(await query(actor, order, 'replacements', request(before), signal), order);
     },
     async payment(actor: string, order: string, declarationId: string, signal?: AbortSignal) {
       const chosen = parse(id, declarationId);

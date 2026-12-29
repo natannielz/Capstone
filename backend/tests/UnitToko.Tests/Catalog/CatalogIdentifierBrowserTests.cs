@@ -183,7 +183,7 @@ public sealed class CatalogIdentifierBrowserTests(MongoFixture fixture, ITestOut
         Assert.All(persistedKeys, path => Assert.Contains("encryptedSecret", File.ReadAllText(path)));
     }
 
-    private sealed class ObserveProviderChallenge(ProviderHandlerTests.FakeProvider provider, string issuer) : IStartupFilter
+    internal sealed class ObserveProviderChallenge(ProviderHandlerTests.FakeProvider provider, string issuer) : IStartupFilter
     {
         public Action<IApplicationBuilder> Configure(Action<IApplicationBuilder> next) => app =>
         {

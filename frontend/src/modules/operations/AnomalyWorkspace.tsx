@@ -21,6 +21,7 @@ import { Field } from '@/components/workspace-kit/field';
 import { Badge } from '@/components/workspace-kit/badge';
 import { DataList } from '@/components/workspace-kit/data-list';
 import type { StatusTone } from '@/lib/status/dictionary';
+import { MoreText } from "@/components/workspace-kit/more-text";
 
 type Account = {actorId: string; session: IdentitySession; observedAt: number; review: boolean; configure: boolean; kinds: AnomalyKind[]};
 const states = {consistent: 'Konsisten', flagged: 'Perlu tinjauan', within_policy: 'Dalam batas tinjauan', policy_needed: 'Kebijakan belum tersedia', unavailable: 'Sumber belum tersedia'};
@@ -177,7 +178,7 @@ function Desk({account, onDenied, header}: {account: Account; onDenied: () => vo
     {storageBlocked && <StateView kind="error" title="Referensi pemulihan tidak dapat dibaca. Perubahan baru ditahan; periksa penyimpanan peramban." />}
     {recoveryNotice && <p role="status" className={common.help}>{recoveryNotice}</p>}
     {references.length > 0 && <Section title="Periksa hasil permintaan asli" label="Pemulihan tinjauan"
-      description="Referensi tersimpan tetap tersedia setelah peramban ditutup. Pulihkan setiap hasil sebelum membuat perubahan baru.">
+      description={<>Referensi tersimpan tetap tersedia setelah peramban ditutup. Pulihkan setiap hasil sebelum membuat perubahan baru.</>}>
       {references.map(ref => <div key={ref.operation + ':' + ref.key} data-recovery-key={ref.key} className="ui-form"><p>{ref.operation === 'configure' ? 'Kebijakan' : ref.operation === 'evaluate' ? 'Pemeriksaan' : 'Tindak lanjut'} · {ref.sourceKind} #{ref.sourceId}</p>
         <Button type="button" disabled={busy || storageBlocked} onClick={() => void recover(ref)}>Periksa hasil asli {ref.operation === 'configure' ? 'kebijakan' : ref.operation === 'evaluate' ? 'pemeriksaan' : 'tinjauan'}</Button></div>)}</Section>}
     <Section title="Sumber tinjauan" id="anomaly-source-heading">
@@ -191,7 +192,7 @@ function Desk({account, onDenied, header}: {account: Account; onDenied: () => vo
           <Button type="button" disabled={busy || recoveryLocked || nextCursor === null} onClick={() => {setBusy(true); setSelected(''); setValue(null); setItems([]); setCursors(current => [...current, nextCursor]);}}>Sumber berikutnya</Button></div>}
       </div>
       {items.length === 0 && !busy && error === null && <StateView kind="empty" title="Belum ada sumber yang dapat ditinjau dalam cakupan dan izin akun ini." />}
-      <p className={common.help}>Penyesuaian stok: sumber dan pembanding yang disetujui belum tersedia. Hasil hitung fisik tidak dianggap sebagai penyesuaian.</p>
+      <MoreText className={common.help}>Penyesuaian stok: sumber dan pembanding yang disetujui belum tersedia. Hasil hitung fisik tidak dianggap sebagai penyesuaian.</MoreText>
     </Section>
     {error !== null && <StateView kind="error" title={message(error)} />}
     {value && <Section title={`Hasil pemeriksaan #${value.id}`} id="anomaly-result-heading" description={<>Aturan {value.ruleVersion} · Kebijakan {value.policyVersion ?? 'belum tersedia'} · {formatDateTime(value.recordedAt)}</>}>

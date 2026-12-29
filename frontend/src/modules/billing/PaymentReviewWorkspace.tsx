@@ -41,6 +41,7 @@ import { StateView } from '@/components/workspace-kit/state-view';
 import { Toolbar } from '@/components/workspace-kit/toolbar';
 import { Field } from '@/components/workspace-kit/field';
 import { Facts } from '@/components/workspace-kit/facts';
+import { MoreText } from "@/components/workspace-kit/more-text";
 
 type Account = { actorId: string; actions: readonly string[]; session: IdentitySession; observedAt: number };
 const rupiah = (value: string) => orderAmount('IDR', value);
@@ -144,7 +145,7 @@ function ReviewDesk({ account, fresh, onDenied }: { account: Account; fresh: boo
     <Section title="Pengajuan masuk" label="Pengajuan yang menunggu pemeriksaan" description="Hanya pengajuan yang sudah dikirim dan berada dalam cakupan akses Anda."
       actions={<Button variant="secondary" disabled={locked} onClick={() => refreshPage(null)}>Muat pengajuan terbaru</Button>}>
       <Toolbar label="Tampilan pengajuan" filters={<Field id="payment-queue-filter" label="Tampilan halaman ini"><select value={filter} disabled={locked} onChange={event => setFilter(event.target.value)}><option value="all">Semua pengajuan</option><option value="pending">Belum ditugaskan</option><option value="assigned">Dalam pemeriksaan</option><option value="attention">Perlu perhatian OCR</option><option value="closed">Tindak lanjut ditutup</option></select></Field>} />
-      <p className={styles.queueMeta}>Ringkasan dan usia mengikuti waktu server saat dimuat. Filter berlaku pada halaman ini; hasil OCR tidak menetapkan dana masuk.</p>
+      <MoreText className={styles.queueMeta}>Ringkasan dan usia mengikuti waktu server saat dimuat. Filter berlaku pada halaman ini; hasil OCR tidak menetapkan dana masuk.</MoreText>
       <DataTable caption="Pengajuan pada halaman ini" rows={visible} disabled={locked} getKey={row => row.declaration.id} loading={busy}
         error={readFailed ? { title: 'Pengajuan belum dapat dimuat', message: message(error), onRetry: () => refreshPage(null) } : undefined}
         empty={page.items.length === 0 ? { title: 'Belum ada pengajuan yang dapat Anda periksa.', message: 'Bukti pembayaran yang diajukan cabang dalam cakupan Anda akan muncul di sini.' }

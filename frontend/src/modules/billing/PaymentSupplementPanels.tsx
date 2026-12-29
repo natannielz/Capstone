@@ -10,6 +10,7 @@ import {SupplementJournal, recoverSupplement, sendSupplementOnce, supplementKey,
   type SupplementPending} from './payment-pdf-supplement-recovery';
 import {PaymentSupplementReviewPanel, type PaymentSupplementObservation} from './PaymentSupplementReviewPanel';
 import { Button } from '@/components/workspace-kit/button';
+import { formatDateTime } from '@/lib/format';
 
 type ReadProps = {owner: PaymentSupplementOwner; locked: boolean; current: () => boolean; onDenied: (failure: unknown) => void;
   onSelectObservation?: (selection: PaymentSupplementObservation) => void};
@@ -131,7 +132,7 @@ function SupplementDesk(props: DeskProps) {
     {entries.length > ownEntries.length && <p role="status">Ada upaya lampiran pada pengajuan lain yang belum pasti. Buka pengajuan asal dan periksa rujukannya sebelum membuat upaya baru.</p>}
     {ownEntries.length > 0 && <section className={common.preview} aria-label="Pemulihan lampiran PDF tambahan"><h3>Periksa upaya yang sama</h3>
       <p>Hasil belum pasti. Rujukan asli tetap disimpan; pemeriksaan ini tidak mengirim ulang perintah.</p>
-      {ownEntries.map(entry => <p key={entry.key}><span>{entry.operation} · {entry.createdAt}.</span>{' '}<Button variant="secondary" type="button" disabled={locked}
+      {ownEntries.map(entry => <p key={entry.key}><span>{entry.operation} · {formatDateTime(entry.createdAt)}.</span>{' '}<Button variant="secondary" type="button" disabled={locked}
         onClick={() => void recover(entry)}>Periksa upaya lampiran {supplementKeyBinding(entry.operation, entry.key, props.owner.actorId).supplementId ?? 'baru'}</Button></p>)}</section>}
     <ul className={common.historyList}>{shown?.items.map(item => <li key={item.supplementId}><h3>Lampiran {item.supplementId}</h3>
       <p>{item.state === 'attached' ? 'PDF tambahan telah ditautkan; pembayaran belum dikonfirmasi.' : 'Draf lampiran tambahan belum memiliki PDF yang ditautkan.'}</p>

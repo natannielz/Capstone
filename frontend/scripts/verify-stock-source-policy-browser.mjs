@@ -7,6 +7,7 @@ import { createRequire } from "node:module";
 import next from "next";
 import { mkdirSync } from "node:fs";
 import { resolve } from "node:path";
+import { arrivesAtSignIn } from './workspace-rehearsal.mjs';
 
 const chunks = [];
 for await (const chunk of process.stdin) chunks.push(chunk);
@@ -94,23 +95,38 @@ async function control(action) {
 }
 async function signin(page, who) {
   await control(who); await page.goto(origin.origin + path);
-  await page.getByRole("heading", { name: /^(Masuk untuk melanjutkan|Sesi Anda perlu diperbarui)$/ }).waitFor();
-  await page.locator('section[aria-labelledby="workspace-access-state"]').getByRole("link", { name: /^Masuk( kembali)?$/ }).click();
+  await arrivesAtSignIn(page, path);
   await page.getByRole("button", { name: "Lanjutkan ke layanan akun", exact: true }).click();
-  await page.waitForURL(origin.origin + path); await page.getByLabel("Referensi alokasi", { exact: true }).waitFor();
+  await page.waitForURL(origin.origin + path); await page.getByLabel("Sumber stok", { exact: true }).waitFor();
   const identity = await page.evaluate(async () => (await fetch("/api/v1/identity/session")).json());
   assert.equal(identity.account.userId, config[who + "Id"]);
 }
+// The warehouse list holds the one test warehouse; the source is picked by its stored value, which the page never shows.
+async function pickSource(page, suffix = "") {
+  await page.getByLabel("Gudang dan kanal" + suffix, { exact: true }).selectOption({ index: 1 });
+  await page.getByLabel("Sumber stok" + suffix, { exact: true }).selectOption(config.poolId);
+}
+// J11 step 3 evidence: with UNITTOKO_J11_EVIDENCE set, the screen with its pickers is captured once at desktop and 390 px (test data only).
+const shotted = new Set();
+async function shotJ11(page, name) {
+  const folder = process.env.UNITTOKO_J11_EVIDENCE; if (!folder || shotted.has(name)) return; shotted.add(name);
+  const { mkdir: makeFolder } = await import("node:fs/promises"); await makeFolder(folder, { recursive: true });
+  await page.waitForLoadState("networkidle").catch(() => {}); await page.waitForFunction(() => !document.querySelector('[aria-busy="true"]')).catch(() => {});
+  for (const [suffix, width, height] of [["", 1280, 960], ["-390", 390, 844]]) {
+    await page.setViewportSize({ width, height }); await page.screenshot({ path: folder.replace(/[\\/]+$/, "") + "/" + name.replace(".png", suffix + ".png"), fullPage: true });
+  }
+  await page.setViewportSize({ width: 1280, height: 960 });
+}
 async function choose(page) {
-  await page.getByLabel("Referensi alokasi", { exact: true }).fill(config.poolId);
-  await page.getByRole("button", { name: "Muat alokasi", exact: true }).click();
+  await pickSource(page);
+  await page.getByRole("button", { name: "Muat alokasi", exact: true }).click(); await shotJ11(page, "step3-stock-policy.png");
 }
 async function frozen(page, title) {
   const form = page.getByRole("heading", { name: title, exact: true }).locator("..");
   await form.waitFor();
   assert.equal(await form.evaluate(item => item.parentElement === document.activeElement), true);
   assert.equal(await form.getByRole("button", { name: title, exact: true }).isDisabled(), true);
-  assert.equal(await page.getByLabel("Referensi alokasi", { exact: true }).isDisabled(), true);
+  assert.equal(await page.getByLabel("Sumber stok", { exact: true }).isDisabled(), true);
   const text = await form.innerText();
   for (const fact of ["Kanal 103", "Kanal 104", "9.007.199.254.740.993 satuan dasar", "Synthetic owner"]) assert.ok(text.includes(fact), fact);
   const checkbox = form.getByRole("checkbox"); await checkbox.focus(); await checkbox.press("Space");
@@ -128,7 +144,7 @@ async function propose(page, reason) {
 }
 const actionTitle = { approve: "Setujui kebijakan", reject: "Tolak pengajuan", withdraw: "Tarik pengajuan saya" };
 async function decision(page, id, action, reason) {
-  await choose(page); await page.getByLabel("Referensi pengajuan", { exact: true }).fill(id);
+  await choose(page); await page.getByLabel("Pengajuan yang diperiksa", { exact: true }).selectOption(id);
   await page.getByLabel("Tindakan", { exact: true }).selectOption(action);
   await page.getByRole("button", { name: "Periksa pengajuan", exact: true }).click();
   await page.getByLabel("Acuan peninjauan", { exact: true }).fill("Peninjauan " + reason);
@@ -151,9 +167,9 @@ async function loseAndRecover(page, title, actor, operation) {
   assert.equal(writes.length, before + 1); assert.equal(writes.at(-1).key, entries[0].key);
   assert.equal(await page.getByRole("button", { name: "Selesaikan dan tutup", exact: true }).count(), 0);
   const boundary = protectedResponses.length;
-  await page.reload(); await page.getByLabel("Referensi alokasi semula", { exact: true }).waitFor();
+  await page.reload(); await page.getByLabel("Sumber stok semula", { exact: true }).waitFor();
   assert.equal(await page.getByRole("button", { name: "Periksa hasil", exact: true }).isDisabled(), true);
-  await page.getByLabel("Referensi alokasi semula", { exact: true }).fill(config.poolId);
+  await pickSource(page, " semula");
   await page.getByRole("button", { name: "Periksa hasil", exact: true }).click();
   await page.getByText("Permintaan telah tersimpan", { exact: false }).waitFor();
   assert.equal((await pending(page)).length, 0); assert.equal(writes.length, before + 1);
@@ -236,18 +252,18 @@ try {
     const boundary = protectedResponses.length; await signin(checker, "checker");
     await checker.getByRole("link", { name: "Verifikasi untuk peninjauan", exact: true }).click();
     await checker.getByRole("button", { name: "Verifikasi dua langkah", exact: true }).click();
-    await checker.waitForURL(origin.origin + path); await checker.getByLabel("Referensi alokasi", { exact: true }).waitFor(); await choose(checker);
+    await checker.waitForURL(origin.origin + path); await checker.getByLabel("Sumber stok", { exact: true }).waitFor(); await choose(checker);
     assert.equal(await checker.getByLabel("Pencatat stok utama", { exact: true }).count(), 0);
     assert.equal(await checker.getByRole("heading", { name: "Riwayat kebijakan", exact: true }).count(), 0);
     assert.equal(protectedResponses.slice(boundary).some(value => value.path.endsWith("/policy-preview/query")), false);
   });
   await check("accounts linked to the same person cannot inspect a checker decision", async () => {
-    await control("same-person"); await checker.getByLabel("Referensi pengajuan", { exact: true }).fill(first);
+    await control("same-person"); await checker.getByLabel("Pengajuan yang diperiksa", { exact: true }).selectOption(first);
     await checker.getByRole("button", { name: "Periksa pengajuan", exact: true }).click();
     // The maker/checker refusal stays inline with its reason; the page does not turn into a lost-access state.
     await checker.getByRole("alert").filter({ hasText: "orang lain yang berwenang" }).waitFor();
     assert.equal(await checker.locator('section[aria-labelledby="workspace-access-state"]').count(), 0);
-    await control("distinct-people"); await checker.getByLabel("Referensi alokasi", { exact: true }).waitFor();
+    await control("distinct-people"); await checker.getByLabel("Sumber stok", { exact: true }).waitFor();
   });
   await check("a real stop rejects frozen approval while stale rejection recovers after reload", async () => {
     await decision(checker, first, "approve", "Persetujuan sebelum penghentian"); await control("stop");
@@ -277,7 +293,7 @@ try {
     await reader.getByRole("button", { name: /^Kebijakan siap ditinjau / }).click();
     await reader.getByText("Pengajuan #" + finalId + " · Disetujui ·", { exact: false }).waitFor();
     assert.equal(await reader.getByRole("button", { name: "Tinjau pengajuan", exact: true }).count(), 0);
-    assert.equal(await reader.getByLabel("Referensi pengajuan", { exact: true }).count(), 0);
+    assert.equal(await reader.getByLabel("Pengajuan yang diperiksa", { exact: true }).count(), 0);
     assert.equal(protectedResponses.slice(boundary).some(value => value.path.endsWith("/policy-preview/query") || value.path.endsWith("/review/query")), false);
     assert.equal(await reader.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
     const text = await reader.locator("main").innerText(); assert.ok(text.includes("9007199254740993"));
@@ -299,7 +315,7 @@ try {
   await check("account suspension conceals the maker workspace", async () => {
     await control("account"); await page.getByRole("button", { name: "Muat ulang sesi dan akses", exact: true }).click();
     await page.getByRole("heading", { name: /^(Masuk untuk melanjutkan|Sesi Anda perlu diperbarui)$/ }).waitFor();
-    assert.equal(await page.getByLabel("Referensi alokasi", { exact: true }).count(), 0);
+    assert.equal(await page.getByLabel("Sumber stok", { exact: true }).count(), 0);
   });
   assert.deepEqual(failures, []);
   assert.equal(protectedResponses.filter(value => value.path.startsWith("/api/v1/")).every(value => value.noStore), true);

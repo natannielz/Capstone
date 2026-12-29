@@ -30,6 +30,7 @@ internal static class MakerCheckerPairs
         (Permissions.MembershipPropose, Permissions.MembershipApprove), (Permissions.PersonReviewPropose, Permissions.PersonReviewApprove),
         (Permissions.TechnicalConfigure, Permissions.OrganizationApprove),
         // Independence the services and ApprovalPolicy enforce from recorded history (RequestedBy / RecordedBy / ApprovedBy / SubmittedBy ...):
+        (Permissions.BankStatementStage, Permissions.BankStatementApprove),        // BankStatementService.DecideAsync, ApprovalPolicy: the statement stager
         (Permissions.BankStatementStage, Permissions.BankReceiptConfirm),          // BankReceiptService.PeopleAsync: the statement importer
         (Permissions.BankStatementStage, Permissions.DisbursementVerify),          // ProcurementSettlementService, RefundPayoutService.Settlement: the importer
         (Permissions.FundingApprove, Permissions.DisbursementRecord),              // ProcurementDisbursementService, ApprovalPolicy: the funding approver
@@ -63,7 +64,7 @@ public sealed class RoleTemplateJobTests
     [Fact]
     public void The_maker_checker_list_names_real_permissions_once()
     {
-        Assert.Equal(62, MakerCheckerPairs.All.Length);
+        Assert.Equal(63, MakerCheckerPairs.All.Length);
         Assert.Equal(MakerCheckerPairs.All.Length, MakerCheckerPairs.All.Distinct().Count());
         Assert.All(MakerCheckerPairs.All, pair => { Assert.NotNull(Permissions.Find(pair.Maker)); Assert.NotNull(Permissions.Find(pair.Checker)); });
     }

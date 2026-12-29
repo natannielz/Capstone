@@ -7,6 +7,7 @@ import { submitTrackedRequest } from '../administration/operation-journal';
 import { createShipmentDocumentGateway, prepareShipmentDocument, type ShipmentDocument } from './shipment-document-client';
 import type { Shipment } from './shipment-client';
 import common from '../administration/access.module.css';
+import { MoreText } from "@/components/workspace-kit/more-text";
 
 function message(error: unknown) {
   if (error instanceof AccessFailure && error.code === 'shipment_document_already_issued') return 'Surat Jalan sudah diterbitkan. Muat dokumen untuk membuka salinan yang tersimpan.';
@@ -69,7 +70,7 @@ export function ShipmentDocumentPanel({ actorId, shipment, canIssue, current, on
     {offline && <p role="status">Belum tersambung. Penerbitan dan unduhan menunggu koneksi.</p>}
     {busy && <p role="status">Memeriksa dokumen…</p>}
     {document ? <><p role="status">Surat Jalan versi {document.version} tersimpan.</p>
-      <p>Salinan memuat tujuan dan kemasan saat keberangkatan. Buka berkas HTML yang diunduh untuk membaca atau mencetaknya.</p>
+      <MoreText>Salinan memuat tujuan dan kemasan saat keberangkatan. Buka berkas HTML yang diunduh untuk membaca atau mencetaknya.</MoreText>
       <button className={common.primary} disabled={busy || offline} onClick={() => void download()}>Unduh Surat Jalan</button></>
       : loaded && <><p>Surat Jalan belum diterbitkan.</p>{canIssue && (review ? <><h4 ref={reviewHeading} tabIndex={-1}>Konfirmasi penerbitan Surat Jalan</h4>
         <p>Nomor {shipment.numberEntity}/{shipment.numberChannel}/{shipment.numberYear}/{shipment.number}. Dokumen akan menyimpan tujuan dan jumlah kemasan di atas secara tetap.</p>

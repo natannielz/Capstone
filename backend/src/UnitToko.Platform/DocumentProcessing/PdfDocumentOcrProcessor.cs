@@ -15,6 +15,7 @@ internal sealed record PdfDocumentOcrProcessorObserver(Func<Task>? BeforeOrigina
 
 /// <summary>One exact PDF namespace, immutable whole-original computation and a separately approved finite policy.</summary>
 [SupportedOSPlatform("windows")]
+[SupportedOSPlatform("linux")]
 internal sealed class PdfDocumentOcrProcessor
 {
     private readonly IMongoDatabase database;

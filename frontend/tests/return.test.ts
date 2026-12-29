@@ -45,3 +45,13 @@ test('return recovery uses the original custody owner, rejects mixed receipts an
   await assert.rejects(() => reconcileOperationRecovery(entry, journal, legacy, { 'fulfillment.case': { lookup: async () => ({ state: 'committed', result: { ...result, operation: 'fulfillment.case.decide' as const } as never }) } })); assert.equal(journal.list(actor).length, 1);
   await reconcileOperationRecovery(entry, journal, legacy, { 'fulfillment.case': { lookup: async () => ({ state: 'committed', result }) } }); assert.equal(journal.list(actor).length, 0);
 });
+test('earlier return receipts are asked for by receipt number and must count down from it inside the case', async () => {
+  const row = (id: string, revision: string) => ({ id, revision, receivedAt: '2026-10-01T03:03:00Z', publicNote: 'Barang tiba', lines }); let reply: unknown = { items: [row('201', '2'), row('200', '1')], hasMore: false }; const bodies: unknown[] = [];
+  const gateway = createReturnGateway(createUnitTokoClient({ baseUrl: 'https://unit-toko.test', fetch: async request => {
+    assert.ok(request instanceof Request); if (request.url.endsWith('/identity/csrf')) return Response.json({ requestToken: 'csrf' });
+    assert.ok(request.url.endsWith('/fulfillment/cases/' + caseId + '/returns/earlier/query')); assert.equal(request.headers.get('X-Expected-Actor-Id'), actor); bodies.push(await request.clone().json()); return Response.json(reply);
+  } }));
+  const page = await gateway.earlier(actor, owner, '3'); assert.deepEqual(bodies, [{ purpose: 'after-sales-return-earlier', beforeRevision: '3' }]); assert.deepEqual(page.items.map(item => item.id), ['201', '200']); assert.equal(page.hasMore, false);
+  for (const changed of [{ items: [row('201', '2')], hasMore: false }, { items: [row('201', '1'), row('200', '2')], hasMore: false }, { items: [row('201', '2'), row('201', '1')], hasMore: false }, { items: [row('201', '3')], hasMore: true }]) { reply = changed; await assert.rejects(() => gateway.earlier(actor, owner, '3')); }
+  reply = { items: [], hasMore: false }; assert.deepEqual(await gateway.earlier(actor, owner, '3'), { items: [], hasMore: false });
+});

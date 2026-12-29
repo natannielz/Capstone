@@ -96,21 +96,7 @@ public sealed partial class InvoiceService
     private async Task<InvoicePage> ListCoreAsync(ActorContext actor, long? beforeId, long? orderId, CancellationToken ct) {
         if (beforeId is <= 0) throw InvoiceRecords.Invalid(); await StorageAsync(ct);
         return await authorization.ReadAsync(actor, async (authority, tx, token) => {
-            var query = ScopePolicy.Compile(actor, authority, Permissions.InvoiceRead, clock.UtcNow); AuthorizationStore.Require(query);
-            var scoped = ScopeQuery.Create(query).Render(new RenderArgs<BsonDocument>(BsonSerializer.SerializerRegistry.GetSerializer<BsonDocument>(), BsonSerializer.SerializerRegistry));
-            var pipeline = new List<BsonDocument>();
-            if (beforeId.HasValue) pipeline.Add(new("$match", new BsonDocument("_id", new BsonDocument("$lt", beforeId.Value))));
-            if (orderId.HasValue) pipeline.Add(new("$match", new BsonDocument("orderIds", orderId.Value)));
-            // Every constituent scope must match before any pagination or existence disclosure.
-            pipeline.Add(new("$set", new BsonDocument("scopeCount", new BsonDocument("$size", "$scopes"))));
-            pipeline.Add(new("$unwind", "$scopes"));
-            pipeline.Add(new("$replaceRoot", new BsonDocument("newRoot", new BsonDocument("$mergeObjects", new BsonArray {
-                "$scopes", new BsonDocument { { "invoiceId", "$_id" }, { "scopeCount", "$scopeCount" } } }))));
-            pipeline.Add(new("$match", scoped));
-            pipeline.Add(new("$group", new BsonDocument { { "_id", "$invoiceId" }, { "matches", new BsonDocument("$sum", 1) }, { "expected", new BsonDocument("$first", "$scopeCount") } }));
-            pipeline.Add(new("$match", new BsonDocument("$expr", new BsonDocument("$eq", new BsonArray { "$matches", "$expected" }))));
-            pipeline.Add(new("$sort", new BsonDocument("_id", -1))); pipeline.Add(new("$limit", 26));
-            var ids = await records.Rows(InvoiceBson.Invoices).Aggregate<BsonDocument>(tx, pipeline).ToListAsync(token);
+            var ids = await ScopedIdsAsync(actor, authority, tx, beforeId, orderId, null, 26, token);
             var result = ImmutableArray.CreateBuilder<InvoiceView>(); var allScopes = new List<ResourceScope>();
             foreach (var value in ids) {
                 var row = await AuthorizedInvoiceAsync(actor, authority, tx, value["_id"].AsInt64, Permissions.InvoiceRead, token);

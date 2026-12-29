@@ -71,7 +71,7 @@ export function InvitationQueue({ gateway, actorId, revision, locked, onSelect, 
     });
     return () => { active = false; };
   }, [gateway, actorId, offset, revision, onFailure]);
-  return <Section title="Tinjau undangan" description="Persetujuan keanggotaan diperiksa terpisah dari verifikasi email. Pengiriman undangan melalui penyedia belum aktif." busy={busy}>
+  return <Section title="Tinjau undangan" description={<>Persetujuan keanggotaan diperiksa terpisah dari verifikasi email. Pengiriman undangan melalui penyedia belum aktif.</>} busy={busy}>
     {page && <p className={styles.help}>{page.total} undangan dalam lingkup Anda.</p>}
     <DataList label="Tinjau undangan" items={page?.items ?? []} getKey={invitation => invitation.id} loading={busy}
       error={error !== null ? { message: accessMessage(error) } : undefined} empty={page ? { title: "Tidak ada undangan yang dapat ditinjau." } : undefined}

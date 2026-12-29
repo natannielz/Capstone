@@ -13,6 +13,7 @@ import { Field } from '@/components/workspace-kit/field';
 import { StateView } from '@/components/workspace-kit/state-view';
 import common from '../administration/access.module.css';
 import styles from './order-checkout.module.css';
+import { MoreText } from "@/components/workspace-kit/more-text";
 
 const labels: Array<[DeliveryField, string, 'text' | 'tel' | 'area', string]> = [
   ['recipientName', 'Nama penerima', 'text', 'name'], ['phone', 'Telepon penerima', 'tel', 'tel'], ['address', 'Alamat', 'area', 'street-address'],
@@ -62,7 +63,7 @@ export function OrderDeliveryPanel({ actorId, draft, locked, onSaved, onFailure 
   return <section className={styles.shipping} aria-labelledby={id + '-heading'}>
     <form className={styles.shippingForm} onSubmit={event => void save(event)} noValidate>
       <h2 id={id + '-heading'}><MapPin size={18} aria-hidden="true" />Pengiriman</h2>
-      <p className={common.help}>Tulis siapa yang menerima barang di cabang. Alamat dapat diisi dari alamat cabang yang sudah disetujui organisasi.</p>
+      <MoreText className={common.help}>Tulis siapa yang menerima barang di cabang. Alamat dapat diisi dari alamat cabang yang sudah disetujui organisasi.</MoreText>
       <div className="ui-actions"><Button disabled={busy || locked} onClick={() => void fillFromBranch()}>Isi dari alamat cabang</Button></div>
       {notice && <p role="status" className={common.help}>{notice}</p>}
       <div className={styles.shippingFields}>{labels.map(([field, label, kind, autoComplete], index) => {

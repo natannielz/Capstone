@@ -15,6 +15,8 @@ NEEDS_ENVIRONMENT = re.compile(
     r'MongoFixture|Collection\("Mongo"\)|StoreTestData|WebApplicationFactory|IMongoDatabase|MongoClient|'
     r'UNITTOKO_|GetEnvironmentVariable|27028|OperatingSystem\.IsWindows|SupportedOSPlatform|Windows'
 )
+# Classes that only name Windows settings (config keys, SIDs) as data and run the same on any OS; the pattern above would drop them.
+ALWAYS_SELF_CONTAINED = {"EvidenceSectionNameTests"}
 TEST_CLASS = re.compile(r'^\s*public\s+(?:sealed\s+|static\s+)?(?:partial\s+)?class\s+(\w+Tests)\b', re.MULTILINE)
 ANY_CLASS = re.compile(r'\bclass\s+(\w+)\b')
 # Retired tests (docs/quality/retired-tests.md) are deselected so CI can still require passed == total; a Pending skip stays visible.
@@ -28,7 +30,7 @@ def classes() -> tuple[list[str], list[str]]:
         if any(part in ("bin", "obj") for part in path.parts):
             continue
         text = path.read_text(encoding="utf-8-sig")
-        if NEEDS_ENVIRONMENT.search(text):
+        if NEEDS_ENVIRONMENT.search(text) and not ALWAYS_SELF_CONTAINED.intersection(ANY_CLASS.findall(text)):
             excluded.update(ANY_CLASS.findall(text))
             continue
         declared = list(TEST_CLASS.finditer(text))

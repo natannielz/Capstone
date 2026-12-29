@@ -16,8 +16,9 @@ const issue = z.object({ row: z.number().int().min(2).max(501), field: text(32),
 // A malformed row can have eight text findings and five typed-field findings.
 const parsed = z.object({ sourceSha256: hash, rows: z.array(row).max(500), issues: z.array(issue).max(6500), credits: money, debits: money, canStage: z.boolean() }).strict();
 const preview = z.object({ binding: hash, preview: parsed }).strict();
-const summary = z.object({ importId: id, profileId: id, profileName: text(160), accountId: id, accountVersionId: id, maskedAccount: text(34), filename: text(160), rowCount: z.number().int().min(1).max(500), issueCount: z.number().int().min(0).max(2000), credits: money, debits: money, actorId: id, recordedAt: date, state: z.literal('staged') }).strict();
-const detail = z.object({ importId: id, profile, account, filename: text(160), sourceReference: text(256), reason: text(1000), actorId: id, recordedAt: date, preview: parsed, state: z.literal('staged') }).strict();
+const summary = z.object({ importId: id, profileId: id, profileName: text(160), accountId: id, accountVersionId: id, maskedAccount: text(34), filename: text(160), rowCount: z.number().int().min(1).max(500), issueCount: z.number().int().min(0).max(2000), credits: money, debits: money, actorId: id, recordedAt: date, state: z.enum(['staged', 'approved', 'rejected']) }).strict();
+const detail = z.object({ importId: id, profile, account, filename: text(160), sourceReference: text(256), reason: text(1000), actorId: id, recordedAt: date, preview: parsed, state: z.enum(['staged', 'approved', 'rejected']), decision: z.object({ actorId: id, recordedAt: date, reason: text(1000) }).strict().nullable() }).strict()
+  .refine(value => (value.state === 'staged') === (value.decision === null));
 const selection = z.object({ profileId: id, profileRevision: id, accountId: id, accountVersionId: id }).strict();
 const result = z.object({ importId: id, operation: z.literal('billing.bank-statement.stage'), rowCount: z.number().int().min(1).max(500), recordedAt: date }).strict();
 export type StatementProfile = z.infer<typeof profile>;
@@ -28,10 +29,17 @@ export type StatementParsed = z.infer<typeof parsed>;
 export type StatementSummary = z.infer<typeof summary>;
 export type StatementDetail = z.infer<typeof detail>;
 export type StatementResult = z.infer<typeof result>;
+const decided = z.object({ importId: id, operation: z.enum(['billing.bank-statement.approve', 'billing.bank-statement.reject']), decision: z.enum(['approved', 'rejected']), recordedAt: date }).strict();
+export type StatementDecided = z.infer<typeof decided>;
+export type StatementDecision = { actorId: string; importId: string; body: { decision: 'approve' | 'reject'; reason: string } };
+export function prepareDecision(actorId: string, importId: string, decision: 'approve' | 'reject', reason: string): StatementDecision {
+  return { actorId: parse(id, actorId, true), importId: parse(id, importId, true), body: { decision, reason: parse(text(1000), reason, true) } };
+}
 export type StatementCommand = { actorId: string; body: { selection: StatementSelection; originalBase64: string; filename: string; binding: string; sourceReference: string; attested: true; reason: string } };
 const invalid = (): never => { throw new AccessFailure(502, 'bank_statement_response_invalid'); };
 function parse<T>(schema: z.ZodType<T>, value: unknown, input = false): T { const found = schema.safeParse(value); if (found.success) return found.data; if (input) throw new AccessFailure(400, 'invalid_bank_statement'); return invalid(); }
 export function statementKey(key: string) { if (!/^bs\.stage\.0\.[0-9a-f-]{36}$(?![\s\S])/.test(key)) return invalid(); return key; }
+export function decisionKey(key: string) { if (!/^bs\.decide\.0\.[0-9a-f-]{36}$(?![\s\S])/.test(key)) return invalid(); return key; }
 export function parseStatementResult(value: unknown, key: string): StatementResult { statementKey(key); return parse(result, value); }
 export function prepareStatement(actorId: string, chosen: StatementSelection, originalBase64: string, filename: string, shown: StatementPreview, sourceReference: string, attested: boolean, reason: string): StatementCommand {
   parse(id, actorId, true); parse(selection, chosen, true); parse(preview, shown, true);
@@ -63,6 +71,12 @@ export function createBankStatementGateway(client: ReturnType<typeof createUnitT
       if (!current()) throw new RequestNotSentError(409, 'bank_statement_view_stale'); statementKey(key);
       const saved = data(await client.POST('/api/v1/billing/bank-statements/imports', { body: command.body, params: { header: { ...headers(command.actorId), 'Idempotency-Key': key, 'If-Match': '"0"' } }, cache: 'no-store' }));
       if (!current()) throw new AccessFailure(503, 'commit_outcome_unknown'); return parseStatementResult(saved, key);
+    },
+    async decide(command: StatementDecision, key: string, current: () => boolean) {
+      if (!current()) throw new RequestNotSentError(409, 'bank_statement_view_stale'); decisionKey(key);
+      const saved = data(await client.POST('/api/v1/billing/bank-statements/imports/{id}/decisions', { body: command.body, params: { path: { id: command.importId }, header: { ...headers(command.actorId), 'Idempotency-Key': key, 'If-Match': '"1"' } }, cache: 'no-store' }));
+      if (!current()) throw new AccessFailure(503, 'commit_outcome_unknown');
+      const result = parse(decided, saved); if (result.importId !== command.importId || result.decision !== (command.body.decision === 'approve' ? 'approved' : 'rejected')) return invalid(); return result;
     },
     async recover(actorId: string, key: string) {
       statementKey(key); const saved = parse(z.object({ status: z.enum(['committed', 'not_confirmed']), result: result.nullable() }).strict(), data(await client.POST('/api/v1/billing/bank-statements/operations/query', { body: { purpose: 'operation-recovery', operation: 'billing.bank-statement.stage', key }, params: { header: headers(actorId) }, cache: 'no-store' })));

@@ -11,7 +11,8 @@ namespace UnitToko.Platform.DocumentProcessing;
 public sealed record PdfEvidenceRuntimePin(string Path, string Sha256);
 public sealed record PdfEvidenceRasterOptions(string PythonExecutable, string HelperPath, string PackageRoot, string PillowRoot,
     string WheelPath, string PillowVersion, IReadOnlyList<PdfEvidenceRuntimePin> Files,
-    int MaximumPages, int MaximumPagePixels, int MaximumTotalPixels, int MaximumOutputBytes, long MaximumMemoryBytes, TimeSpan Timeout);
+    int MaximumPages, int MaximumPagePixels, int MaximumTotalPixels, int MaximumOutputBytes, long MaximumMemoryBytes, TimeSpan Timeout,
+    LinuxConfinementOptions? Linux = null);
 public sealed record PdfEvidenceValidationRuntimeOptions(string Root, string StoreId, string[] TrustedOperatorSids,
     string ConsumerId, string HostAcceptanceReference, string ClamdConfigurationAcceptanceReference,
     PdfEvidenceRasterOptions Raster, LocalClamdOptions Scanner);
@@ -27,7 +28,7 @@ public sealed class PdfEvidenceValidationRuntime
         PdfEvidenceValidationRuntimeOptions options)
     {
         ArgumentNullException.ThrowIfNull(options);
-        if (!OperatingSystem.IsWindows() || options.Raster is null || options.Scanner is null || options.TrustedOperatorSids is null ||
+        if (!(OperatingSystem.IsWindows() || OperatingSystem.IsLinux()) || options.Raster is null || options.Scanner is null || options.TrustedOperatorSids is null ||
             options.Raster.Files is null || options.Raster.Files.Count is < 20 or > 8192 ||
             options.Raster.Files.Any(pin => pin is null || string.IsNullOrEmpty(pin.Path) || pin.Path.Length > 1024 || !PdfRasterProtocol.Hash(pin.Sha256)) ||
             options.Raster.MaximumMemoryBytes is < 32 * 1024 * 1024 or > 512L * 1024 * 1024 ||
@@ -40,7 +41,7 @@ public sealed class PdfEvidenceValidationRuntime
         var limits = new PdfRasterLimits(frozen.MaximumPages, frozen.MaximumPagePixels, frozen.MaximumTotalPixels, frozen.MaximumOutputBytes); limits.RequireValid();
         var raster = new PdfRasterOptions(frozen.PythonExecutable, frozen.HelperPath, frozen.PackageRoot, frozen.PillowRoot,
             frozen.WheelPath, frozen.PillowVersion, frozen.Files.Select(pin => new PdfRasterFilePin(pin.Path, pin.Sha256)).ToArray(), limits,
-            frozen.MaximumMemoryBytes, frozen.Timeout);
+            frozen.MaximumMemoryBytes, frozen.Timeout, frozen.Linux);
         var registration = EvidenceStoreRegistration.OpenLocal(options.Root, options.StoreId, options.TrustedOperatorSids);
         if (registration.Store is null) throw new InvalidOperationException("Private PDF evidence storage is unavailable");
         // Supplied pins/acceptance references remain operator inputs; installed files never approve themselves.
